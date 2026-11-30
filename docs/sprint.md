@@ -39,7 +39,7 @@ Rencana kerja landing page undangan nonton bareng Avengers: Doomsday untuk No Vo
 | Font | D-DIN (woff2 di `public/fonts`, lisensi OFL) dan JetBrains Mono (@fontsource), semua di-host sendiri |
 | Database | PostgreSQL 18 di container `nvm-internal-postgres` di VM `nvm-server`. Database `nvm_doomsday`, role `doomsday_migrator` (pemilik, hanya untuk migrasi) dan `doomsday_app` (backend dan CLI, hanya SELECT, INSERT, UPDATE) |
 | Test | Go `testing` (unit, integration dengan tag `integration`), staticcheck v0.8.2, Vitest 5.1.0, Playwright 1.64.1 dengan Chromium, @axe-core/playwright 4.14.0 |
-| Deploy | Docker Compose di VM, akses LAN `http://192.168.68.144:8090` |
+| Deploy | Docker Compose di VM, akses LAN `http://192.168.68.69:8090` |
 
 ## Struktur repo
 
@@ -743,7 +743,7 @@ Tertahan sampai: subdomain disetujui.
 | Cek | Cara |
 |---|---|
 | Jadwal resmi terisi, atau dikosongkan | `doomsday-admin event set show_at ...` atau `event set show_at -` |
-| Bioskop, kota, studio, link peta | `doomsday-admin event set ...` |
+| Bioskop, alamat, kota, studio, link peta | `doomsday-admin event set ...` |
 | Kapasitas 200 dan pendaftaran terbuka | `doomsday-admin event show` |
 | Data uji terhapus | Dihapus sebagai `doomsday_migrator`, karena `doomsday_app` tidak punya DELETE. Backup dulu sebelum menghapus |
 | Daftar VIP final dari NVM | Halaman admin, bagian Daftar VIP. Nama uji `rifky` dinonaktifkan atau tetap kalau memang VIP |
@@ -756,7 +756,7 @@ Tertahan sampai: subdomain disetujui.
 | Keputusan | Mempengaruhi |
 |---|---|
 | "Nama akun" itu akun apa (TikTok, Shopee, Instagram, atau lainnya) | Label dan petunjuk kolom, dan sekarang juga pencocokan VIP, karena ejaan nama harus sama dengan daftar admin |
-| Bioskop, kota, studio, jadwal | Isi `event_config` |
+| Bioskop, alamat, kota, studio, jadwal | Isi `event_config` |
 | Batas akhir pendaftaran | Kolom deadline atau tutup manual |
 | Perlu identitas saat hari H | Teks FAQ dan kartu akses |
 | Kontak admin untuk FAQ | Teks FAQ dan pesan nama VIP sudah dipakai |
