@@ -35,6 +35,8 @@ const filledSample = computed<EventInfo | null>(() =>
     ? {
         ...eventState.value.event,
         cinema_name: 'Contoh nama bioskop yang cukup panjang untuk diuji',
+        address:
+          'Jl. Contoh Alamat Bioskop yang Panjang No. 123, Kelurahan Contoh, Kecamatan Contoh, Kota Contoh 10110',
         city: 'Contoh kota',
         studio: 'Studio contoh',
         gather_at: '2026-12-18T11:15:00Z',

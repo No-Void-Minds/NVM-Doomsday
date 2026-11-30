@@ -27,7 +27,13 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await expect(page.getByRole('button', { name: 'Buka surat panggilan' })).toBeVisible()
   },
   undangan: async ({ page, db }) => {
-    await db.setEvent({ show_at: '2026-12-18 19:00+07', gather_at: '2026-12-18 18:15+07' })
+    // Alamat panjang tanpa banyak spasi menguji pembungkusan di 320px.
+    await db.setEvent({
+      show_at: '2026-12-18 19:00+07',
+      gather_at: '2026-12-18 18:15+07',
+      address:
+        'Jl.JenderalSudirmanKavling52-53,SenayanCityLantai6,KebayoranBaru,JakartaSelatan12190',
+    })
     await openInvite(page)
     await expect(page.getByRole('button', { name: 'Lanjut isi data' })).toBeVisible()
   },

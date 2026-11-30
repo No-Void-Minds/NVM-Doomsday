@@ -4,6 +4,7 @@ export interface EventInfo {
   title: string
   film_title: string
   cinema_name: string | null
+  address: string | null
   city: string | null
   studio: string | null
   // ISO 8601 dalam UTC. Ditampilkan sebagai WIB oleh frontend.

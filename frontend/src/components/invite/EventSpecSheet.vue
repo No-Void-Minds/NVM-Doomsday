@@ -11,6 +11,7 @@ const titleId = useId()
 // Null berarti belum diisi admin dan ditampilkan sebagai "Menyusul".
 const rows = computed(() => [
   { label: 'Bioskop', value: props.event.cinema_name },
+  { label: 'Alamat', value: props.event.address },
   { label: 'Kota', value: props.event.city },
   { label: 'Studio', value: props.event.studio },
   { label: 'Tanggal', value: formatDateWIB(props.event.show_at) },
@@ -41,7 +42,7 @@ const hasPending = computed(() => rows.value.some((row) => row.value === null))
         <dt class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded sm:pt-1">
           {{ row.label }}
         </dt>
-        <dd class="min-w-0" :class="row.value === null ? 'text-ink-faded' : 'text-ink'">
+        <dd class="min-w-0 break-words" :class="row.value === null ? 'text-ink-faded' : 'text-ink'">
           {{ row.value ?? 'Menyusul' }}
         </dd>
       </div>

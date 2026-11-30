@@ -33,7 +33,7 @@ export class TestDb {
       VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 200, 3, true)
       ON CONFLICT (id) DO UPDATE SET
         title = EXCLUDED.title, film_title = EXCLUDED.film_title,
-        cinema_name = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, map_url = NULL,
+        cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, map_url = NULL,
         capacity = EXCLUDED.capacity, max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
         updated_at = now()`)
   }
@@ -42,6 +42,7 @@ export class TestDb {
     capacity?: number
     max_guests_vip?: number
     is_open?: boolean
+    address?: string | null
     show_at?: string | null
     gather_at?: string | null
   }): Promise<void> {

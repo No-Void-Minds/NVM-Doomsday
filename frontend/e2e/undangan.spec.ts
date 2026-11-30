@@ -7,25 +7,55 @@ const seats = (page: Page, capacity: number) =>
   page.locator('p', { hasText: `dari ${capacity} kursi tersisa` })
 
 test.describe('amplop pembuka', () => {
-  test('menyapa nama dari ?to=, animasi sekitar 600 ms, lalu fokus ke judul undangan', async ({
+  test('mengetuk amplop: kertas naik, di bawah 1 detik, lalu fokus ke judul undangan', async ({
     page,
   }) => {
     await page.goto('/?to=%20%20Budi%E2%80%AE%20%20Santoso%20')
     await expect(
       page.getByRole('heading', { level: 1, name: 'Ada surat panggilan untuk Budi Santoso.' }),
     ).toBeVisible()
+    await expect(page.getByText('Ketuk suratnya untuk membuka.')).toBeVisible()
 
     const open = page.getByRole('button', { name: 'Buka surat panggilan' })
     const started = Date.now()
     await open.click()
-    // Selama animasi tombol dikunci, supaya ketukan ganda tidak membuka dua kali.
-    await expect(open).toBeDisabled()
+    // Ketukan kedua selama animasi diabaikan, jadi undangan tidak dibuka dua kali.
+    await open.click({ force: true })
     const heading = page.getByRole('heading', { level: 1, name: INVITE_HEADING })
-    await expect(heading).toBeVisible()
-    const elapsed = Date.now() - started
-    expect(elapsed).toBeGreaterThanOrEqual(550)
-    expect(elapsed).toBeLessThan(3000)
     await expect(heading).toBeFocused()
+    const elapsed = Date.now() - started
+    expect(elapsed).toBeGreaterThanOrEqual(900)
+    expect(elapsed).toBeLessThan(3000)
+  })
+
+  for (const key of ['Enter', 'Space']) {
+    test(`${key} pada amplop membuka undangan`, async ({ page }) => {
+      await page.goto('/')
+      const open = page.getByRole('button', { name: 'Buka surat panggilan' })
+      await open.focus()
+      await page.keyboard.press(key)
+      await expect(page.getByRole('heading', { level: 1, name: INVITE_HEADING })).toBeFocused()
+    })
+  }
+
+  test('petunjuk ketuk berhenti setelah dua kali', async ({ page }) => {
+    await page.goto('/')
+    const lifting = page.locator('.hint-lift')
+    await expect(lifting).toHaveCount(1, { timeout: 3000 })
+    await expect(lifting).toHaveCount(0)
+    await expect(lifting).toHaveCount(1, { timeout: 4000 })
+    await expect(lifting).toHaveCount(0)
+    // Setelah dua kali, jeda berikutnya lewat tanpa petunjuk ketiga.
+    await page.waitForTimeout(4000)
+    await expect(lifting).toHaveCount(0)
+  })
+
+  test('petunjuk tidak jalan setelah pengunjung menggulir', async ({ page }) => {
+    await page.goto('/')
+    // Di layar tinggi halaman amplop tidak bisa digulir, jadi event scroll dikirim langsung.
+    await page.evaluate(() => window.dispatchEvent(new Event('scroll')))
+    await page.waitForTimeout(2500)
+    await expect(page.locator('.hint-lift')).toHaveCount(0)
   })
 
   test('tanpa animasi saat gerak dikurangi', async ({ page }) => {
@@ -67,6 +97,8 @@ test.describe('lembar acara dan panel kursi', () => {
   test('data kosong tampil Menyusul, jadwal dan kapasitas dari database', async ({ page, db }) => {
     await openInvite(page)
     await expect(page.getByText('Menyusul', { exact: true }).first()).toBeVisible()
+    const addressRow = page.locator('dl > div').filter({ hasText: 'Alamat' })
+    await expect(addressRow).toContainText('Menyusul')
     await expect(page.getByText('Jadwal tayang diumumkan menyusul.')).toBeVisible()
     await expect(page.getByText('200 kursi', { exact: true })).toBeVisible()
 
@@ -75,6 +107,13 @@ test.describe('lembar acara dan panel kursi', () => {
     await expect(page.getByText('Jumat, 18 Desember 2026', { exact: true })).toBeVisible()
     await expect(page.getByText('19.00 WIB', { exact: true })).toBeVisible()
     await expect(page.getByText('18.15 WIB', { exact: true })).toBeVisible()
+
+    // Baris Alamat tepat di bawah Bioskop.
+    await db.setEvent({ address: 'Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat' })
+    await page.reload()
+    await expect(addressRow).toContainText('Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat')
+    const labels = await page.locator('dl > div > dt').allTextContents()
+    expect(labels.map((l) => l.trim()).slice(0, 2)).toEqual(['Bioskop', 'Alamat'])
   })
 
   test('sebagian terisi, penuh dengan daftar tunggu, dan ditutup', async ({
