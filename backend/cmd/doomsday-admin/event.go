@@ -66,6 +66,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		Title:        ev.Title,
 		FilmTitle:    ev.FilmTitle,
 		CinemaName:   ev.CinemaName,
+		Address:      ev.Address,
 		City:         ev.City,
 		Studio:       ev.Studio,
 		GatherAt:     ev.GatherAt,
@@ -84,6 +85,8 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		p.FilmTitle, err = requiredText(value)
 	case "cinema_name":
 		p.CinemaName = optionalText(value)
+	case "address":
+		p.Address = optionalText(value)
 	case "city":
 		p.City = optionalText(value)
 	case "studio":
@@ -143,6 +146,7 @@ func eventFields(ev sqlc.EventConfig) []field {
 		{"title", ev.Title},
 		{"film_title", ev.FilmTitle},
 		{"cinema_name", showText(ev.CinemaName)},
+		{"address", showText(ev.Address)},
 		{"city", showText(ev.City)},
 		{"studio", showText(ev.Studio)},
 		{"gather_at", showTime(ev.GatherAt)},

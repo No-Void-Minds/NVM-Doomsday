@@ -11,7 +11,7 @@ import (
 )
 
 const getEvent = `-- name: GetEvent :one
-SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at FROM event_config WHERE id = 1
+SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address FROM event_config WHERE id = 1
 `
 
 func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
@@ -31,6 +31,7 @@ func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
 		&i.MaxGuestsVip,
 		&i.IsOpen,
 		&i.UpdatedAt,
+		&i.Address,
 	)
 	return i, err
 }
@@ -59,23 +60,25 @@ UPDATE event_config SET
     title = $1,
     film_title = $2,
     cinema_name = $3,
-    city = $4,
-    studio = $5,
-    gather_at = $6,
-    show_at = $7,
-    map_url = $8,
-    capacity = $9,
-    max_guests_vip = $10,
-    is_open = $11,
+    address = $4,
+    city = $5,
+    studio = $6,
+    gather_at = $7,
+    show_at = $8,
+    map_url = $9,
+    capacity = $10,
+    max_guests_vip = $11,
+    is_open = $12,
     updated_at = now()
 WHERE id = 1
-RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at
+RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address
 `
 
 type UpdateEventParams struct {
 	Title        string
 	FilmTitle    string
 	CinemaName   *string
+	Address      *string
 	City         *string
 	Studio       *string
 	GatherAt     *time.Time
@@ -91,6 +94,7 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		arg.Title,
 		arg.FilmTitle,
 		arg.CinemaName,
+		arg.Address,
 		arg.City,
 		arg.Studio,
 		arg.GatherAt,
@@ -115,6 +119,7 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		&i.MaxGuestsVip,
 		&i.IsOpen,
 		&i.UpdatedAt,
+		&i.Address,
 	)
 	return i, err
 }

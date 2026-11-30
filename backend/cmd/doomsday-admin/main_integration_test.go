@@ -166,6 +166,8 @@ func TestCLI_EventSet(t *testing.T) {
 		{"gather_at", "2026-12-16 18:15", "->  2026-12-16 18:15 WIB", `SELECT count(*) FROM event_config WHERE gather_at = '2026-12-16 11:15Z'`},
 		{"cinema_name", "CGV Grand Indonesia", "->  CGV Grand Indonesia", `SELECT count(*) FROM event_config WHERE cinema_name = 'CGV Grand Indonesia'`},
 		{"cinema_name", "-", "->  (kosong)", `SELECT count(*) FROM event_config WHERE cinema_name IS NULL`},
+		{"address", "  Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat  ", "address: (kosong)  ->  Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat", `SELECT count(*) FROM event_config WHERE address = 'Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat'`},
+		{"address", "-", "address: Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat  ->  (kosong)", `SELECT count(*) FROM event_config WHERE address IS NULL`},
 		{"map_url", "https://maps.example/cgv", "->  https://maps.example/cgv", `SELECT count(*) FROM event_config WHERE map_url = 'https://maps.example/cgv'`},
 		{"map_url", "-", "->  (kosong)", `SELECT count(*) FROM event_config WHERE map_url IS NULL`},
 		{"is_open", "false", "is_open: true  ->  false", `SELECT count(*) FROM event_config WHERE NOT is_open`},

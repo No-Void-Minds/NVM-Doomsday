@@ -11,6 +11,7 @@ type eventResponse struct {
 	Title               string     `json:"title"`
 	FilmTitle           string     `json:"film_title"`
 	CinemaName          *string    `json:"cinema_name"`
+	Address             *string    `json:"address"`
 	City                *string    `json:"city"`
 	Studio              *string    `json:"studio"`
 	GatherAt            *time.Time `json:"gather_at"`
@@ -51,6 +52,7 @@ func eventHandler(deps Deps) gin.HandlerFunc {
 			Title:               ev.Title,
 			FilmTitle:           ev.FilmTitle,
 			CinemaName:          ev.CinemaName,
+			Address:             ev.Address,
 			City:                ev.City,
 			Studio:              ev.Studio,
 			GatherAt:            utc(ev.GatherAt),

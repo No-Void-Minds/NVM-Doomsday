@@ -165,6 +165,7 @@ type EventConfig struct {
 	MaxGuestsVip int16
 	IsOpen       bool
 	UpdatedAt    time.Time
+	Address      *string
 }
 
 type Registration struct {

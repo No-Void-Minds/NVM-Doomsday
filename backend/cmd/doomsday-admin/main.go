@@ -66,7 +66,7 @@ Perintah:
   vip off <nama>            nonaktifkan nama, registrasi yang sudah memakainya tetap VIP
   vip on <nama>             aktifkan lagi nama yang pernah dinonaktifkan
 
-Field event: title, film_title, cinema_name, city, studio, gather_at, show_at,
+Field event: title, film_title, cinema_name, address, city, studio, gather_at, show_at,
              map_url, capacity, max_guests_vip, is_open
 Format jam: "YYYY-MM-DD HH:MM" dalam WIB, contoh: event set show_at "2026-12-18 19:00"`)
 }

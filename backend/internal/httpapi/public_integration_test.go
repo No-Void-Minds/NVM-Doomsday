@@ -19,7 +19,7 @@ func TestEvent_IsiBawaan(t *testing.T) {
 	}
 	body := w.Body.String()
 	// Field yang belum diisi admin dikirim null, bukan string kosong, supaya frontend menampilkan "Menyusul".
-	for _, f := range []string{"cinema_name", "city", "studio", "gather_at", "show_at", "map_url"} {
+	for _, f := range []string{"cinema_name", "address", "city", "studio", "gather_at", "show_at", "map_url"} {
 		if !strings.Contains(body, `"`+f+`":null`) {
 			t.Errorf("%s bukan null: %s", f, body)
 		}

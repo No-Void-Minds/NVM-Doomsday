@@ -11,6 +11,7 @@ UPDATE event_config SET
     title = @title,
     film_title = @film_title,
     cinema_name = @cinema_name,
+    address = @address,
     city = @city,
     studio = @studio,
     gather_at = @gather_at,
