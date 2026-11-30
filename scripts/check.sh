@@ -66,9 +66,12 @@ npm run --silent test
 
 step "teks: em dash"
 # Aturan AntiSlop: teks yang dibaca pengguna tidak boleh memakai em dash.
-if grep -rnI $'\u2014' \
-  --include='*.vue' --include='*.ts' --include='*.css' --include='*.go' --include='*.json' --include='*.sh' \
-  "$root/frontend/src" "$root/frontend/e2e" "$root/backend" "$root/testdata" "$root/scripts"; then
+# Byte UTF-8 ditulis langsung, karena $'\u2014' hanya jadi em dash kalau locale shell UTF-8.
+# Tanpa itu polanya jadi teks u2014 dan cek ini tidak menangkap apa pun.
+em_dash="$(printf '\342\200\224')"
+if grep -rnIF "$em_dash" \
+  --include='*.vue' --include='*.ts' --include='*.css' --include='*.go' --include='*.json' --include='*.sh' --include='*.sql' --include='*.md' \
+  "$root/frontend/src" "$root/frontend/e2e" "$root/backend" "$root/testdata" "$root/scripts" "$root/docs" "$root/README.md"; then
   echo "Ganti em dash di atas dengan koma, titik, titik dua, atau kurung."
   false
 fi
