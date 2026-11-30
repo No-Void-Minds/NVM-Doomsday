@@ -32,7 +32,9 @@ services:
     image: nvm-doomsday-frontend:latest
     restart: unless-stopped
     ports:
-      - '${DOOMSDAY_PORT:-8090}:80'
+      # Hanya cloudflared di VM ini yang perlu menjangkau port ini. Tanpa 127.0.0.1, siapa pun di LAN kantor
+      # bisa membuka situs lewat HTTP polos tanpa Cloudflare, dan cookie admin yang Secure tidak berjalan di sana.
+      - '127.0.0.1:${DOOMSDAY_PORT:-8090}:80'
     depends_on:
       - doomsday-backend
     # Menguji Nginx, backend, dan koneksi database sekaligus.
