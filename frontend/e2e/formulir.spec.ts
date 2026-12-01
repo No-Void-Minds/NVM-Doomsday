@@ -1,6 +1,7 @@
 import { randomIp, expect, test, watchConsole } from './fixtures'
 import {
   accountField,
+  ADDRESS,
   cardCode,
   cardHeading,
   CONSENT,
@@ -13,35 +14,68 @@ import {
   registerViaApi,
   submitAccount,
   submitRegistration,
+  withShipping,
 } from './helpers'
 import { BASE_URL } from './env'
 
 const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN = 'Nama akun ini sudah terdaftar. Hubungi admin NVM.'
 const NOT_VIP = 'Nama akun ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri.'
+const MSG_ADDRESS = 'Isi alamat lengkap untuk pengiriman merchandise.'
+const MSG_SIZE = 'Pilih size badan.'
 
-test('Solo: nama akun, data, kartu akses, dan tercatat di database', async ({ page, db }) => {
+const addGuestButton = (page: import('@playwright/test').Page) =>
+  page.getByRole('button', { name: 'Tambah Tamu' })
+
+test('Regular: alamat dan size wajib, error di kolomnya, lalu kartu Regular dengan cap CONFIRMED', async ({
+  page,
+  db,
+}) => {
   await openInvite(page)
   await submitAccount(page, 'budi_solo')
   // Setelah nama akun diterima, fokus langsung ke kolom pertama langkah berikutnya.
-  await expect(primaryGroup(page).getByRole('textbox', { name: 'Nama lengkap' })).toBeFocused()
+  await expect(primaryGroup(page).getByRole('textbox', { name: 'Nama Lengkap' })).toBeFocused()
   await expect(page.getByText(VIP_NOTE)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Tambah tamu' })).toHaveCount(0)
+  await expect(addGuestButton(page)).toHaveCount(0)
 
   await fillPerson(primaryGroup(page), { name: '  Budi Santoso ', email: ' Budi@Email.COM ' })
   await submitRegistration(page)
+  const address = primaryGroup(page).getByRole('textbox', { name: 'Alamat Pengiriman' })
+  await expect(address).toHaveAccessibleDescription(
+    `Untuk pengiriman merchandise. Tulis lengkap sampai kode pos. ${MSG_ADDRESS}`,
+  )
+  await expect(address).toBeFocused()
+  await expect(page.getByText(MSG_SIZE)).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Size Badan' })).toHaveAccessibleDescription(
+    MSG_SIZE,
+  )
+  expect(await db.count('SELECT count(*) FROM registrations')).toBe(0)
+
+  await address.fill(`  ${ADDRESS}  `)
+  // Radio bawaan browser: panah kanan berpindah pilihan.
+  await primaryGroup(page)
+    .locator('label')
+    .filter({ has: page.getByRole('radio', { name: 'M', exact: true }) })
+    .click()
+  await page.keyboard.press('ArrowRight')
+  await expect(primaryGroup(page).getByRole('radio', { name: 'L', exact: true })).toBeChecked()
+  await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
+
   await expect(cardHeading(page)).toBeFocused()
-  await expect(page.getByRole('heading', { name: 'Kartu akses kamu' })).toBeVisible()
   const code = await cardCode(page)
-  await expect(page.getByText('Solo', { exact: true })).toBeVisible()
-  await expect(page.getByText('Budi Santoso', { exact: true })).toBeVisible()
+  const card = page.locator('article').filter({ hasText: code })
+  await expect(card.locator('dl > div').filter({ hasText: 'Tipe' })).toContainText('Regular')
+  await expect(card.getByText('CONFIRMED', { exact: true })).toBeVisible()
+  await expect(card.getByText('Budi Santoso', { exact: true })).toBeVisible()
+  // Kartu sering dibagikan, jadi alamat dan size tidak tampil.
+  await expect(card).not.toContainText(ADDRESS)
 
   expect(
     await db.count(
       `SELECT count(*) FROM registrations r JOIN attendees a ON a.registration_id = r.id
-       WHERE r.code = $1 AND r.type = 'solo' AND r.status = 'confirmed'
-       AND a.email = 'budi@email.com' AND a.account_name = 'budi_solo'`,
-      [code],
+       WHERE r.code = $1 AND r.type = 'solo' AND r.status = 'confirmed' AND a.email = 'budi@email.com'
+       AND a.account_name = 'budi_solo' AND a.address = $2 AND a.size = 'L'`,
+      [code, ADDRESS],
     ),
   ).toBe(1)
 })
@@ -50,7 +84,8 @@ test('validasi di browser: pesan per kolom, ringkasan, fokus ke kolom salah pert
   page,
 }) => {
   await openInvite(page)
-  await page.getByRole('button', { name: 'Lanjut isi data' }).click()
+  await page.getByRole('button', { name: 'Konfirmasi Kehadiran' }).click()
+  await page.getByRole('button', { name: 'Lanjutkan Isi Data' }).click()
   await expect(page.getByText('Nama akun wajib diisi.')).toBeVisible()
   await expect(accountField(page)).toBeFocused()
 
@@ -58,22 +93,22 @@ test('validasi di browser: pesan per kolom, ringkasan, fokus ke kolom salah pert
   await expect(page.getByText('Nama akun wajib diisi.')).toBeVisible()
 
   await submitAccount(page, 'budi')
-  await primaryGroup(page).getByRole('textbox', { name: 'Email' }).fill('budi@email')
-  await page.getByRole('button', { name: 'Kirim konfirmasi' }).click()
-  await expect(page.getByText('Ada 3 isian yang perlu dicek.')).toBeVisible()
+  await primaryGroup(page).getByRole('textbox', { name: 'E-mail' }).fill('budi@email')
+  await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
+  await expect(page.getByText('Ada 5 isian yang perlu dicek.')).toBeVisible()
   await expect(page.getByText('Nama lengkap wajib diisi.')).toBeVisible()
   await expect(page.getByText('Format email belum benar, contoh: nama@email.com.')).toBeVisible()
   await expect(
     page.getByText('Centang persetujuan penggunaan data untuk melanjutkan.'),
   ).toBeVisible()
-  await expect(primaryGroup(page).getByRole('textbox', { name: 'Nama lengkap' })).toBeFocused()
+  await expect(primaryGroup(page).getByRole('textbox', { name: 'Nama Lengkap' })).toBeFocused()
   // Pesan error terbaca sebagai deskripsi kolom oleh pembaca layar.
   await expect(
-    primaryGroup(page).getByRole('textbox', { name: 'Email' }),
+    primaryGroup(page).getByRole('textbox', { name: 'E-mail' }),
   ).toHaveAccessibleDescription('Format email belum benar, contoh: nama@email.com.')
 })
 
-test('VIP: tambah dan hapus tamu dengan fokus yang benar, batas tamu, kartu VIP', async ({
+test('VIP: pendaftar utama wajib alamat dan size, tamu tanpa kolom itu, tambah dan hapus tamu', async ({
   page,
   db,
 }) => {
@@ -82,53 +117,70 @@ test('VIP: tambah dan hapus tamu dengan fokus yang benar, batas tamu, kartu VIP'
   await submitAccount(page, ' @vipku ')
   await expect(page.getByText(`${VIP_NOTE} Kamu boleh membawa sampai 3 tamu.`)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Tamu (0 dari 3)' })).toBeVisible()
+  await expect(primaryGroup(page).getByRole('textbox', { name: 'Alamat Pengiriman' })).toBeVisible()
 
-  const add = page.getByRole('button', { name: 'Tambah tamu' })
+  const add = addGuestButton(page)
   for (let n = 1; n <= 3; n++) {
     await add.click()
-    await expect(guestGroup(page, n).getByRole('textbox', { name: 'Nama lengkap' })).toBeFocused()
+    await expect(guestGroup(page, n).getByRole('textbox', { name: 'Nama Lengkap' })).toBeFocused()
+    // Tamu cukup nama, email, dan nama akun.
+    await expect(
+      guestGroup(page, n).getByRole('textbox', { name: 'Alamat Pengiriman' }),
+    ).toHaveCount(0)
+    await expect(guestGroup(page, n).getByRole('radio')).toHaveCount(0)
   }
-  await expect(add).toBeDisabled()
+  // Tombol tambah hilang saat sudah maksimal.
+  await expect(add).toHaveCount(0)
   await expect(page.getByText('Sudah maksimal 3 tamu.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Hapus Tamu 2' }).click()
   await expect(add).toBeFocused()
   await page.getByRole('button', { name: 'Hapus Tamu 2' }).click()
+  await expect(add).toBeFocused()
   await expect(page.getByRole('heading', { name: 'Tamu (1 dari 3)' })).toBeVisible()
 
   await fillPerson(primaryGroup(page), person('Vina'))
   await fillPerson(guestGroup(page, 1), person('Tono', 'tono_nvm'))
   await submitRegistration(page)
-  await expect(page.getByRole('heading', { name: 'Kartu akses kamu' })).toBeFocused()
-  await expect(page.getByText('VIP', { exact: true })).toBeVisible()
-  await expect(page.getByRole('listitem').filter({ hasText: 'Tono' })).toBeVisible()
+  await expect(primaryGroup(page).getByRole('textbox', { name: 'Alamat Pengiriman' })).toBeFocused()
+  await expect(page.getByText(MSG_SIZE)).toBeVisible()
+
+  await fillPerson(primaryGroup(page), withShipping({ ...person('Vina'), size: 'XXL' }))
+  await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
+  await expect(cardHeading(page)).toBeFocused()
   const code = await cardCode(page)
+  const card = page.locator('article').filter({ hasText: code })
+  await expect(card.locator('dl > div').filter({ hasText: 'Tipe' })).toContainText('VIP')
+  await expect(card.getByRole('listitem').filter({ hasText: 'Tono' })).toBeVisible()
   expect(
     await db.count(
       `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
-       WHERE r.code = $1 AND r.type = 'vip' AND r.vip_account_id IS NOT NULL`,
+       WHERE r.code = $1 AND r.type = 'vip' AND r.vip_account_id IS NOT NULL
+       AND ((a.position = 0 AND a.size = 'XXL' AND a.address IS NOT NULL)
+         OR (a.position = 1 AND a.size IS NULL AND a.address IS NULL))`,
       [code],
     ),
   ).toBe(2)
 })
 
-test('ganti nama akun: kembali ke langkah 1, data tamu tetap tersimpan', async ({ page, db }) => {
+test('Ganti Nama Akun kembali ke langkah 1, data tamu tetap tersimpan', async ({ page, db }) => {
   await db.addVip('vipku')
   await openInvite(page)
   await submitAccount(page, 'vipku')
-  await page.getByRole('button', { name: 'Tambah tamu' }).click()
+  await addGuestButton(page).click()
   await fillPerson(guestGroup(page, 1), person('Tono'))
 
-  await page.getByRole('button', { name: 'Ganti nama akun' }).click()
+  await page.getByRole('button', { name: 'Ganti Nama Akun' }).click()
   await expect(accountField(page)).toBeFocused()
   await expect(accountField(page)).toHaveValue('vipku')
+  await expect(primaryGroup(page)).toHaveCount(0)
 
   await submitAccount(page, 'bukan_vip')
   await expect(page.getByRole('group', { name: 'Tamu 1' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Ganti nama akun' }).click()
+  await page.getByRole('button', { name: 'Ganti Nama Akun' }).click()
   await submitAccount(page, 'vipku')
   await expect(
-    guestGroup(page, 1).getByRole('textbox', { name: 'Nama lengkap', exact: true }),
+    guestGroup(page, 1).getByRole('textbox', { name: 'Nama Lengkap', exact: true }),
   ).toHaveValue('Tono')
 })
 
@@ -149,8 +201,8 @@ test('nama VIP dinonaktifkan admin di tengah jalan: kembali ke langkah 1 dengan 
   await db.addVip('vipku')
   await openInvite(page)
   await submitAccount(page, 'vipku')
-  await page.getByRole('button', { name: 'Tambah tamu' }).click()
-  await fillPerson(primaryGroup(page), person('Vina'))
+  await addGuestButton(page).click()
+  await fillPerson(primaryGroup(page), withShipping(person('Vina')))
   await fillPerson(guestGroup(page, 1), person('Tono'))
 
   await db.setVipActive('vipku', false)
@@ -159,7 +211,7 @@ test('nama VIP dinonaktifkan admin di tengah jalan: kembali ke langkah 1 dengan 
   await expect(accountField(page)).toBeFocused()
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(0)
 
-  await page.getByRole('button', { name: 'Lanjut isi data' }).click()
+  await page.getByRole('button', { name: 'Lanjutkan Isi Data' }).click()
   await expect(page.getByText(VIP_NOTE)).toHaveCount(0)
 })
 
@@ -184,11 +236,11 @@ test('dua tab dengan nama VIP sama: satu dapat kartu, yang lain kembali ke langk
     }),
   )
   const [first, second] = tabs as [(typeof tabs)[0], (typeof tabs)[0]]
-  await fillPerson(primaryGroup(first), person('Pertama'))
-  await fillPerson(primaryGroup(second), person('Kedua'))
+  await fillPerson(primaryGroup(first), withShipping(person('Pertama')))
+  await fillPerson(primaryGroup(second), withShipping(person('Kedua')))
 
   await submitRegistration(first)
-  await expect(first.getByRole('heading', { name: 'Kartu akses kamu' })).toBeVisible()
+  await expect(cardHeading(first)).toBeVisible()
   await submitRegistration(second)
   await expect(second.getByText(TAKEN)).toBeVisible()
   await expect(accountField(second)).toBeFocused()
@@ -205,15 +257,15 @@ test('email yang sudah terdaftar: pesan di kolomnya, fokus ke sana, tanpa baris 
   await registerViaApi(request, [person('budi')])
   await openInvite(page)
   await submitAccount(page, 'budi2')
-  await fillPerson(primaryGroup(page), { name: 'Budi Dua', email: 'BUDI@email.com' })
+  await fillPerson(primaryGroup(page), withShipping({ name: 'Budi Dua', email: 'BUDI@email.com' }))
   await submitRegistration(page)
-  const email = primaryGroup(page).getByRole('textbox', { name: 'Email' })
+  const email = primaryGroup(page).getByRole('textbox', { name: 'E-mail' })
   await expect(email).toHaveAccessibleDescription('Email ini sudah terdaftar.')
   await expect(email).toBeFocused()
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(1)
 })
 
-test('mode daftar tunggu dan peringatan rombongan lebih besar dari sisa kursi', async ({
+test('daftar tunggu: peringatan rombongan, lalu cap WAITLISTED dengan nomor urut', async ({
   page,
   db,
   request,
@@ -223,22 +275,22 @@ test('mode daftar tunggu dan peringatan rombongan lebih besar dari sisa kursi', 
   await registerViaApi(request, [person('andi')])
   await openInvite(page)
   await submitAccount(page, 'vipku')
-  await page.getByRole('button', { name: 'Tambah tamu' }).click()
+  await addGuestButton(page).click()
   await expect(page.getByRole('status').filter({ hasText: 'Sisa 1 kursi' })).toHaveText(
     'Sisa 1 kursi, rombonganmu 2 orang. Kalau tetap dikirim, kalian masuk daftar tunggu bersama.',
   )
   await page.getByRole('button', { name: 'Hapus Tamu 1' }).click()
-  await expect(page.getByText('Sisa 1 kursi')).toHaveCount(0)
+  await expect(page.getByText('Sisa 1 kursi,')).toHaveCount(0)
 
   await registerViaApi(request, [person('budi')])
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Masuk daftar tunggu' })).toBeVisible()
   await submitAccount(page, 'citra')
-  await fillPerson(primaryGroup(page), person('Citra'))
+  await fillPerson(primaryGroup(page), withShipping(person('Citra')))
   await page.getByRole('checkbox', { name: CONSENT }).check()
-  await page.getByRole('button', { name: 'Kirim ke daftar tunggu' }).click()
-  await expect(page.getByRole('heading', { name: 'Kamu di daftar tunggu' })).toBeFocused()
-  await expect(page.getByText('Nomor urut 1 saat mendaftar')).toBeVisible()
+  await page.getByRole('button', { name: 'Kirim ke Daftar Tunggu' }).click()
+  await expect(cardHeading(page)).toBeFocused()
+  await expect(page.getByText('WAITLISTED #1', { exact: true })).toBeVisible()
+  await expect(page.getByText(/nomor urut 1 saat mendaftar/)).toBeVisible()
 })
 
 test('jawaban hilang karena sinyal putus: kirim ulang memberi kode yang sama', async ({
@@ -259,14 +311,14 @@ test('jawaban hilang karena sinyal putus: kirim ulang memberi kode yang sama', a
   })
   await openInvite(page)
   await submitAccount(page, 'budi')
-  await fillPerson(primaryGroup(page), person('Budi'))
+  await fillPerson(primaryGroup(page), withShipping(person('Budi')))
   await submitRegistration(page)
   await expect(
     page.getByText('Tidak bisa terhubung ke server. Periksa koneksi internetmu, lalu coba lagi.'),
   ).toBeVisible()
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(1)
 
-  await page.getByRole('button', { name: 'Kirim konfirmasi' }).click()
+  await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
   const code = await cardCode(page)
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(1)
   expect(await db.count('SELECT count(*) FROM registrations WHERE code = $1', [code])).toBe(1)
@@ -276,7 +328,7 @@ test('daftarkan orang lain memakai formulir baru', async ({ page }) => {
   await openInvite(page)
   await registerSolo(page, person('Budi'))
   await page.getByRole('button', { name: 'Daftarkan orang lain' }).click()
-  await expect(accountField(page)).toBeVisible()
+  await expect(accountField(page)).toBeFocused()
   await registerSolo(page, person('Sari'))
   await expect(page.getByText('Sari', { exact: true })).toBeVisible()
 })

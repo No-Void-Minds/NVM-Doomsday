@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect, test } from './fixtures'
+import { xlsxText } from './xlsx'
 import { loginAdmin, person, registerViaApi } from './helpers'
 
 const passwordField = (page: Page) => page.getByLabel('Sandi admin')
@@ -178,4 +179,58 @@ test('Daftar VIP menampilkan kode registrasi yang memakai nama itu', async ({
   await expect(
     page.getByRole('region', { name: 'Daftar VIP' }).getByText(`Dipakai ${reg.code}`),
   ).toBeVisible()
+})
+
+test('ekspor berisi kolom Alamat dan Size, tipe Regular dan VIP', async ({
+  page,
+  db,
+  request,
+}, testInfo) => {
+  await db.addVip('vipku')
+  await registerViaApi(request, [
+    { ...person('andi'), address: 'Jl. Andi No. 1, Bandung 40111', size: 'S' },
+  ])
+  await registerViaApi(request, [
+    { ...person('vina', 'vipku'), address: 'Jl. Vina No. 2, Jakarta 10110', size: 'XL' },
+    person('tamu'),
+  ])
+  await loginAdmin(page)
+
+  const read = async (label: string) => {
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    const file = await download
+    const path = testInfo.outputPath(file.suggestedFilename())
+    await file.saveAs(path)
+    return readFile(path)
+  }
+
+  const xlsx = xlsxText(await read('Unduh Excel'))
+  for (const text of ['Alamat', 'Size', 'Regular', 'VIP', 'Jl. Andi No. 1, Bandung 40111', 'XL']) {
+    expect(xlsx, `XLSX berisi ${text}`).toContain(`>${text}<`)
+  }
+  expect(xlsx).not.toContain('>Solo<')
+
+  const csv = (await read('Unduh CSV')).subarray(3).toString('utf8').split('\r\n')
+  expect(csv[0]).toContain('Email,Alamat,Size,Nama akun')
+  expect(csv.find((l) => l.includes('andi@email.com'))).toContain(',Regular,')
+  expect(csv.find((l) => l.includes('andi@email.com'))).toContain('Jl. Andi No. 1')
+  // Tamu tidak punya alamat dan size.
+  expect(csv.find((l) => l.includes('tamu@email.com'))).toContain('tamu@email.com,,,tamu')
+})
+
+test('ringkasan menampilkan jumlah size badan', async ({ page, db, request }) => {
+  await db.setEvent({ capacity: 2 })
+  await registerViaApi(request, [{ ...person('andi'), size: 'M' }])
+  await registerViaApi(request, [{ ...person('budi'), size: 'M' }])
+  await registerViaApi(request, [{ ...person('citra'), size: 'XXL' }])
+  await loginAdmin(page)
+
+  const table = page.getByRole('table', { name: 'Size badan' })
+  await expect(table.getByRole('row', { name: /^Terkonfirmasi/ })).toHaveText(
+    /Terkonfirmasi\s*0\s*2\s*0\s*0\s*0/,
+  )
+  await expect(table.getByRole('row', { name: /^Daftar tunggu/ })).toHaveText(
+    /Daftar tunggu\s*0\s*0\s*0\s*0\s*1/,
+  )
 })

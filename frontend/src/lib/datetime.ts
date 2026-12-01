@@ -35,3 +35,23 @@ export function formatTimeWIB(iso: string | null): string | null {
   const d = parse(iso)
   return d ? `${timeFormat.format(d)} WIB` : null
 }
+
+const slashDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+const slashDateShort = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: '2-digit',
+})
+
+// Kop surat undangan: "16/12/2026", atau "16/12/26" bila shortYear. Null bila jadwal belum diisi.
+export function formatSlashDateWIB(iso: string | null, shortYear = false): string | null {
+  const d = parse(iso)
+  return d ? (shortYear ? slashDateShort : slashDate).format(d) : null
+}

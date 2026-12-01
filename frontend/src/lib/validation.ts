@@ -1,4 +1,4 @@
-import type { AttendeeInput } from '@/api/types'
+import { SIZES, type AttendeeInput } from '@/api/types'
 
 // Aturan dan pesan disamakan dengan backend (internal/registration/validate.go), supaya pendaftar melihat
 // kalimat yang sama di mana pun kesalahannya tertangkap. Backend tetap penentu akhir.
@@ -12,10 +12,42 @@ const EMAIL = new RegExp(`^${ATOM}(\\.${ATOM})*@${ATOM}(\\.${ATOM})+$`)
 export type FieldErrors = Record<string, string>
 
 export function cleanAttendee(a: AttendeeInput): AttendeeInput {
-  return {
+  const out: AttendeeInput = {
     full_name: a.full_name.trim(),
     email: a.email.trim().toLowerCase(),
     account_name: a.account_name.trim(),
+  }
+  // Tamu tidak punya kolom alamat dan size, jadi keduanya tidak ikut terkirim sama sekali.
+  if (a.address !== undefined) out.address = a.address.trim()
+  if (a.size !== undefined) out.size = a.size
+  return out
+}
+
+const MSG_ADDRESS = 'Isi alamat lengkap untuk pengiriman merchandise.'
+const MSG_SIZE = 'Pilih size badan.'
+// Karakter kontrol selain baris baru, karena alamat ditulis di textarea.
+const CONTROL_EXCEPT_NEWLINE = /[^\P{Cc}\n\r]/u
+
+// Sama dengan checkShipping di backend: wajib untuk pendaftar utama, dilarang untuk tamu.
+function shippingProblems(a: AttendeeInput, primary: boolean, prefix: string, errors: FieldErrors) {
+  const address = a.address ?? ''
+  if (!primary) {
+    if (address !== '') errors[`${prefix}.address`] = 'Alamat hanya diisi pendaftar utama.'
+    if (a.size !== undefined && a.size !== '') {
+      errors[`${prefix}.size`] = 'Size hanya diisi pendaftar utama.'
+    }
+    return
+  }
+  const length = Array.from(address).length
+  if (CONTROL_EXCEPT_NEWLINE.test(address)) {
+    errors[`${prefix}.address`] = 'Alamat berisi karakter yang tidak valid.'
+  } else if (length < 10) {
+    errors[`${prefix}.address`] = MSG_ADDRESS
+  } else if (length > 300) {
+    errors[`${prefix}.address`] = 'Alamat maksimal 300 karakter.'
+  }
+  if (!(SIZES as readonly string[]).includes(a.size ?? '')) {
+    errors[`${prefix}.size`] = MSG_SIZE
   }
 }
 
@@ -95,6 +127,8 @@ export function validateRegistration(input: {
 
     const accountMsg = textProblem(a.account_name, 50, 'Nama akun')
     if (accountMsg) errors[`${prefix}.account_name`] = accountMsg
+
+    shippingProblems(a, i === 0, prefix, errors)
   })
 
   if (!input.consent) {

@@ -1,76 +1,70 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed } from 'vue'
 
 import type { EventInfo } from '@/api/types'
 import { formatDateWIB, formatTimeWIB } from '@/lib/datetime'
 
 const props = defineProps<{ event: EventInfo }>()
 
-const titleId = useId()
+// "Jumat, 18 Desember 2026, 17.00 WIB". Null kalau jadwal belum diisi admin.
+function dateTime(iso: string | null): string | null {
+  const date = formatDateWIB(iso)
+  const time = formatTimeWIB(iso)
+  return date && time ? `${date}, ${time}` : null
+}
 
-// Null berarti belum diisi admin dan ditampilkan sebagai "Menyusul".
+// Null berarti belum diisi admin dan ditampilkan sebagai "SOON".
 const rows = computed(() => [
   { label: 'Bioskop', value: props.event.cinema_name },
-  { label: 'Alamat', value: props.event.address },
-  { label: 'Kota', value: props.event.city },
+  { label: 'Alamat', value: props.event.address, map: props.event.map_url },
   { label: 'Studio', value: props.event.studio },
   { label: 'Tanggal', value: formatDateWIB(props.event.show_at) },
-  { label: 'Jam kumpul', value: formatTimeWIB(props.event.gather_at) },
-  { label: 'Jam tayang', value: formatTimeWIB(props.event.show_at) },
-  { label: 'Kapasitas', value: `${props.event.capacity} kursi` },
+  { label: 'Jam Kumpul', value: formatTimeWIB(props.event.gather_at) },
+  { label: 'Jam Tayang', value: formatTimeWIB(props.event.show_at) },
+  { label: 'Jadwal Tukar Kartu', value: dateTime(props.event.exchange_at) },
+  { label: 'Kapasitas Kursi', value: `${props.event.capacity} Kursi` },
 ])
-
-const hasPending = computed(() => rows.value.some((row) => row.value === null))
 </script>
 
 <template>
   <article
-    class="rounded-paper bg-paper p-5 text-ink shadow-paper sm:p-8"
-    :aria-labelledby="titleId"
+    class="mx-auto w-full max-w-[24.5rem] bg-letter-paper px-5 pt-6 pb-8 text-invite-forest shadow-paper sm:px-7"
   >
-    <!-- Label mono kapital dengan spasi renggang mengikuti gaya label di tema Shopify NVM. -->
-    <p class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded">Nonton bareng</p>
-    <h2 :id="titleId" class="mt-1 text-3xl text-ink">{{ event.film_title }}</h2>
+    <h2>
+      <span class="block text-xl font-normal">Watch Party:</span>
+      <img
+        src="/doomsday/invite/avengers-doomsday-logo.png"
+        alt="Avengers: Doomsday"
+        width="935"
+        height="526"
+        class="mx-auto mt-4 w-[78%]"
+      />
+    </h2>
 
-    <dl class="mt-6 border-t border-ink/15">
-      <!-- Di HP label di atas nilai, supaya nilai panjang tidak terjepit di layar 320px. -->
+    <!-- Tiap baris bergaris atas dan bawah dengan jarak kecil, jadi pemisahnya terlihat ganda seperti desain. -->
+    <dl class="mt-8 flex flex-col gap-2.5">
       <div
         v-for="row in rows"
         :key="row.label"
-        class="grid gap-1 border-b border-ink/15 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4"
+        class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4 border-y border-invite-forest py-3.5"
       >
-        <dt class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded sm:pt-1">
-          {{ row.label }}
-        </dt>
-        <dd class="min-w-0 break-words" :class="row.value === null ? 'text-ink-faded' : 'text-ink'">
-          {{ row.value ?? 'Menyusul' }}
+        <dt class="font-medium">{{ row.label }}</dt>
+        <dd class="min-w-0 break-words">
+          <span v-if="row.value" class="text-card-value">{{ row.value }}</span>
+          <span v-else lang="en" class="text-card-soon">SOON</span>
+          <!-- Link peta hanya kalau admin mengisinya. Area ketuk dibuat 44px walau teksnya kecil. -->
+          <a
+            v-if="row.map"
+            :href="row.map"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="-my-2 flex min-h-11 items-center text-sm text-invite-forest underline underline-offset-4 focus-visible:outline-ink active:text-card-value"
+          >
+            Lihat di Google Maps
+            <span class="sr-only">(membuka tab baru)</span>
+          </a>
         </dd>
       </div>
     </dl>
-
-    <!-- Cincin fokus global berwarna krem dan tidak terlihat di atas kertas, jadi di sini memakai warna tinta. -->
-    <a
-      v-if="event.map_url"
-      :href="event.map_url"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="mt-4 inline-flex min-h-11 items-center gap-2 underline underline-offset-4 focus-visible:outline-ink active:text-ink-faded"
-    >
-      <svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M8 14.5s4.5-4.2 4.5-8a4.5 4.5 0 1 0-9 0c0 3.8 4.5 8 4.5 8Z"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linejoin="round"
-        />
-        <circle cx="8" cy="6.5" r="1.6" stroke="currentColor" stroke-width="1.5" />
-      </svg>
-      Lihat lokasi di Google Maps
-      <span class="sr-only">(membuka tab baru)</span>
-    </a>
-
-    <p v-if="hasPending" class="mt-4 text-sm text-ink-faded">
-      Bagian yang masih "Menyusul" diisi setelah jadwal resmi bioskop diumumkan.
-    </p>
   </article>
 </template>

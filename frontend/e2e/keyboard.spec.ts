@@ -1,10 +1,35 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect, test } from './fixtures'
-import { accountField, cardHeading, CONSENT, guestGroup, INVITE_HEADING, tabTo } from './helpers'
+import {
+  acceptButton,
+  accountField,
+  cardHeading,
+  CONSENT,
+  envelopeButton,
+  guestGroup,
+  INVITE_HEADING,
+  readLetterButton,
+  tabTo,
+} from './helpers'
 
 test.use({ viewport: { width: 320, height: 640 } })
+
+// Amplop, surat, lalu Accept, semuanya dengan keyboard. Gerak dikurangi supaya tidak menunggu animasi;
+// alur beranimasi diuji dengan jam palsu di undangan.spec.ts.
+async function openWithKeyboard(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const envelope = envelopeButton(page)
+  await tabTo(page, envelope)
+  await expectFocusRing(envelope)
+  await page.keyboard.press('Enter')
+  await expect(readLetterButton(page)).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expectFocusRing(acceptButton(page))
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: INVITE_HEADING })).toBeFocused()
+}
 
 // Cincin fokus global: outline krem 2px. Di atas kertas memakai warna tinta.
 async function expectFocusRing(target: Locator) {
@@ -16,30 +41,41 @@ async function expectFocusRing(target: Locator) {
 test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({ page, db }) => {
   await db.addVip('vipku')
   await page.goto('/')
-  const open = page.getByRole('button', { name: 'Buka surat panggilan' })
-  await tabTo(page, open)
-  await expectFocusRing(open)
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: INVITE_HEADING })).toBeFocused()
+  await openWithKeyboard(page)
 
-  await tabTo(page, accountField(page))
+  // Formulir baru muncul setelah Konfirmasi Kehadiran, dan fokus langsung ke Nama Akun.
+  const confirm = page.getByRole('button', { name: 'Konfirmasi Kehadiran' })
+  await tabTo(page, confirm)
+  await expectFocusRing(confirm)
+  await page.keyboard.press('Enter')
+  await expect(accountField(page)).toBeFocused()
   await expectFocusRing(accountField(page))
   await page.keyboard.type('vipku')
   await page.keyboard.press('Enter')
 
-  const name = page
-    .getByRole('group', { name: 'Data kamu' })
-    .getByRole('textbox', { name: 'Nama lengkap' })
+  const primary = page.getByRole('group', { name: 'Data Kamu' })
+  const name = primary.getByRole('textbox', { name: 'Nama Lengkap' })
   await expect(name).toBeFocused()
   await page.keyboard.type('Vina')
   await page.keyboard.press('Tab')
   await page.keyboard.type('vina@email.com')
+  await page.keyboard.press('Tab')
+  await expect(primary.getByRole('textbox', { name: 'Alamat Pengiriman' })).toBeFocused()
+  await page.keyboard.type('Jl. Merdeka No. 1, Jakarta 10110')
 
-  const add = page.getByRole('button', { name: 'Tambah tamu' })
+  // Grup radio: Tab masuk ke pilihan pertama, panah berpindah pilihan, Space memilih.
+  await page.keyboard.press('Tab')
+  const sizeS = primary.getByRole('radio', { name: 'S', exact: true })
+  await expect(sizeS).toBeFocused()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowRight')
+  await expect(primary.getByRole('radio', { name: 'M', exact: true })).toBeChecked()
+
+  const add = page.getByRole('button', { name: 'Tambah Tamu' })
   await tabTo(page, add)
   await expectFocusRing(add)
   await page.keyboard.press('Enter')
-  const guestName = guestGroup(page, 1).getByRole('textbox', { name: 'Nama lengkap' })
+  const guestName = guestGroup(page, 1).getByRole('textbox', { name: 'Nama Lengkap' })
   await expect(guestName).toBeFocused()
   await page.keyboard.press('Enter')
   // Enter di kolom isian mengirim formulir: validasi di browser menahan dan memindah fokus ke kolom salah pertama.
@@ -65,21 +101,20 @@ test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({
   await expect(consent).toBeChecked()
 
   // Honeypot tidak boleh terjangkau Tab.
-  const submit = page.getByRole('button', { name: 'Kirim konfirmasi' })
+  const submit = page.getByRole('button', { name: 'Kirim Konfirmasi' })
   await page.keyboard.press('Tab')
   await expect(submit).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(cardHeading(page)).toBeFocused()
 
-  const save = page.getByRole('button', { name: 'Simpan kartu akses' })
+  const save = page.getByRole('button', { name: 'Simpan Kartu Akses' })
   await tabTo(page, save)
   await expectFocusRing(save)
 })
 
 test('FAQ: Enter membuka, Escape menutup dan fokus tetap di pertanyaan', async ({ page }) => {
   await page.goto('/')
-  await tabTo(page, page.getByRole('button', { name: 'Buka surat panggilan' }))
-  await page.keyboard.press('Enter')
+  await openWithKeyboard(page)
   const question = page.getByRole('button', { name: 'Ada biayanya?' })
   await tabTo(page, question)
   await expect(question).toHaveAttribute('aria-expanded', 'false')

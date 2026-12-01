@@ -22,8 +22,8 @@
   --color-ok: #9be3b0;
   --color-wait: #f2c14e;
 
-  --font-heading: 'D-DIN', system-ui, sans-serif;
-  --font-body: 'D-DIN', system-ui, sans-serif;
+  --font-heading: 'DIN', 'D-DIN', system-ui, sans-serif;
+  --font-body: 'DIN', 'D-DIN', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   /* Batas bawah untuk layar 320px, batas atas tercapai sekitar lebar 1280px. */
@@ -40,4 +40,25 @@
 
   /* Bayangan tutup amplop. Dekoratif, tidak pernah membawa teks. */
   --color-paper-shade: #dcd6c7;
+
+  /* Layar pembuka surat (Sprint 12). Latar gradasi malam ke hijau amplop. */
+  --color-invite-night: #0f1315;
+  --color-invite-forest: #194137;
+  /* Abu "Tap to open" desain (#818181) hanya 2,91:1 di ujung gradasi #194137. Nilai ini 4,55:1 di sana. */
+  --color-invite-hint: #a4a4a4;
+  /* Badan belakang amplop: kantong envelope-front.png (#194137) digelapkan, supaya bagian dalam terasa dalam. */
+  --color-envelope-inside: #133129;
+  --color-envelope-shadow: #0a1a16;
+  /* Warna dari referensi 03. Rasio di atas kertas #dedede: tinta 12,7:1, merah 8,4:1, hijau 5,4:1. */
+  --color-letter-paper: #dedede;
+  --color-classified: #761010;
+  --color-mission: #395d54;
+
+  /* Halaman undangan (Sprint 13). Diukur dari referensi, rasio di atas kartu #dedede.
+     Label dan garis memakai --color-invite-forest (8,4:1). Nilai #56716a di desain hanya 3,9:1, jadi digelapkan. */
+  --color-card-value: #4a6760;
+  /* "SOON" di desain #919191 hanya 2,3:1. Nilai ini 4,6:1, tetap terbaca lebih redup dari nilai yang terisi. */
+  --color-card-soon: #616161;
+  /* Cap WAITLISTED: kuning tua yang masih 5,4:1 di kertas. Kuning cerah tidak terbaca di atas kertas terang. */
+  --color-waitlisted: #6f5200;
 }

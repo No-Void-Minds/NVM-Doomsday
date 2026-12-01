@@ -30,6 +30,12 @@ export function watchConsole(page: Page, testInfo: TestInfo, problems: string[])
       testInfo.annotations.push({ type: 'api 4xx', description: url })
       return
     }
+    // Font DIN berlisensi tidak ada di repo. Tanpa filenya situs sengaja memakai D-DIN, jadi 404-nya bukan bug
+    // dan test tidak boleh bergantung pada ada tidaknya file itu.
+    if (url.includes('/fonts/din/')) {
+      testInfo.annotations.push({ type: 'font DIN tidak ada', description: url })
+      return
+    }
     problems.push(`console.error: ${msg.text()} (${url})`)
   })
 }

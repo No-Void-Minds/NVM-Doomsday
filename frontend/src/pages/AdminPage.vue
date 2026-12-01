@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 
 import { api, exportUrl } from '@/api/client'
-import type { AdminSummary } from '@/api/types'
+import { SIZES, type AdminSummary } from '@/api/types'
 import BaseButton from '@/components/BaseButton.vue'
 import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
@@ -27,6 +27,15 @@ const summary = shallowRef<SummaryState>({ kind: 'loading' })
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const actionError = ref<string | null>(null)
 const downloading = ref<'csv' | 'xlsx' | null>(null)
+
+const sizeRows = computed(() =>
+  summary.value.kind === 'ready'
+    ? [
+        { label: 'Terkonfirmasi', counts: summary.value.summary.sizes.confirmed },
+        { label: 'Daftar tunggu', counts: summary.value.summary.sizes.waitlisted },
+      ]
+    : [],
+)
 
 const isEmpty = computed(
   () =>
@@ -205,6 +214,28 @@ async function logout() {
               </dd>
             </div>
           </dl>
+
+          <!-- Size badan pendaftar utama yang belum batal, untuk menyiapkan merchandise. Daftar tunggu dipisah,
+               karena belum tentu dapat kursi. -->
+          <table class="mt-6 w-full text-left">
+            <caption class="mb-2 text-left font-heading text-lg font-bold">
+              Size badan
+            </caption>
+            <thead>
+              <tr class="border-b border-line/40 text-sm text-fg-muted">
+                <th scope="col" class="py-2 font-normal">Status</th>
+                <th v-for="s in SIZES" :key="s" scope="col" class="py-2 text-right font-normal">
+                  {{ s }}
+                </th>
+              </tr>
+            </thead>
+            <tbody class="font-mono tabular-nums">
+              <tr v-for="row in sizeRows" :key="row.label" class="border-b border-line/40">
+                <th scope="row" class="py-2 font-body font-normal">{{ row.label }}</th>
+                <td v-for="s in SIZES" :key="s" class="py-2 text-right">{{ row.counts[s] }}</td>
+              </tr>
+            </tbody>
+          </table>
 
           <p v-if="isEmpty" class="mt-4 text-fg-muted">
             Belum ada peserta. File unduhan hanya berisi judul kolom.

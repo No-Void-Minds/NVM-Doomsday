@@ -5,13 +5,18 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect } from './fixtures'
 
-export const INVITE_HEADING = 'Kamu diundang nonton bareng.'
-export const CONSENT = 'Data ini hanya dipakai untuk acara nonton bareng ini.'
+export const INVITE_HEADING = "You're Invited"
+export const CONSENT =
+  'Data ini dipakai untuk acara nonton bareng ini dan pengiriman merchandise ke alamatmu.'
+export const ADDRESS = 'Jl. Merdeka No. 1, Gambir, Jakarta Pusat 10110'
 
 export interface Person {
   name: string
   email: string
   account?: string
+  // Hanya pendaftar utama. Diisi otomatis oleh registerSolo dan registerViaApi kalau kosong.
+  address?: string
+  size?: string
 }
 
 export function person(name: string, account = name): Person {
@@ -25,34 +30,57 @@ export async function openInvite(page: Page, path = '/') {
   await expect(page.getByRole('heading', { level: 1, name: INVITE_HEADING })).toBeVisible()
 }
 
+export const confirmButton = (page: Page) =>
+  page.getByRole('button', { name: 'Konfirmasi Kehadiran' })
 export const accountField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Nama akun', exact: true })
+  page.getByRole('textbox', { name: 'Nama Akun', exact: true })
 
+// Formulir baru muncul setelah Konfirmasi Kehadiran diklik, jadi tombol itu diklik dulu kalau masih ada.
 export async function submitAccount(page: Page, account: string) {
+  // Tunggu data acara selesai dimuat, baru tahu formulir sudah terbuka atau belum.
+  await expect(confirmButton(page).or(accountField(page))).toBeVisible()
+  if (await confirmButton(page).isVisible()) {
+    await confirmButton(page).click()
+  }
   await accountField(page).fill(account)
-  await page.getByRole('button', { name: 'Lanjut isi data' }).click()
+  await page.getByRole('button', { name: 'Lanjutkan Isi Data' }).click()
 }
 
-export const primaryGroup = (page: Page) => page.getByRole('group', { name: 'Data kamu' })
+export const primaryGroup = (page: Page) => page.getByRole('group', { name: 'Data Kamu' })
 export const guestGroup = (page: Page, n: number) =>
   page.getByRole('group', { name: `Tamu ${n}`, exact: true })
 
 export async function fillPerson(scope: Locator, p: Person) {
-  await scope.getByRole('textbox', { name: 'Nama lengkap', exact: true }).fill(p.name)
-  await scope.getByRole('textbox', { name: 'Email', exact: true }).fill(p.email)
-  const account = scope.getByRole('textbox', { name: 'Nama akun', exact: true })
+  await scope.getByRole('textbox', { name: 'Nama Lengkap', exact: true }).fill(p.name)
+  await scope.getByRole('textbox', { name: 'E-mail', exact: true }).fill(p.email)
+  const account = scope.getByRole('textbox', { name: 'Nama Akun', exact: true })
   if (p.account !== undefined && (await account.count()) > 0) {
     await account.fill(p.account)
   }
+  if (p.address !== undefined) {
+    await scope.getByRole('textbox', { name: 'Alamat Pengiriman' }).fill(p.address)
+  }
+  if (p.size !== undefined) {
+    // Radio asli tersembunyi di dalam pil, jadi yang diklik pilnya, seperti pengunjung.
+    await scope
+      .locator('label')
+      .filter({ has: scope.page().getByRole('radio', { name: p.size, exact: true }) })
+      .click()
+    await expect(scope.getByRole('radio', { name: p.size, exact: true })).toBeChecked()
+  }
+}
+
+// Pendaftar utama dengan alamat dan size yang sah, untuk test yang tidak menguji kedua kolom itu.
+export function withShipping(p: Person): Person {
+  return { address: ADDRESS, size: 'M', ...p }
 }
 
 export async function submitRegistration(page: Page) {
   await page.getByRole('checkbox', { name: CONSENT }).check()
-  await page.getByRole('button', { name: /^Kirim (konfirmasi|ke daftar tunggu)$/ }).click()
+  await page.getByRole('button', { name: /^Kirim (Konfirmasi|ke Daftar Tunggu)$/ }).click()
 }
 
-export const cardHeading = (page: Page) =>
-  page.getByRole('heading', { name: /^(Kartu akses kamu|Kamu di daftar tunggu)$/ })
+export const cardHeading = (page: Page) => page.getByRole('heading', { name: 'YOUR ACCESS CODE' })
 
 export async function cardCode(page: Page): Promise<string> {
   const code = page.getByText(/^\s*NVM-DD-[A-HJKMNP-Z2-9]{6}\s*$/)
@@ -60,10 +88,10 @@ export async function cardCode(page: Page): Promise<string> {
   return (await code.textContent())?.trim() ?? ''
 }
 
-// Seluruh pendaftaran Solo dari langkah nama akun sampai kartu akses.
+// Seluruh pendaftaran Regular dari langkah nama akun sampai kartu akses.
 export async function registerSolo(page: Page, p: Person): Promise<string> {
   await submitAccount(page, p.account ?? p.name)
-  await fillPerson(primaryGroup(page), p)
+  await fillPerson(primaryGroup(page), withShipping(p))
   await submitRegistration(page)
   await expect(cardHeading(page)).toBeFocused()
   return cardCode(page)
@@ -73,10 +101,11 @@ export async function registerSolo(page: Page, p: Person): Promise<string> {
 export async function registerViaApi(request: APIRequestContext, people: Person[]) {
   const res = await request.post('/api/registrations', {
     data: {
-      attendees: people.map((p) => ({
+      attendees: people.map((p, i) => ({
         full_name: p.name,
         email: p.email,
         account_name: p.account ?? p.name,
+        ...(i === 0 ? { address: p.address ?? ADDRESS, size: p.size ?? 'M' } : {}),
       })),
       consent: true,
       idempotency_key: randomUUID(),
@@ -104,3 +133,14 @@ export async function tabTo(page: Page, target: Locator, max = 80, key = 'Tab') 
   }
   throw new Error(`tidak terjangkau dengan ${key} dalam ${max} langkah: ${target}`)
 }
+
+// Layar pembuka: amplop, surat kecil yang menyembul, lalu "Read full letter" dan Accept.
+export const envelopeButton = (page: Page) =>
+  page.getByRole('button', { name: 'Buka surat panggilan' })
+// Dua tombol bernama sama: teks di bawah amplop (ada di urutan Tab) dan lapisan di atas surat kecil (tabindex -1).
+export const readLetterButton = (page: Page) =>
+  page.getByRole('button', { name: 'Read full letter' }).and(page.locator(':not([tabindex="-1"])'))
+export const miniLetterButton = (page: Page) =>
+  page.getByRole('button', { name: 'Read full letter' }).and(page.locator('[tabindex="-1"]'))
+export const acceptButton = (page: Page) => page.getByRole('button', { name: 'Accept' })
+export const letterDialog = (page: Page) => page.getByRole('dialog', { name: 'Full letter' })

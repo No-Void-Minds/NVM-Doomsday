@@ -10,6 +10,8 @@ export interface EventInfo {
   // ISO 8601 dalam UTC. Ditampilkan sebagai WIB oleh frontend.
   gather_at: string | null
   show_at: string | null
+  // Jadwal tukar kartu akses jadi tiket bioskop.
+  exchange_at: string | null
   map_url: string | null
   capacity: number
   max_guests_vip: number
@@ -21,13 +23,20 @@ export interface EventInfo {
 export type RegistrationType = 'solo' | 'vip'
 export type RegistrationStatus = 'confirmed' | 'waitlisted'
 
+// Sama dengan enum clothing_size di backend.
+export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const
+export type ClothingSize = (typeof SIZES)[number]
+
 export interface AttendeeInput {
   full_name: string
   email: string
   account_name: string
+  // Hanya pendaftar utama, untuk pengiriman merchandise. Tamu tidak mengirimnya.
+  address?: string
+  size?: string
 }
 
-// Tipe Solo atau VIP tidak dikirim. Server menentukannya dari nama akun pendaftar (attendees[0]).
+// Tipe Regular (solo) atau VIP tidak dikirim. Server menentukannya dari nama akun pendaftar (attendees[0]).
 export interface RegistrationRequest {
   // Indeks 0 selalu pendaftar, sisanya tamu.
   attendees: AttendeeInput[]
@@ -55,6 +64,8 @@ export interface AdminSummary {
   confirmed_attendees: number
   waitlisted_attendees: number
   cancelled_registrations: number
+  // Size badan pendaftar utama yang belum batal, untuk menyiapkan merchandise.
+  sizes: { confirmed: Record<ClothingSize, number>; waitlisted: Record<ClothingSize, number> }
 }
 
 export interface VipAccount {

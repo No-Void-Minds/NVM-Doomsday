@@ -41,6 +41,7 @@ const filledSample = computed<EventInfo | null>(() =>
         studio: 'Studio contoh',
         gather_at: '2026-12-18T11:15:00Z',
         show_at: '2026-12-18T12:00:00Z',
+        exchange_at: '2026-12-18T10:00:00Z',
         map_url: 'https://maps.google.com',
       }
     : null,
@@ -183,11 +184,7 @@ function simulateLoading() {
       <h2 class="text-2xl">Lembar spesifikasi, data contoh terisi</h2>
       <EventSpecSheet :event="filledSample" />
     </section>
-    <AccessCard :result="sampleConfirmed" film-title="Avengers: Doomsday" :show-at="null" />
-    <AccessCard
-      :result="sampleWaitlisted"
-      film-title="Avengers: Doomsday"
-      show-at="2026-12-16T12:00:00Z"
-    />
+    <AccessCard :result="sampleConfirmed" :show-at="null" />
+    <AccessCard :result="sampleWaitlisted" show-at="2026-12-16T12:00:00Z" />
   </main>
 </template>

@@ -1,14 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import { expect, test } from './fixtures'
-import {
-  accountField,
-  cardHeading,
-  INVITE_HEADING,
-  openInvite,
-  person,
-  registerSolo,
-} from './helpers'
+import { cardHeading, openInvite, person, registerSolo } from './helpers'
 
 test('simpan kartu sebagai PNG lewat unduhan, gambarnya juga ditampilkan', async ({
   page,
@@ -21,7 +14,7 @@ test('simpan kartu sebagai PNG lewat unduhan, gambarnya juga ditampilkan', async
   const code = await registerSolo(page, person('Budi'))
 
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Simpan kartu akses' }).click()
+  await page.getByRole('button', { name: 'Simpan Kartu Akses' }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe(`nvm-doomsday-${code}.png`)
   const path = testInfo.outputPath('kartu.png')
@@ -53,8 +46,8 @@ test('simpan kartu lewat menu bagikan bila tersedia', async ({ page }) => {
   })
   await openInvite(page)
   const code = await registerSolo(page, person('Budi'))
-  await page.getByRole('button', { name: 'Simpan kartu akses' }).click()
-  await expect(page.getByRole('button', { name: 'Simpan kartu akses' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Simpan Kartu Akses' }).click()
+  await expect(page.getByRole('button', { name: 'Simpan Kartu Akses' })).toBeEnabled()
   const shared = await page.evaluate(() => (window as unknown as { __shared: string[] }).__shared)
   expect(shared).toHaveLength(1)
   expect(shared[0]).toMatch(new RegExp(`^nvm-doomsday-${code}\\.png\\|image/png\\|\\d{4,}$`))
@@ -64,8 +57,8 @@ test('salin kode registrasi', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await openInvite(page)
   const code = await registerSolo(page, person('Budi'))
-  await page.getByRole('button', { name: 'Salin kode' }).click()
-  await expect(page.getByRole('button', { name: 'Kode tersalin' })).toBeVisible()
+  await page.getByRole('button', { name: 'Salin Kode' }).click()
+  await expect(page.getByRole('button', { name: 'Kode Tersalin' })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code)
 })
 
@@ -79,7 +72,7 @@ test('kartu dipulihkan dari localStorage saat link dibuka lagi, tanpa amplop', a
   // Tab baru tidak punya sessionStorage, jadi amplop hanya dilewati karena kartu tersimpan.
   const again = await context.newPage()
   await again.goto('/')
-  await expect(again.getByRole('heading', { level: 1, name: INVITE_HEADING })).toBeVisible()
+  await expect(again.getByRole('button', { name: 'Buka surat panggilan' })).toHaveCount(0)
   await expect(cardHeading(again)).toBeVisible()
   await expect(again.getByText(code, { exact: true })).toBeVisible()
   await expect(again.getByText('Kartu ini tersimpan di perangkat ini sejak')).toBeVisible()
@@ -93,9 +86,9 @@ test('isi localStorage yang rusak diabaikan, formulir tetap tampil', async ({ pa
     )
   })
   await openInvite(page)
-  await expect(accountField(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Konfirmasi Kehadiran' })).toBeVisible()
 
   await page.addInitScript(() => localStorage.setItem('doomsday_card', '{bukan json'))
   await page.reload()
-  await expect(accountField(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Konfirmasi Kehadiran' })).toBeVisible()
 })

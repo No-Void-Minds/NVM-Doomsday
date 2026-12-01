@@ -16,3 +16,37 @@
   font-style: normal;
   font-display: swap;
 }
+
+/* DIN dari desainer, berlisensi berbayar, tidak ada di repo (lihat .gitignore dan README). Kalau filenya tidak
+   ada, browser gagal memuatnya dan memakai D-DIN di urutan berikutnya font stack. */
+@font-face {
+  font-family: 'DIN';
+  src: url('/fonts/din/DIN-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DIN';
+  src: url('/fonts/din/DIN-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DIN';
+  src: url('/fonts/din/DIN-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DIN';
+  src: url('/fonts/din/DIN-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

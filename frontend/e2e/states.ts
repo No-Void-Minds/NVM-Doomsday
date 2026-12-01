@@ -4,7 +4,11 @@ import type { TestDb } from './db'
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect } from './fixtures'
 import {
+  acceptButton,
+  envelopeButton,
   fillPerson,
+  letterDialog,
+  readLetterButton,
   loginAdmin,
   openInvite,
   person,
@@ -12,6 +16,7 @@ import {
   registerSolo,
   registerViaApi,
   submitAccount,
+  withShipping,
 } from './helpers'
 
 interface StateContext {
@@ -26,6 +31,24 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await page.goto('/?to=Budi%20Santoso')
     await expect(page.getByRole('button', { name: 'Buka surat panggilan' })).toBeVisible()
   },
+  // Posisi akhir: surat kecil menyembul dari amplop, dengan "Read full letter" dan Accept di bawahnya.
+  surat: async ({ page, db }) => {
+    await db.setEvent({ show_at: '2026-12-16 19:00+07' })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/?to=Budi%20Santoso%20Wicaksono%20Panjang')
+    await envelopeButton(page).click()
+    await expect(readLetterButton(page)).toBeFocused()
+    await expect(acceptButton(page)).toBeVisible()
+  },
+  // Dialog surat terbaca dengan nama penerima panjang, supaya kop dan salam diuji di 320px.
+  'surat-dialog': async ({ page, db }) => {
+    await db.setEvent({ show_at: '2026-12-16 19:00+07' })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/?to=Budi%20Santoso%20Wicaksono%20Panjang')
+    await envelopeButton(page).click()
+    await readLetterButton(page).click()
+    await expect(letterDialog(page).getByText('INVITATION - 16/12/2026')).toBeVisible()
+  },
   undangan: async ({ page, db }) => {
     // Alamat panjang tanpa banyak spasi menguji pembungkusan di 320px.
     await db.setEvent({
@@ -35,23 +58,42 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
         'Jl.JenderalSudirmanKavling52-53,SenayanCityLantai6,KebayoranBaru,JakartaSelatan12190',
     })
     await openInvite(page)
-    await expect(page.getByRole('button', { name: 'Lanjut isi data' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Konfirmasi Kehadiran' })).toBeVisible()
   },
-  'formulir-vip-error': async ({ page, db }) => {
+  'formulir-langkah-1': async ({ page }) => {
+    await openInvite(page)
+    await page.getByRole('button', { name: 'Konfirmasi Kehadiran' }).click()
+    await expect(page.getByRole('button', { name: 'Lanjutkan Isi Data' })).toBeVisible()
+  },
+  // Langkah 2 Regular dengan error di setiap kolom, supaya pesan error ikut dicek kontras dan lebarnya.
+  'formulir-regular': async ({ page }) => {
+    await openInvite(page)
+    await submitAccount(page, 'budi_regular')
+    await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
+    await expect(page.getByText(/Ada \d isian yang perlu dicek\./)).toBeVisible()
+  },
+  'formulir-vip-3-tamu': async ({ page, db }) => {
     await db.addVip('vipku')
     await openInvite(page)
     await submitAccount(page, 'vipku')
-    await page.getByRole('button', { name: 'Tambah tamu' }).click()
-    await fillPerson(primaryGroup(page), person('Vina'))
-    await page.getByRole('button', { name: 'Kirim konfirmasi' }).click()
-    await expect(page.getByText(/Ada \d isian yang perlu dicek\./)).toBeVisible()
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('button', { name: 'Tambah Tamu' }).click()
+    }
+    await fillPerson(primaryGroup(page), withShipping(person('Vina')))
+    await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
+    await expect(page.getByText(/Ada \d+ isian yang perlu dicek\./)).toBeVisible()
+  },
+  'kartu-akses': async ({ page }) => {
+    await openInvite(page)
+    await registerSolo(page, person('Budi Santoso'))
+    await expect(page.getByText('CONFIRMED', { exact: true })).toBeVisible()
   },
   'kartu-tunggu': async ({ page, db, request }) => {
     await db.setEvent({ capacity: 1 })
     await registerViaApi(request, [person('andi')])
     await openInvite(page)
     await registerSolo(page, person('Budi Santoso Wicaksono Panjang Sekali Namanya'))
-    await expect(page.getByText('Nomor urut 1 saat mendaftar')).toBeVisible()
+    await expect(page.getByText('WAITLISTED #1', { exact: true })).toBeVisible()
   },
   'admin-masuk': async ({ page }) => {
     await page.goto('/admin')

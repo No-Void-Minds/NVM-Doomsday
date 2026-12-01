@@ -3,14 +3,14 @@ import { toBlob } from 'html-to-image'
 import { computed, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
 
 import type { RegistrationResult } from '@/api/types'
-import BaseButton from '@/components/BaseButton.vue'
-import BaseStamp from '@/components/BaseStamp.vue'
+import LetterHeader from '@/components/invite/LetterHeader.vue'
+import PillButton from '@/components/invite/PillButton.vue'
 import { copyText } from '@/lib/clipboard'
 import { formatDateWIB, formatTimeWIB } from '@/lib/datetime'
+import { typeLabel } from '@/lib/registrationType'
 
 const props = defineProps<{
   result: RegistrationResult
-  filmTitle: string
   showAt: string | null
   // Terisi bila kartu dipulihkan dari perangkat, bukan hasil pendaftaran barusan.
   savedAt?: string | null
@@ -28,7 +28,7 @@ const confirmed = computed(() => props.result.status === 'confirmed')
 const schedule = computed(() => {
   const date = formatDateWIB(props.showAt)
   const time = formatTimeWIB(props.showAt)
-  return date && time ? `${date}, ${time}` : 'Menyusul'
+  return date && time ? `${date}, ${time}` : null
 })
 
 const saving = ref(false)
@@ -57,7 +57,7 @@ async function saveCard() {
     // yang dihitung browser jadi piksel akan ikut terbawa dan mendorong kartu keluar dari bingkai.
     const blob = await toBlob(capture.value, {
       pixelRatio: 2,
-      backgroundColor: '#08090b',
+      backgroundColor: '#0f1315',
       style: { margin: '0' },
     })
     if (!blob) {
@@ -111,97 +111,108 @@ async function copyCode() {
 </script>
 
 <template>
-  <section :aria-labelledby="titleId" class="flex flex-col gap-6">
+  <section :aria-labelledby="titleId" class="flex flex-col gap-8">
     <div>
-      <h2 :id="titleId" ref="heading" tabindex="-1" class="text-3xl">
-        {{ confirmed ? 'Kartu akses kamu' : 'Kamu di daftar tunggu' }}
-      </h2>
-      <p class="mt-2 text-fg-muted">
-        {{
-          confirmed
-            ? 'Simpan kartu ini. Tunjukkan kodenya saat hari H.'
-            : 'Admin akan menghubungi lewat email kalau ada kursi kosong.'
-        }}
+      <h1 :id="titleId" ref="heading" tabindex="-1" lang="en" class="text-[1.75rem] font-medium">
+        YOUR ACCESS CODE
+      </h1>
+      <p class="mt-3 text-pretty text-fg">Simpan kartu ini, tunjukkan kodenya saat hari H</p>
+      <p v-if="!confirmed" class="mt-2 text-sm text-invite-hint">
+        Kamu di daftar tunggu, nomor urut {{ result.waitlist_position }} saat mendaftar. Admin akan
+        menghubungi lewat email kalau ada kursi kosong.
       </p>
-      <p v-if="savedAt" class="mt-2 text-sm text-fg-muted">
+      <p v-if="savedAt" class="mt-2 text-sm text-invite-hint">
         Kartu ini tersimpan di perangkat ini sejak {{ formatDateWIB(savedAt) }}. Kalau statusnya
         berubah, admin mengabari lewat email.
       </p>
     </div>
 
-    <!-- Wadah ini yang digambar jadi PNG. Latar void dan padding ikut terekam, supaya takik dan bayangan
-         kartu terlihat sama seperti di layar. -->
-    <div ref="capture" class="mx-auto w-full max-w-sm bg-void p-4">
-      <!-- Hangtag: label karton yang tergantung di pakaian NVM. Takik dan lubang berwarna void supaya terlihat
-           berlubang, jadi kartu harus selalu diletakkan di atas latar void, bukan di dalam panel. -->
-      <article class="relative rounded-paper bg-paper px-6 pb-6 pt-12 text-ink shadow-paper">
-        <span
-          class="absolute left-1/2 top-4 size-4 -translate-x-1/2 rounded-full bg-void ring-2 ring-ink/20"
-          aria-hidden="true"
-        />
+    <!-- Wadah ini yang digambar jadi PNG. Padding memberi ruang segel yang keluar dari tepi kartu. -->
+    <div ref="capture" class="mx-auto w-full max-w-sm px-5 pt-2 pb-8">
+      <!-- Alamat dan size sengaja tidak ada di kartu, karena kartu ini sering dibagikan ke grup. -->
+      <article class="relative bg-letter-paper px-4 pt-5 pb-6 text-ink shadow-paper">
+        <LetterHeader :show-at="showAt" subtitle="KODE REGISTRASI" compact />
 
-        <div class="flex items-start justify-between gap-4">
-          <div class="min-w-0">
-            <!-- Logo NVM putih dibalik jadi hitam di atas kertas, cara yang sama dengan tema Shopify mode terang. -->
-            <img src="/brand/nvm-logo.png" alt="No Void Minds" class="h-6 w-auto invert" />
-            <p class="mt-2 font-mono text-xs uppercase tracking-[0.08em] text-ink-faded">
-              Pas akses nonton bareng
-            </p>
-          </div>
-          <BaseStamp>{{ confirmed ? 'Terkonfirmasi' : 'Daftar tunggu' }}</BaseStamp>
-        </div>
-
-        <!-- Celah Void sebagai garis sobek, dengan takik di kedua sisi seperti tiket. -->
-        <div class="relative -mx-6 my-6 h-4" aria-hidden="true">
-          <span class="absolute -left-2 top-0 size-4 rounded-full bg-void" />
-          <span class="absolute -right-2 top-0 size-4 rounded-full bg-void" />
-          <span class="absolute inset-x-4 top-1/2 h-[2px] -translate-y-1/2 bg-void" />
-        </div>
-
-        <!-- Kuning langsung di atas krem tidak terbaca (sekitar 1,3:1), jadi strip ini berlatar tinta. -->
-        <p v-if="!confirmed" class="-mx-6 mb-6 bg-ink px-6 py-2 font-mono text-sm text-wait">
-          Nomor urut {{ result.waitlist_position }} saat mendaftar
-        </p>
-
-        <p class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded">Kode registrasi</p>
-        <p class="mt-1 break-all font-mono text-2xl font-bold tracking-wide sm:text-3xl">
+        <p lang="en" class="mt-6 text-sm">Your Registration Code</p>
+        <p
+          class="font-heading text-[1.75rem] leading-tight font-bold tracking-wide break-all text-mission"
+        >
           {{ result.code }}
         </p>
 
-        <dl class="mt-6 border-t border-ink/15 text-sm">
-          <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 border-b border-ink/15 py-2.5">
-            <dt class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded">Tipe</dt>
-            <dd>{{ result.type === 'vip' ? 'VIP' : 'Solo' }}</dd>
+        <dl class="mt-4 flex flex-col gap-2 text-sm">
+          <div
+            class="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 border-y border-invite-forest py-2.5"
+          >
+            <dt class="font-bold text-invite-forest">Tipe</dt>
+            <dd class="text-card-value">{{ typeLabel(result.type) }}</dd>
           </div>
-          <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 border-b border-ink/15 py-2.5">
-            <dt class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded">Peserta</dt>
-            <dd>
+          <div
+            class="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 border-y border-invite-forest py-2.5"
+          >
+            <dt class="font-bold text-invite-forest">Peserta</dt>
+            <dd class="text-card-value">
               <ul>
-                <li v-for="(name, i) in result.attendees" :key="i">
+                <li v-for="(name, i) in result.attendees" :key="i" class="break-words">
                   {{ name }}
                 </li>
               </ul>
             </dd>
           </div>
-          <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 border-b border-ink/15 py-2.5">
-            <dt class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded">Acara</dt>
-            <dd>Nonton bareng {{ filmTitle }}</dd>
+          <div
+            class="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 border-y border-invite-forest py-2.5"
+          >
+            <dt class="font-bold text-invite-forest">Acara</dt>
+            <dd lang="en" class="text-card-value">Doomsday Watch Party</dd>
           </div>
-          <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-2.5">
-            <dt class="font-mono text-xs uppercase tracking-[0.08em] text-ink-faded">Jadwal</dt>
-            <dd>{{ schedule }}</dd>
+          <div
+            class="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 border-y border-invite-forest py-2.5"
+          >
+            <dt class="font-bold text-invite-forest">Jadwal</dt>
+            <dd>
+              <span v-if="schedule" class="text-card-value">{{ schedule }}</span>
+              <span v-else lang="en" class="text-card-soon">SOON</span>
+            </dd>
           </div>
         </dl>
+
+        <div class="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <p lang="en" class="text-sm">
+            Your presence is <strong><em>required</em></strong>
+          </p>
+          <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. -->
+          <p
+            lang="en"
+            class="ml-auto -rotate-[5deg] border-4 border-double px-2 py-0.5 text-xl tracking-wide"
+            :class="
+              confirmed ? 'border-classified text-classified' : 'border-waitlisted text-waitlisted'
+            "
+          >
+            {{ confirmed ? 'CONFIRMED' : `WAITLISTED #${result.waitlist_position}` }}
+          </p>
+        </div>
+
+        <!-- Segel menempel di pojok kiri bawah dan sedikit keluar dari kartu, seperti surat yang disegel. -->
+        <img
+          src="/doomsday/letter/seal.png"
+          alt=""
+          width="161"
+          height="161"
+          class="pointer-events-none absolute -bottom-7 -left-6 w-20"
+        />
       </article>
     </div>
 
     <div class="mx-auto flex w-full max-w-sm flex-col gap-3">
-      <BaseButton block :loading="saving" @click="saveCard">
-        {{ saving ? 'Membuat gambar...' : 'Simpan kartu akses' }}
-      </BaseButton>
-      <BaseButton variant="outline" block @click="copyCode">
-        {{ copyStatus === 'copied' ? 'Kode tersalin' : 'Salin kode' }}
-      </BaseButton>
+      <!-- Di HP sempit kedua label tidak muat berdampingan tanpa terpecah dua baris, jadi ditumpuk. -->
+      <div class="flex flex-col gap-3 min-[420px]:flex-row">
+        <PillButton class="flex-1" @click="copyCode">
+          {{ copyStatus === 'copied' ? 'Kode Tersalin' : 'Salin Kode' }}
+        </PillButton>
+        <PillButton class="flex-1" :loading="saving" @click="saveCard">
+          {{ saving ? 'Membuat gambar...' : 'Simpan Kartu Akses' }}
+        </PillButton>
+      </div>
 
       <!-- Wadah status selalu ada supaya pembaca layar mengumumkan perubahannya. -->
       <div role="status" class="text-sm">
@@ -212,12 +223,8 @@ async function copyCode() {
       </div>
 
       <figure v-if="previewUrl" class="mt-2 flex flex-col gap-2">
-        <img
-          :src="previewUrl"
-          alt="Gambar kartu akses yang siap disimpan"
-          class="w-full rounded-paper"
-        />
-        <figcaption class="text-sm text-fg-muted">
+        <img :src="previewUrl" alt="Gambar kartu akses yang siap disimpan" class="w-full" />
+        <figcaption class="text-sm text-invite-hint">
           Kalau unduhan tidak berjalan, tekan lama gambar ini lalu pilih simpan gambar.
         </figcaption>
       </figure>

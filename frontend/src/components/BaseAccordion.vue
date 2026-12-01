@@ -38,14 +38,15 @@ function close(i: number) {
 </script>
 
 <template>
-  <ul class="divide-y divide-line/40 rounded-paper bg-panel">
-    <li v-for="(item, i) in items" :key="item.question">
+  <!-- Setiap pertanyaan bergaris atas dan bawah dengan jarak kecil, seperti desain undangan. -->
+  <ul class="flex flex-col gap-5">
+    <li v-for="(item, i) in items" :key="item.question" class="border-y border-fg/80">
       <h3>
         <button
           :id="`${baseId}-q${i}`"
           :ref="(el) => (buttons[i] = el as HTMLButtonElement | null)"
           type="button"
-          class="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left font-heading text-lg text-fg transition-colors hover:bg-void/40 active:bg-void/40 sm:px-6"
+          class="flex min-h-12 w-full items-center justify-between gap-4 py-2.5 text-left font-heading text-base font-normal text-fg italic transition-colors hover:text-fg-muted active:text-fg-muted"
           :aria-expanded="open.has(i)"
           :aria-controls="`${baseId}-a${i}`"
           @click="toggle(i)"
@@ -74,7 +75,7 @@ function close(i: number) {
         :id="`${baseId}-a${i}`"
         role="region"
         :aria-labelledby="`${baseId}-q${i}`"
-        class="px-5 pb-5 text-fg-muted sm:px-6"
+        class="pb-4 text-invite-hint"
         @keydown.esc="close(i)"
       >
         <p>{{ item.answer }}</p>
