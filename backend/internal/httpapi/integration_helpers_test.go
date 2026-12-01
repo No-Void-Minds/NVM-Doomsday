@@ -104,7 +104,11 @@ type person struct {
 	FullName    string `json:"full_name"`
 	Email       string `json:"email"`
 	AccountName string `json:"account_name"`
+	Address     string `json:"address,omitempty"`
+	Size        string `json:"size,omitempty"`
 }
+
+const testAddress = "Jl. Merdeka No. 1, Gambir, Jakarta Pusat 10110"
 
 type regBody struct {
 	Attendees      []person `json:"attendees"`
@@ -133,7 +137,17 @@ func p(name, account string) person {
 	return person{FullName: name, Email: name + "@email.com", AccountName: account}
 }
 
+// newReg melengkapi alamat dan size pendaftar utama kalau kosong, karena keduanya wajib sejak Sprint 13.
+// Test yang menguji keduanya kosong menyusun regBody sendiri.
 func newReg(people ...person) regBody {
+	if len(people) > 0 {
+		if people[0].Address == "" {
+			people[0].Address = testAddress
+		}
+		if people[0].Size == "" {
+			people[0].Size = "M"
+		}
+	}
 	return regBody{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()}
 }
 

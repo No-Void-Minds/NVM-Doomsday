@@ -50,6 +50,8 @@ func renameCmd(ctx context.Context, svc *registration.Service, args []string) er
 	name := fs.String("name", "", "nama lengkap baru")
 	email := fs.String("email", "", "email baru")
 	account := fs.String("account", "", "nama akun baru")
+	address := fs.String("address", "", "alamat pengiriman baru, hanya posisi 0")
+	size := fs.String("size", "", "size badan baru (S, M, L, XL, XXL), hanya posisi 0")
 	if err := fs.Parse(args[2:]); err != nil {
 		return errUsage
 	}
@@ -64,9 +66,13 @@ func renameCmd(ctx context.Context, svc *registration.Service, args []string) er
 			patch.Email = email
 		case "account":
 			patch.AccountName = account
+		case "address":
+			patch.Address = address
+		case "size":
+			patch.Size = size
 		}
 	})
-	if patch.FullName == nil && patch.Email == nil && patch.AccountName == nil {
+	if patch.FullName == nil && patch.Email == nil && patch.AccountName == nil && patch.Address == nil && patch.Size == nil {
 		return errUsage
 	}
 
@@ -80,6 +86,10 @@ func renameCmd(ctx context.Context, svc *registration.Service, args []string) er
 	fmt.Fprintf(w, "nama lengkap\t%s\t%s\n", ch.Before.FullName, ch.After.FullName)
 	fmt.Fprintf(w, "email\t%s\t%s\n", ch.Before.Email, ch.After.Email)
 	fmt.Fprintf(w, "nama akun\t%s\t%s\n", ch.Before.AccountName, ch.After.AccountName)
+	if ch.Position == 0 {
+		fmt.Fprintf(w, "alamat\t%s\t%s\n", ch.Before.Address, ch.After.Address)
+		fmt.Fprintf(w, "size\t%s\t%s\n", ch.Before.Size, ch.After.Size)
+	}
 	return w.Flush()
 }
 

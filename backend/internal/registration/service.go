@@ -151,6 +151,8 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 			FullName:       a.FullName,
 			Email:          a.Email,
 			AccountName:    a.AccountName,
+			Address:        optional(a.Address),
+			Size:           sizeParam(a.Size),
 		})
 		if isUniqueViolation(err, "attendees_email_active_key") {
 			// Seharusnya sudah tertangkap duplicateEmails di atas. Ini jaring terakhir dari index unik.
@@ -245,6 +247,25 @@ func uniqueCode(ctx context.Context, q *sqlc.Queries) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("gagal membuat kode unik setelah %d percobaan", maxCodeAttempts)
+}
+
+// Kolom alamat dan size NULL untuk tamu, bukan string kosong, supaya CHECK attendees_primary_address_size berlaku.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func sizeParam(s string) sqlc.NullClothingSize {
+	return sqlc.NullClothingSize{ClothingSize: sqlc.ClothingSize(s), Valid: s != ""}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func isUniqueViolation(err error, constraint string) bool {

@@ -144,6 +144,9 @@ type AttendeePatch struct {
 	FullName    *string
 	Email       *string
 	AccountName *string
+	// Hanya untuk posisi 0. Untuk tamu ditolak validasi.
+	Address *string
+	Size    *string
 }
 
 type AttendeeChange struct {
@@ -185,7 +188,13 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 		return AttendeeChange{}, fmt.Errorf("registrasi ini tidak punya peserta di posisi %d", position)
 	}
 
-	before := Attendee{FullName: current.FullName, Email: current.Email, AccountName: current.AccountName}
+	before := Attendee{
+		FullName:    current.FullName,
+		Email:       current.Email,
+		AccountName: current.AccountName,
+		Address:     deref(current.Address),
+		Size:        string(current.Size.ClothingSize),
+	}
 	req := AttendeeRequest(before)
 	if patch.FullName != nil {
 		req.FullName = *patch.FullName
@@ -196,8 +205,14 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 	if patch.AccountName != nil {
 		req.AccountName = *patch.AccountName
 	}
+	if patch.Address != nil {
+		req.Address = *patch.Address
+	}
+	if patch.Size != nil {
+		req.Size = *patch.Size
+	}
 
-	after, errs := ValidateAttendee(req)
+	after, errs := ValidateAttendee(req, position == 0)
 	if len(errs) > 0 {
 		msgs := make([]string, len(errs))
 		for i, e := range errs {
@@ -213,6 +228,8 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 		FullName:    after.FullName,
 		Email:       after.Email,
 		AccountName: after.AccountName,
+		Address:     optional(after.Address),
+		Size:        sizeParam(after.Size),
 		Code:        code,
 		Position:    int16(position),
 	})

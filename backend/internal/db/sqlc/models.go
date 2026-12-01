@@ -54,6 +54,51 @@ func (ns NullAttendeeRole) Value() (driver.Value, error) {
 	return string(ns.AttendeeRole), nil
 }
 
+type ClothingSize string
+
+const (
+	ClothingSizeS   ClothingSize = "S"
+	ClothingSizeM   ClothingSize = "M"
+	ClothingSizeL   ClothingSize = "L"
+	ClothingSizeXL  ClothingSize = "XL"
+	ClothingSizeXXL ClothingSize = "XXL"
+)
+
+func (e *ClothingSize) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ClothingSize(s)
+	case string:
+		*e = ClothingSize(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ClothingSize: %T", src)
+	}
+	return nil
+}
+
+type NullClothingSize struct {
+	ClothingSize ClothingSize
+	Valid        bool // Valid is true if ClothingSize is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullClothingSize) Scan(value interface{}) error {
+	if value == nil {
+		ns.ClothingSize, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ClothingSize.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullClothingSize) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ClothingSize), nil
+}
+
 type RegistrationStatus string
 
 const (
@@ -149,6 +194,8 @@ type Attendee struct {
 	AccountName    string
 	IsActive       bool
 	CreatedAt      time.Time
+	Address        *string
+	Size           NullClothingSize
 }
 
 type EventConfig struct {
@@ -166,6 +213,7 @@ type EventConfig struct {
 	IsOpen       bool
 	UpdatedAt    time.Time
 	Address      *string
+	ExchangeAt   *time.Time
 }
 
 type Registration struct {

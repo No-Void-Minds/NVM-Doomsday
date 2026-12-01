@@ -59,15 +59,16 @@ Perintah:
   event set <field> <nilai> ubah satu field, nilai "-" mengosongkan field yang boleh kosong
   promote <kode>            pindahkan registrasi daftar tunggu ke terkonfirmasi, kalau kursi cukup
   cancel <kode>             batalkan registrasi, kursinya dibebaskan
-  rename <kode> <posisi> [--name ..] [--email ..] [--account ..]
-                            ubah data satu peserta, posisi 0 pendaftar, 1 sampai 3 tamu
+  rename <kode> <posisi> [--name ..] [--email ..] [--account ..] [--address ..] [--size ..]
+                            ubah data satu peserta, posisi 0 pendaftar, 1 sampai 3 tamu.
+                            --address dan --size (S, M, L, XL, XXL) hanya untuk posisi 0
   vip list                  tampilkan daftar nama akun VIP dan registrasi yang memakainya
   vip add <nama>...         tambah satu atau beberapa nama akun VIP
   vip off <nama>            nonaktifkan nama, registrasi yang sudah memakainya tetap VIP
   vip on <nama>             aktifkan lagi nama yang pernah dinonaktifkan
 
 Field event: title, film_title, cinema_name, address, city, studio, gather_at, show_at,
-             map_url, capacity, max_guests_vip, is_open
+             exchange_at, map_url, capacity, max_guests_vip, is_open
 Format jam: "YYYY-MM-DD HH:MM" dalam WIB, contoh: event set show_at "2026-12-18 19:00"`)
 }
 

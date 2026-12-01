@@ -12,9 +12,13 @@ import (
 
 const validKey = "7b0c2f3e-9a41-4d2b-8c55-0f6e1a2b3c4d"
 
+const validAddress = "Jl. Merdeka No. 1, Gambir, Jakarta Pusat 10110"
+
 func validRequest() Request {
 	return Request{
-		Attendees:      []AttendeeRequest{{FullName: "Budi", Email: "budi@email.com", AccountName: "budi"}},
+		Attendees: []AttendeeRequest{
+			{FullName: "Budi", Email: "budi@email.com", AccountName: "budi", Address: validAddress, Size: "M"},
+		},
 		Consent:        true,
 		IdempotencyKey: validKey,
 	}
@@ -71,14 +75,14 @@ func TestValidate_KasusBersama(t *testing.T) {
 func TestValidate_HasilDibersihkan(t *testing.T) {
 	req := validRequest()
 	req.Attendees = []AttendeeRequest{
-		{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: " @Budi "},
+		{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: " @Budi ", Address: "  " + validAddress + " ", Size: "L"},
 		{FullName: "Sari", Email: "sari@email.com", AccountName: "sari"},
 	}
 	in, errs := Validate(req)
 	if len(errs) > 0 {
 		t.Fatalf("error tidak diharapkan: %v", errs)
 	}
-	want := Attendee{FullName: "Budi Santoso", Email: "budi@email.com", AccountName: "@Budi"}
+	want := Attendee{FullName: "Budi Santoso", Email: "budi@email.com", AccountName: "@Budi", Address: validAddress, Size: "L"}
 	if in.Attendees[0] != want {
 		t.Errorf("attendees[0] = %+v, mau %+v", in.Attendees[0], want)
 	}
@@ -128,6 +132,7 @@ func TestValidate_JumlahPeserta(t *testing.T) {
 		p.Email = string(rune('a'+i)) + "@email.com"
 		req.Attendees[i] = p
 	}
+	req.Attendees[0].Address, req.Attendees[0].Size = validAddress, "XL"
 	if _, errs := Validate(req); len(errs) > 0 {
 		t.Errorf("pendaftar dan 3 tamu ditolak: %v", errs)
 	}
@@ -186,7 +191,7 @@ func TestValidate_NamaAkunHanyaAt(t *testing.T) {
 }
 
 func TestValidateAttendee(t *testing.T) {
-	out, errs := ValidateAttendee(AttendeeRequest{FullName: " Sari ", Email: "SARI@Email.com", AccountName: " sari "})
+	out, errs := ValidateAttendee(AttendeeRequest{FullName: " Sari ", Email: "SARI@Email.com", AccountName: " sari "}, false)
 	if len(errs) > 0 {
 		t.Fatalf("errs = %v", errs)
 	}
@@ -194,16 +199,32 @@ func TestValidateAttendee(t *testing.T) {
 		t.Errorf("out = %+v", out)
 	}
 
-	_, errs = ValidateAttendee(AttendeeRequest{})
+	// Pendaftar utama lewat CLI rename tetap wajib alamat dan size, tamu dilarang membawanya.
+	_, errs = ValidateAttendee(AttendeeRequest{}, true)
 	got := errorMap(errs)
 	want := map[string]string{
 		"full_name":    "Nama lengkap wajib diisi.",
 		"email":        "Email wajib diisi.",
 		"account_name": "Nama akun wajib diisi.",
+		".address":     "Isi alamat lengkap untuk pengiriman merchandise.",
+		".size":        "Pilih size badan.",
 	}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %q, mau %q", k, got[k], v)
 		}
+	}
+}
+
+func TestValidateAttendee_AlamatHanyaPendaftarUtama(t *testing.T) {
+	guest := AttendeeRequest{FullName: "Sari", Email: "sari@email.com", AccountName: "sari", Address: validAddress, Size: "M"}
+	_, errs := ValidateAttendee(guest, false)
+	got := errorMap(errs)
+	if got[".address"] != "Alamat hanya diisi pendaftar utama." || got[".size"] != "Size hanya diisi pendaftar utama." {
+		t.Errorf("tamu dengan alamat dan size: %v", got)
+	}
+	out, errs := ValidateAttendee(guest, true)
+	if len(errs) > 0 || out.Address != validAddress || out.Size != "M" {
+		t.Errorf("pendaftar utama: %+v %v", out, errs)
 	}
 }

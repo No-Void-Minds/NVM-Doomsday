@@ -120,16 +120,16 @@ func TestAdmin_EksporCSV(t *testing.T) {
 	}
 	for i, wl := range want {
 		r := records[i+1]
-		got := line{r[1], r[2], r[4], r[5], r[6], r[8]}
+		got := line{r[1], r[2], r[4], r[5], r[6], r[10]}
 		if got != wl {
 			t.Errorf("baris %d = %+v, mau %+v", i+1, got, wl)
 		}
 	}
-	if records[5][3] != "VIP" || records[1][3] != "Solo" {
+	if records[5][3] != "VIP" || records[1][3] != "Regular" {
 		t.Errorf("tipe = %q, %q", records[5][3], records[1][3])
 	}
-	if !regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$`).MatchString(records[1][9]) {
-		t.Errorf("waktu daftar = %q", records[1][9])
+	if !regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$`).MatchString(records[1][11]) {
+		t.Errorf("waktu daftar = %q", records[1][11])
 	}
 }
 
@@ -156,8 +156,8 @@ func TestAdmin_EksporXLSX(t *testing.T) {
 	if len(rows) != 7 {
 		t.Fatalf("%d baris, mau 7", len(rows))
 	}
-	if rows[1][6] != "=1+1" || rows[1][8] != "@uji2" {
-		t.Errorf("isian rumus diubah: %q %q", rows[1][6], rows[1][8])
+	if rows[1][6] != "=1+1" || rows[1][10] != "@uji2" {
+		t.Errorf("isian rumus diubah: %q %q", rows[1][6], rows[1][10])
 	}
 	if formula, _ := f.GetCellFormula("Peserta", "G2"); formula != "" {
 		t.Errorf("=1+1 tersimpan sebagai rumus %q", formula)

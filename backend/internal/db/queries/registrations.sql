@@ -18,8 +18,9 @@ VALUES (@code, @type, @status, @idempotency_key, @vip_account_id, clock_timestam
 RETURNING *;
 
 -- name: InsertAttendee :exec
-INSERT INTO attendees (registration_id, role, position, full_name, email, account_name)
-VALUES (@registration_id, @role, @position, @full_name, @email, @account_name);
+-- address dan size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_address_size).
+INSERT INTO attendees (registration_id, role, position, full_name, email, account_name, address, size)
+VALUES (@registration_id, @role, @position, @full_name, @email, @account_name, sqlc.narg(address), sqlc.narg(size));
 
 -- name: ListAttendees :many
 SELECT * FROM attendees WHERE registration_id = @registration_id ORDER BY position;
@@ -35,7 +36,8 @@ UPDATE registrations SET status = @status WHERE code = @code RETURNING *;
 
 -- name: UpdateAttendee :one
 UPDATE attendees
-SET full_name = @full_name, email = @email, account_name = @account_name
+SET full_name = @full_name, email = @email, account_name = @account_name,
+    address = sqlc.narg(address), size = sqlc.narg(size)
 WHERE registration_id = (SELECT id FROM registrations WHERE code = @code)
   AND position = @position
 RETURNING *;

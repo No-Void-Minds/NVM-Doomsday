@@ -7,6 +7,14 @@ SELECT
 FROM registrations r
 LEFT JOIN attendees a ON a.registration_id = r.id;
 
+-- name: CountSizes :many
+-- Jumlah size badan pendaftar utama yang belum batal, untuk menyiapkan merchandise.
+SELECT r.status, a.size::text AS size, count(*) AS total
+FROM attendees a
+JOIN registrations r ON r.id = a.registration_id
+WHERE a.role = 'primary' AND a.size IS NOT NULL AND r.status <> 'cancelled'
+GROUP BY r.status, a.size;
+
 -- name: ListExportRows :many
 -- Urutan FR-33: terkonfirmasi, lalu daftar tunggu, lalu batal, masing-masing urut waktu daftar.
 -- Di dalam satu registrasi, pendaftar utama (posisi 0) selalu di atas tamunya.
@@ -21,6 +29,8 @@ SELECT
     a.full_name,
     a.email,
     a.account_name,
+    a.address,
+    a.size,
     p.full_name AS primary_name
 FROM registrations r
 JOIN attendees a ON a.registration_id = r.id

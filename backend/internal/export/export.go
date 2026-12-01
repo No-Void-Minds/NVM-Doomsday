@@ -10,6 +10,7 @@ import (
 	"github.com/xuri/excelize/v2"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
 
 // Indonesia tidak memakai jam musim panas, jadi offset tetap selalu benar, dan tidak bergantung pada
@@ -25,6 +26,8 @@ var header = []string{
 	"Nama pendaftar utama",
 	"Nama lengkap",
 	"Email",
+	"Alamat",
+	"Size",
 	"Nama akun",
 	"Waktu daftar (WIB)",
 }
@@ -33,11 +36,6 @@ var statusLabel = map[sqlc.RegistrationStatus]string{
 	sqlc.RegistrationStatusConfirmed:  "Terkonfirmasi",
 	sqlc.RegistrationStatusWaitlisted: "Daftar tunggu",
 	sqlc.RegistrationStatusCancelled:  "Batal",
-}
-
-var typeLabel = map[sqlc.RegistrationType]string{
-	sqlc.RegistrationTypeSolo: "Solo",
-	sqlc.RegistrationTypeVip:  "VIP",
 }
 
 var roleLabel = map[sqlc.AttendeeRole]string{
@@ -54,8 +52,11 @@ type Row struct {
 	PrimaryName      string
 	FullName         string
 	Email            string
-	AccountName      string
-	RegisteredAt     time.Time
+	// Kosong untuk tamu, karena merchandise dikirim ke alamat pendaftar utama.
+	Address      string
+	Size         string
+	AccountName  string
+	RegisteredAt time.Time
 }
 
 // FromDB mengandalkan urutan dari query ListExportRows: daftar tunggu urut (created_at, id), sama seperti
@@ -68,11 +69,13 @@ func FromDB(rows []sqlc.ListExportRowsRow) []Row {
 		row := Row{
 			Code:         r.Code,
 			Status:       statusLabel[r.Status],
-			Type:         typeLabel[r.Type],
+			Type:         registration.TypeLabel(r.Type),
 			Role:         roleLabel[r.Role],
 			PrimaryName:  r.PrimaryName,
 			FullName:     r.FullName,
 			Email:        r.Email,
+			Address:      deref(r.Address),
+			Size:         string(r.Size.ClothingSize),
 			AccountName:  r.AccountName,
 			RegisteredAt: r.CreatedAt,
 		}
@@ -86,6 +89,13 @@ func FromDB(rows []sqlc.ListExportRowsRow) []Row {
 		out = append(out, row)
 	}
 	return out
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func FileName(now time.Time, ext string) string {
@@ -124,6 +134,8 @@ func WriteCSV(w io.Writer, rows []Row) error {
 			safeCSVCell(r.PrimaryName),
 			safeCSVCell(r.FullName),
 			safeCSVCell(r.Email),
+			safeCSVCell(r.Address),
+			r.Size,
 			safeCSVCell(r.AccountName),
 			r.registeredCell(),
 		}
@@ -181,7 +193,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 		}
 		values := []any{
 			r.Code, r.Status, waitlist, r.Type, r.Role,
-			r.PrimaryName, r.FullName, r.Email, r.AccountName, r.registeredCell(),
+			r.PrimaryName, r.FullName, r.Email, r.Address, r.Size, r.AccountName, r.registeredCell(),
 		}
 		if err := f.SetSheetRow(sheet, cell, &values); err != nil {
 			return err
@@ -194,7 +206,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 	}); err != nil {
 		return err
 	}
-	widths := []float64{18, 15, 24, 8, 11, 26, 26, 30, 20, 20}
+	widths := []float64{18, 15, 24, 9, 11, 26, 26, 30, 40, 6, 20, 20}
 	for i, width := range widths {
 		col, err := excelize.ColumnNumberToName(i + 1)
 		if err != nil {

@@ -68,6 +68,9 @@ func setupCLI(t *testing.T) cliEnv {
 
 func (e cliEnv) register(t *testing.T, people ...registration.AttendeeRequest) registration.Result {
 	t.Helper()
+	if people[0].Address == "" {
+		people[0].Address, people[0].Size = "Jl. Merdeka No. 1, Jakarta 10110", "M"
+	}
 	in, errs := registration.Validate(registration.Request{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()})
 	if len(errs) > 0 {
 		t.Fatalf("data uji tidak valid: %v", errs)
@@ -339,4 +342,67 @@ func TestCLI_VIP(t *testing.T) {
 
 	_, err = runCLI(t, "vip", "off", "tidak-ada")
 	wantErr(t, err, "tidak ditemukan")
+}
+
+func TestCLI_EventExchangeAt(t *testing.T) {
+	e := setupCLI(t)
+	if _, err := runCLI(t, "event", "set", "show_at", "2026-12-16 19:00"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCLI(t, "event", "set", "exchange_at", "2026-12-16 17:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "exchange_at: (kosong) -> 2026-12-16 17:00 WIB")
+	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE exchange_at = '2026-12-16 10:00Z'`); n != 1 {
+		t.Error("exchange_at tidak tersimpan dalam WIB")
+	}
+	out, _ = runCLI(t, "event", "show")
+	mustContain(t, out, "exchange_at 2026-12-16 17:00 WIB")
+
+	// Penukaran kartu setelah film mulai ditolak CHECK tabel.
+	_, err = runCLI(t, "event", "set", "exchange_at", "2026-12-16 20:00")
+	wantErr(t, err, "nilai ditolak aturan tabel")
+
+	out, err = runCLI(t, "event", "set", "exchange_at", "-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "-> (kosong)")
+	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE exchange_at IS NULL`); n != 1 {
+		t.Error("exchange_at tidak dikosongkan")
+	}
+}
+
+func TestCLI_RenameAlamatSize(t *testing.T) {
+	e := setupCLI(t)
+	e.Exec(t, `INSERT INTO vip_accounts (account_name, account_key) VALUES ('vipku', 'vipku')`)
+	res := e.register(t, registration.AttendeeRequest{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku"}, person("tamu"))
+
+	out, err := runCLI(t, "rename", res.Code, "0", "--address", "  Jl. Sudirman No. 5, Jakarta 10220 ", "--size", "XXL")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "alamat Jl. Merdeka No. 1, Jakarta 10110 Jl. Sudirman No. 5, Jakarta 10220", "size M XXL")
+	if n := e.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 0 AND address = 'Jl. Sudirman No. 5, Jakarta 10220' AND size = 'XXL'`); n != 1 {
+		t.Error("rename alamat dan size tidak tersimpan")
+	}
+
+	bad := []struct {
+		args []string
+		msg  string
+	}{
+		{[]string{res.Code, "0", "--size", "XXXL"}, "Pilih size badan."},
+		{[]string{res.Code, "0", "--address", "Jl. Mawar"}, "Isi alamat lengkap"},
+		{[]string{res.Code, "1", "--address", "Jl. Merdeka No. 1, Jakarta 10110"}, "Alamat hanya diisi pendaftar utama."},
+		{[]string{res.Code, "1", "--size", "M"}, "Size hanya diisi pendaftar utama."},
+	}
+	for _, c := range bad {
+		_, err := runCLI(t, append([]string{"rename"}, c.args...)...)
+		wantErr(t, err, c.msg)
+	}
+	// Mengganti nama tamu tetap jalan tanpa alamat.
+	if _, err := runCLI(t, "rename", res.Code, "1", "--name", "Tamu Baru"); err != nil {
+		t.Errorf("rename tamu: %v", err)
+	}
 }

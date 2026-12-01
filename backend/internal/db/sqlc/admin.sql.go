@@ -10,6 +10,41 @@ import (
 	"time"
 )
 
+const countSizes = `-- name: CountSizes :many
+SELECT r.status, a.size::text AS size, count(*) AS total
+FROM attendees a
+JOIN registrations r ON r.id = a.registration_id
+WHERE a.role = 'primary' AND a.size IS NOT NULL AND r.status <> 'cancelled'
+GROUP BY r.status, a.size
+`
+
+type CountSizesRow struct {
+	Status RegistrationStatus
+	Size   string
+	Total  int64
+}
+
+// Jumlah size badan pendaftar utama yang belum batal, untuk menyiapkan merchandise.
+func (q *Queries) CountSizes(ctx context.Context) ([]CountSizesRow, error) {
+	rows, err := q.db.Query(ctx, countSizes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountSizesRow{}
+	for rows.Next() {
+		var i CountSizesRow
+		if err := rows.Scan(&i.Status, &i.Size, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countSummary = `-- name: CountSummary :one
 SELECT
     count(a.id) FILTER (WHERE r.status = 'confirmed') AS confirmed_attendees,
@@ -44,6 +79,8 @@ SELECT
     a.full_name,
     a.email,
     a.account_name,
+    a.address,
+    a.size,
     p.full_name AS primary_name
 FROM registrations r
 JOIN attendees a ON a.registration_id = r.id
@@ -65,6 +102,8 @@ type ListExportRowsRow struct {
 	FullName    string
 	Email       string
 	AccountName string
+	Address     *string
+	Size        NullClothingSize
 	PrimaryName string
 }
 
@@ -90,6 +129,8 @@ func (q *Queries) ListExportRows(ctx context.Context) ([]ListExportRowsRow, erro
 			&i.FullName,
 			&i.Email,
 			&i.AccountName,
+			&i.Address,
+			&i.Size,
 			&i.PrimaryName,
 		); err != nil {
 			return nil, err

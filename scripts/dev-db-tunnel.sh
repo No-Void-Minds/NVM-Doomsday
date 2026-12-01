@@ -2,7 +2,7 @@
 # Buka SSH tunnel ke Postgres di VM nvm-server. Biarkan terminal ini terbuka selama dev, tutup dengan Ctrl+C.
 set -euo pipefail
 
-ssh_target="${DB_TUNNEL_SSH:-nvmadmin@192.168.68.144}"
+ssh_target="${DB_TUNNEL_SSH:-nvmadmin@192.168.68.69}"
 local_port="${DB_TUNNEL_LOCAL_PORT:-15432}"
 remote_port="${DB_TUNNEL_REMOTE_PORT:-5432}"
 

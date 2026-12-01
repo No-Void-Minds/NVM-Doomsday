@@ -29,6 +29,8 @@ Rencana kerja landing page undangan nonton bareng Avengers: Doomsday untuk No Vo
 | 9 | Revisi: cek nama akun VIP dan aset Doomsday | selesai | 5 Nov 2026 |
 | 10 | Pengujian menyeluruh | selesai | 5 Nov 2026 |
 | 11 | Rilis publik lewat Cloudflare Tunnel | tertahan | |
+| 12 | Layar pembuka surat dan amplop | selesai | 1 Des 2026 |
+| 13 | Halaman undangan baru, alamat dan size untuk merchandise | jalan | |
 
 ## Stack
 
@@ -735,6 +737,54 @@ Tujuan: link bisa dibuka affiliator dari luar kantor.
 6. Uji menu bagikan bawaan HP untuk simpan kartu dan Clipboard API, yang hanya aktif di HTTPS.
 
 Tertahan sampai: subdomain disetujui.
+
+---
+
+## Sprint 12: Layar pembuka surat
+
+Tujuan: layar pertama berupa amplop yang dibuka, sesuai desain baru di `design-ref/letter/`.
+
+Yang dikerjakan:
+
+| Bagian | Hasil |
+|---|---|
+| Amplop | Satu amplop lurus dari PNG desainer, badan belakang dari CSS dengan clip-path seukuran badan depan. Goyang petunjuk dua kali lalu berhenti, berhenti juga saat ada interaksi |
+| Membuka | Segel terangkat, tutup berputar terbuka, surat naik berayun. Surat berhenti menyembul dari amplop seperti referensi 04, judul AVENGERS: DOOMSDAY muncul per huruf, cap CONFIDENTIAL dicap terakhir |
+| Aksi | "Read full letter" membuka surat lengkap di `<dialog>`, Accept membuka halaman undangan. Accept baru aktif setelah cap mendarat |
+| Aksesibilitas | Amplop dan surat kecil memakai tombol transparan di atas visual, karena elemen blok di dalam `<button>` tidak sah. Gerak dikurangi langsung menampilkan posisi akhir |
+
+Keputusan:
+- Tutup amplop di file menghadap ke atas. Posisi tertutup memakai `rotateX(180deg)` ditambah koreksi `rotateZ(0.85deg)`, karena alas tutup miring 5px dan pembalikan mencerminkan kemiringannya.
+- Surat kecil dirender selebar 600px lalu diperkecil, supaya proporsinya sama dengan referensi di lebar layar berapa pun.
+- Animasi berulang dari Figma (tiap 30 detik, dengan kedip) sengaja tidak diikuti.
+
+---
+
+## Sprint 13: Halaman undangan baru, alamat dan size
+
+Tujuan: halaman setelah Accept mengikuti desain `design-ref/invite/`, dan pendaftar utama mengisi data pengiriman merchandise.
+
+Yang dikerjakan:
+
+| Bagian | Hasil |
+|---|---|
+| Migrasi 0006 | `event_config.exchange_at` (jadwal tukar kartu), tidak boleh setelah `show_at` |
+| Migrasi 0007 | `attendees.address` (maksimal 300 karakter) dan `attendees.size` (enum `clothing_size`). CHECK `attendees_primary_address_size`: pendaftar utama wajib keduanya, tamu tidak boleh punya satu pun. NOT VALID untuk baris lama |
+| Validasi | Alamat 10 sampai 300 karakter, size S sampai XXL, sama di Go dan TypeScript, diuji dari `testdata/validasi-pendaftaran.json` |
+| Label tipe | Tampilan memakai "Regular" untuk `solo`, lewat `registration.TypeLabel` dan `typeLabel` |
+| Ekspor | Kolom Alamat dan Size setelah Email, kosong untuk tamu |
+| Admin | Tabel jumlah size per status untuk menyiapkan merchandise |
+| CLI | `event set exchange_at`, `rename --address --size` untuk posisi 0 |
+| Halaman | Hero video Doctor Doom (poster saat gerak dikurangi), kartu acara dengan "SOON", tombol Konfirmasi Kehadiran membuka formulir, baris status kursi hanya saat hampir habis, penuh, atau ditutup |
+| Formulir | Kolom pil, alamat (textarea), size (radio pil), tamu VIP tanpa alamat dan size |
+| Kartu akses | Bergaya surat dengan kop bersama, cap CONFIRMED atau WAITLISTED, segel. Alamat dan size tidak tampil |
+| Font | DIN dari desainer (300, 400, 500, 700), tidak masuk repo, jatuh ke D-DIN kalau tidak ada |
+
+Dihapus: panel kursi, hitung mundur, gambar samping, dan asetnya.
+
+Catatan operasional:
+- Registrasi sebelum Sprint 13 tidak punya alamat dan size. Karena CHECK baru tetap dicek saat baris di-UPDATE (termasuk trigger `is_active` saat cancel dan promote), registrasi lama harus dilengkapi dulu lewat `rename <kode> 0 --address .. --size ..` sebelum statusnya diubah.
+- Font DIN harus disalin manual ke `frontend/public/fonts/din/` di server sebelum build.
 
 ---
 

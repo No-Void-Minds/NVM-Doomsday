@@ -16,6 +16,7 @@ type eventResponse struct {
 	Studio              *string    `json:"studio"`
 	GatherAt            *time.Time `json:"gather_at"`
 	ShowAt              *time.Time `json:"show_at"`
+	ExchangeAt          *time.Time `json:"exchange_at"`
 	MapURL              *string    `json:"map_url"`
 	Capacity            int32      `json:"capacity"`
 	MaxGuestsVIP        int16      `json:"max_guests_vip"`
@@ -57,6 +58,7 @@ func eventHandler(deps Deps) gin.HandlerFunc {
 			Studio:              ev.Studio,
 			GatherAt:            utc(ev.GatherAt),
 			ShowAt:              utc(ev.ShowAt),
+			ExchangeAt:          utc(ev.ExchangeAt),
 			MapURL:              ev.MapUrl,
 			Capacity:            ev.Capacity,
 			MaxGuestsVIP:        ev.MaxGuestsVip,

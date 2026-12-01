@@ -1,16 +1,17 @@
 # NVM Doomsday
 
-Halaman undangan nonton bareng Avengers: Doomsday untuk affiliator No Void Minds. Pengunjung mengisi nama akun, lalu sistem mencocokkannya dengan daftar VIP yang dikelola admin. Nama yang cocok dapat formulir VIP (boleh membawa sampai 3 tamu). Nama yang tidak cocok dapat formulir Solo. Setelah terdaftar, pengunjung menerima kode dan kartu akses yang bisa disimpan sebagai gambar.
+Halaman undangan nonton bareng Avengers: Doomsday untuk affiliator No Void Minds. Pengunjung mengisi nama akun, lalu sistem mencocokkannya dengan daftar VIP yang dikelola admin. Nama yang cocok dapat formulir VIP (boleh membawa sampai 3 tamu). Nama yang tidak cocok dapat formulir Regular. Setelah terdaftar, pengunjung menerima kode dan kartu akses yang bisa disimpan sebagai gambar.
 
 Situs: https://letter.novoidminds.com
 
 ## Fitur
 
-- Pendaftaran dua langkah: cek nama akun, lalu formulir VIP atau Solo.
+- Pendaftaran dua langkah: cek nama akun, lalu formulir VIP atau Regular. Di database dan API tipe Regular tetap bernilai `solo`.
+- Pendaftar utama (Regular maupun VIP) mengisi alamat pengiriman dan size badan untuk merchandise. Tamu tidak.
 - Satu nama VIP hanya bisa dipakai satu registrasi aktif.
 - Kuota kursi dengan daftar tunggu otomatis saat kursi penuh.
 - Kartu akses yang bisa dibagikan atau diunduh sebagai PNG.
-- Halaman admin: ringkasan peserta, ekspor Excel, dan pengelolaan daftar VIP.
+- Halaman admin: ringkasan peserta dan jumlah size badan, ekspor Excel, dan pengelolaan daftar VIP.
 - CLI admin untuk konfigurasi acara, promote, cancel, rename, dan VIP.
 
 ## Teknologi
@@ -22,6 +23,19 @@ Situs: https://letter.novoidminds.com
 | Database | PostgreSQL 18 |
 | Deploy | Docker Compose (backend distroless, frontend Nginx), Cloudflare Tunnel |
 | Test | go test (unit, integration, race), staticcheck, Vitest, Playwright, axe-core |
+
+## Data acara dan pendaftar
+
+Field acara (`event_config`, diubah lewat `doomsday-admin event set <field> <nilai>`, nilai `-` mengosongkan field opsional, jam dalam WIB `"YYYY-MM-DD HH:MM"`):
+
+| Field | Isi |
+|---|---|
+| `title`, `film_title` | Judul acara dan film, wajib |
+| `cinema_name`, `address`, `city`, `studio`, `map_url` | Lokasi. Kosong tampil "SOON" |
+| `gather_at`, `show_at`, `exchange_at` | Jam kumpul, jam tayang, jadwal tukar kartu. Kumpul dan tukar kartu tidak boleh setelah jam tayang |
+| `capacity`, `max_guests_vip`, `is_open` | Kursi, batas tamu VIP (1 sampai 3), pendaftaran dibuka |
+
+Data per peserta: nama lengkap, email, nama akun. Pendaftar utama juga menyimpan alamat pengiriman (10 sampai 300 karakter) dan size badan (S, M, L, XL, XXL). Kartu akses tidak menampilkan alamat dan size karena sering dibagikan. Rename lewat CLI: `doomsday-admin rename <kode> 0 --address ".." --size M`.
 
 ## Struktur repo
 
@@ -110,6 +124,10 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
 Langkah lengkap (migrasi produksi, backup, restore, dan pengelolaan VIP) ada di panduan admin di folder `docs/`.
+
+## Font DIN
+
+Situs memakai font DIN dari desainer. Filenya berlisensi berbayar dan sengaja tidak ada di repo (lihat `.gitignore`). Sebelum build di server, salin manual `DIN-Light.woff2`, `DIN-Regular.woff2`, `DIN-Medium.woff2`, dan `DIN-Bold.woff2` ke `frontend/public/fonts/din/`. Tanpa file itu situs tetap jalan dan memakai D-DIN.
 
 ## Keamanan
 

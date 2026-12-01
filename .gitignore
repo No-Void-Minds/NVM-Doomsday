@@ -30,3 +30,11 @@ desktop.ini
 *.dump
 
 .claude/settings.local.json
+
+# Referensi desain dan screenshot cek, hanya untuk dilihat lokal. Arsip aset juga tidak ikut.
+design-ref/
+*.zip
+
+# Font DIN berlisensi berbayar dari desainer. Repo ini publik, jadi filenya tidak boleh ikut ter-commit.
+# Salin manual ke frontend/public/fonts/din/ di server sebelum build. Tanpa file ini situs memakai D-DIN.
+frontend/public/fonts/din/

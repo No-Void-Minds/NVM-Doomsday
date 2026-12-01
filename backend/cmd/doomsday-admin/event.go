@@ -71,6 +71,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		Studio:       ev.Studio,
 		GatherAt:     ev.GatherAt,
 		ShowAt:       ev.ShowAt,
+		ExchangeAt:   ev.ExchangeAt,
 		MapUrl:       ev.MapUrl,
 		Capacity:     ev.Capacity,
 		MaxGuestsVip: ev.MaxGuestsVip,
@@ -95,6 +96,8 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		p.GatherAt, err = optionalTime(value)
 	case "show_at":
 		p.ShowAt, err = optionalTime(value)
+	case "exchange_at":
+		p.ExchangeAt, err = optionalTime(value)
 	case "map_url":
 		p.MapUrl, err = optionalHTTPS(value)
 	case "capacity":
@@ -117,7 +120,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	updated, err := q.UpdateEvent(ctx, p)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23514" {
-		return errors.New("nilai ditolak aturan tabel, misalnya jam kumpul setelah jam tayang")
+		return errors.New("nilai ditolak aturan tabel, misalnya jam kumpul atau jadwal tukar kartu setelah jam tayang")
 	}
 	if err != nil {
 		return fmt.Errorf("simpan event: %w", err)
@@ -151,6 +154,7 @@ func eventFields(ev sqlc.EventConfig) []field {
 		{"studio", showText(ev.Studio)},
 		{"gather_at", showTime(ev.GatherAt)},
 		{"show_at", showTime(ev.ShowAt)},
+		{"exchange_at", showTime(ev.ExchangeAt)},
 		{"map_url", showText(ev.MapUrl)},
 		{"capacity", strconv.Itoa(int(ev.Capacity))},
 		{"max_guests_vip", strconv.Itoa(int(ev.MaxGuestsVip))},

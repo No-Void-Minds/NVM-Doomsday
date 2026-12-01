@@ -148,20 +148,21 @@ func TestWriteCSV_IsiDanUrutan(t *testing.T) {
 		t.Errorf("kode/nomor urut = %s\nmau %s", got, want)
 	}
 	// 10.00 UTC sama dengan 17.00 WIB.
-	if records[1][9] != "2026-11-05 17:00:00" {
-		t.Errorf("waktu daftar = %q", records[1][9])
+	if records[1][11] != "2026-11-05 17:00:00" {
+		t.Errorf("waktu daftar = %q", records[1][11])
 	}
 }
 
 func TestWriteCSV_FormulaInjection(t *testing.T) {
 	rows := []Row{{
-		Code: "NVM-DD-AAAAAA", Status: "Terkonfirmasi", Type: "Solo", Role: "Pendaftar",
-		PrimaryName: "=1+1", FullName: "+HYPERLINK(\"x\")", Email: "-1@email.com", AccountName: "@uji2",
+		Code: "NVM-DD-AAAAAA", Status: "Terkonfirmasi", Type: "Regular", Role: "Pendaftar",
+		PrimaryName: "=1+1", FullName: "+HYPERLINK(\"x\")", Email: "-1@email.com", Address: "=Jl. Merdeka No. 1", Size: "M",
+		AccountName:  "@uji2",
 		RegisteredAt: t0,
 	}}
 	records := readCSV(t, writeCSV(t, rows))
 	got := records[1]
-	want := map[int]string{5: "'=1+1", 6: "'+HYPERLINK(\"x\")", 7: "'-1@email.com", 8: "'@uji2"}
+	want := map[int]string{5: "'=1+1", 6: "'+HYPERLINK(\"x\")", 7: "'-1@email.com", 8: "'=Jl. Merdeka No. 1", 9: "M", 10: "'@uji2"}
 	for i, w := range want {
 		if got[i] != w {
 			t.Errorf("kolom %s = %q, mau %q", header[i], got[i], w)
@@ -254,7 +255,7 @@ func TestWriteXLSX_RumusTersimpanSebagaiTeks(t *testing.T) {
 	if v, _ := f.GetCellValue("Peserta", "G2"); v != "=1+1" {
 		t.Errorf("nama = %q", v)
 	}
-	if v, _ := f.GetCellValue("Peserta", "I2"); v != "@uji2" {
+	if v, _ := f.GetCellValue("Peserta", "K2"); v != "@uji2" {
 		t.Errorf("nama akun = %q", v)
 	}
 	// Nomor urut disimpan sebagai angka supaya bisa diurutkan di Excel.
@@ -274,5 +275,38 @@ func TestWriteXLSX_Kosong(t *testing.T) {
 	}
 	if len(rows) != 1 {
 		t.Errorf("%d baris, mau hanya judul kolom", len(rows))
+	}
+}
+
+// Tipe ditulis "Regular" untuk solo. Alamat dan size hanya ada di baris pendaftar utama.
+func TestFromDB_TipeDanAlamat(t *testing.T) {
+	address := "Jl. Merdeka No. 1, Jakarta 10110"
+	primary := dbRow("NVM-DD-AAAAAA", sqlc.RegistrationStatusConfirmed, 0, "Andi", t0)
+	primary.Type = sqlc.RegistrationTypeSolo
+	primary.Address = &address
+	primary.Size = sqlc.NullClothingSize{ClothingSize: sqlc.ClothingSizeXL, Valid: true}
+	guest := dbRow("NVM-DD-BBBBBB", sqlc.RegistrationStatusConfirmed, 1, "Ayu", t0)
+
+	rows := FromDB([]sqlc.ListExportRowsRow{primary, guest})
+	if rows[0].Type != "Regular" || rows[0].Address != address || rows[0].Size != "XL" {
+		t.Errorf("pendaftar utama = %+v", rows[0])
+	}
+	if rows[1].Type != "VIP" || rows[1].Address != "" || rows[1].Size != "" {
+		t.Errorf("tamu = %+v", rows[1])
+	}
+
+	records := readCSV(t, writeCSV(t, rows))
+	if records[0][8] != "Alamat" || records[0][9] != "Size" || records[0][7] != "Email" {
+		t.Errorf("judul kolom = %v", records[0])
+	}
+	if records[1][8] != address || records[1][9] != "XL" || records[1][3] != "Regular" {
+		t.Errorf("baris CSV = %v", records[1])
+	}
+	f := openXLSX(t, rows)
+	if v, _ := f.GetCellValue("Peserta", "I2"); v != address {
+		t.Errorf("alamat di XLSX = %q", v)
+	}
+	if v, _ := f.GetCellValue("Peserta", "J3"); v != "" {
+		t.Errorf("size tamu di XLSX = %q", v)
 	}
 }
