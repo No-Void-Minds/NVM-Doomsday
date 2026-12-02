@@ -38,3 +38,10 @@ design-ref/
 # Font DIN berlisensi berbayar dari desainer. Repo ini publik, jadi filenya tidak boleh ikut ter-commit.
 # Salin manual ke frontend/public/fonts/din/ di server sebelum build. Tanpa file ini situs memakai D-DIN.
 frontend/public/fonts/din/
+
+# Landing: font DIN berbayar (sama alasannya dengan letter), dependency, hasil build, dan hasil uji.
+landing/frontend/public/fonts/din/
+landing/frontend/node_modules/
+landing/frontend/dist/
+landing/frontend/test-results/
+landing/frontend/playwright-report/

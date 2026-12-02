@@ -11,7 +11,7 @@ import (
 )
 
 const getEvent = `-- name: GetEvent :one
-SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address, exchange_at FROM event_config WHERE id = 1
+SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until FROM event_config WHERE id = 1
 `
 
 func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
@@ -33,6 +33,7 @@ func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
 		&i.UpdatedAt,
 		&i.Address,
 		&i.ExchangeAt,
+		&i.ExchangeUntil,
 	)
 	return i, err
 }
@@ -67,29 +68,31 @@ UPDATE event_config SET
     gather_at = $7,
     show_at = $8,
     exchange_at = $9,
-    map_url = $10,
-    capacity = $11,
-    max_guests_vip = $12,
-    is_open = $13,
+    exchange_until = $10,
+    map_url = $11,
+    capacity = $12,
+    max_guests_vip = $13,
+    is_open = $14,
     updated_at = now()
 WHERE id = 1
-RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address, exchange_at
+RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until
 `
 
 type UpdateEventParams struct {
-	Title        string
-	FilmTitle    string
-	CinemaName   *string
-	Address      *string
-	City         *string
-	Studio       *string
-	GatherAt     *time.Time
-	ShowAt       *time.Time
-	ExchangeAt   *time.Time
-	MapUrl       *string
-	Capacity     int32
-	MaxGuestsVip int16
-	IsOpen       bool
+	Title         string
+	FilmTitle     string
+	CinemaName    *string
+	Address       *string
+	City          *string
+	Studio        *string
+	GatherAt      *time.Time
+	ShowAt        *time.Time
+	ExchangeAt    *time.Time
+	ExchangeUntil *time.Time
+	MapUrl        *string
+	Capacity      int32
+	MaxGuestsVip  int16
+	IsOpen        bool
 }
 
 func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (EventConfig, error) {
@@ -103,6 +106,7 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		arg.GatherAt,
 		arg.ShowAt,
 		arg.ExchangeAt,
+		arg.ExchangeUntil,
 		arg.MapUrl,
 		arg.Capacity,
 		arg.MaxGuestsVip,
@@ -125,6 +129,7 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		&i.UpdatedAt,
 		&i.Address,
 		&i.ExchangeAt,
+		&i.ExchangeUntil,
 	)
 	return i, err
 }

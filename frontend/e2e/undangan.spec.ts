@@ -208,24 +208,23 @@ test.describe('halaman undangan', () => {
       'Alamat',
       'Studio',
       'Tanggal',
-      'Jam Kumpul',
       'Jam Tayang',
       'Jadwal Tukar Kartu',
     ]) {
       await expect(row(page, label)).toContainText('SOON')
     }
-    await expect(row(page, 'Kapasitas Kursi')).toContainText('200 Kursi')
     const labels = await page.locator('dl > div > dt').allTextContents()
     expect(labels.map((l) => l.trim())).toEqual([
       'Bioskop',
       'Alamat',
       'Studio',
       'Tanggal',
-      'Jam Kumpul',
       'Jam Tayang',
       'Jadwal Tukar Kartu',
-      'Kapasitas Kursi',
     ])
+    // Jam kumpul dan kapasitas tetap ada di data, tapi tidak tampil di kartu acara.
+    await expect(row(page, 'Jam Kumpul')).toHaveCount(0)
+    await expect(row(page, 'Kapasitas Kursi')).toHaveCount(0)
 
     await db.setEvent({
       show_at: '2026-12-18 19:00+07',
@@ -237,14 +236,34 @@ test.describe('halaman undangan', () => {
     await page.reload()
     await expect(row(page, 'Tanggal')).toContainText('Jumat, 18 Desember 2026')
     await expect(row(page, 'Jam Tayang')).toContainText('19.00 WIB')
-    await expect(row(page, 'Jam Kumpul')).toContainText('18.15 WIB')
-    await expect(row(page, 'Jadwal Tukar Kartu')).toContainText(
-      'Jumat, 18 Desember 2026, 17.00 WIB',
+    await expect(page.locator('dl')).not.toContainText('18.15 WIB')
+    // Hanya mulai.
+    await expect(row(page, 'Jadwal Tukar Kartu').locator('dd')).toHaveText(
+      '18 Desember 2026, 17.00 WIB',
     )
     await expect(row(page, 'Alamat')).toContainText('Mall Kota Kasablanka Lantai 2')
     await expect(
       row(page, 'Alamat').getByRole('link', { name: /Lihat di Google Maps/ }),
     ).toHaveAttribute('href', 'https://maps.example/kokas')
+  })
+
+  test('jadwal tukar kartu tampil sebagai rentang waktu', async ({ page, db }) => {
+    const exchange = page
+      .locator('dl > div')
+      .filter({ has: page.getByText('Jadwal Tukar Kartu', { exact: true }) })
+      .locator('dd')
+    await db.setEvent({ exchange_at: '2026-12-16 19:00+07', exchange_until: '2026-12-16 20:00+07' })
+    await openInvite(page)
+    await expect(exchange).toHaveText('16 Desember 2026, 19.00 - 20.00 WIB')
+
+    // Beda hari menurut WIB.
+    await db.setEvent({ exchange_until: '2026-12-17 10:00+07' })
+    await page.reload()
+    await expect(exchange).toHaveText('16 Desember 2026 19.00 - 17 Desember 2026 10.00 WIB')
+
+    await db.setEvent({ exchange_until: null, exchange_at: null })
+    await page.reload()
+    await expect(exchange).toHaveText('SOON')
   })
 
   test('formulir tersembunyi sampai Konfirmasi Kehadiran diklik, lalu fokus ke Nama Akun', async ({
@@ -338,6 +357,6 @@ test.describe('halaman undangan', () => {
     await expect(page.getByRole('alert')).toContainText('Detail acara gagal dimuat.')
     fail = false
     await page.getByRole('button', { name: 'Coba lagi' }).click()
-    await expect(page.getByText('200 Kursi', { exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Avengers: Doomsday' })).toBeVisible()
   })
 })

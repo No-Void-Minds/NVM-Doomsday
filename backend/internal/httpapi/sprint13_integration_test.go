@@ -186,3 +186,16 @@ func TestEvent_ExchangeAt(t *testing.T) {
 		t.Errorf("exchange_at = %v", ev["exchange_at"])
 	}
 }
+
+func TestEvent_ExchangeUntil(t *testing.T) {
+	a := newAPI(t)
+	ev := decode[map[string]any](t, a.send(http.MethodGet, "/api/event", nil))
+	if v, ok := ev["exchange_until"]; !ok || v != nil {
+		t.Errorf("exchange_until kosong = %v (ada %v)", v, ok)
+	}
+	a.env.Exec(t, `UPDATE event_config SET exchange_at = '2026-12-16 19:00+07', exchange_until = '2026-12-16 20:00+07'`)
+	ev = decode[map[string]any](t, a.send(http.MethodGet, "/api/event", nil))
+	if ev["exchange_until"] != "2026-12-16T13:00:00Z" {
+		t.Errorf("exchange_until = %v", ev["exchange_until"])
+	}
+}

@@ -17,6 +17,7 @@ UPDATE event_config SET
     gather_at = @gather_at,
     show_at = @show_at,
     exchange_at = @exchange_at,
+    exchange_until = @exchange_until,
     map_url = @map_url,
     capacity = @capacity,
     max_guests_vip = @max_guests_vip,

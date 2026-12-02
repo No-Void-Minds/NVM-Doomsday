@@ -63,19 +63,20 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	}
 
 	p := sqlc.UpdateEventParams{
-		Title:        ev.Title,
-		FilmTitle:    ev.FilmTitle,
-		CinemaName:   ev.CinemaName,
-		Address:      ev.Address,
-		City:         ev.City,
-		Studio:       ev.Studio,
-		GatherAt:     ev.GatherAt,
-		ShowAt:       ev.ShowAt,
-		ExchangeAt:   ev.ExchangeAt,
-		MapUrl:       ev.MapUrl,
-		Capacity:     ev.Capacity,
-		MaxGuestsVip: ev.MaxGuestsVip,
-		IsOpen:       ev.IsOpen,
+		Title:         ev.Title,
+		FilmTitle:     ev.FilmTitle,
+		CinemaName:    ev.CinemaName,
+		Address:       ev.Address,
+		City:          ev.City,
+		Studio:        ev.Studio,
+		GatherAt:      ev.GatherAt,
+		ShowAt:        ev.ShowAt,
+		ExchangeAt:    ev.ExchangeAt,
+		ExchangeUntil: ev.ExchangeUntil,
+		MapUrl:        ev.MapUrl,
+		Capacity:      ev.Capacity,
+		MaxGuestsVip:  ev.MaxGuestsVip,
+		IsOpen:        ev.IsOpen,
 	}
 
 	value = strings.TrimSpace(value)
@@ -98,6 +99,12 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		p.ShowAt, err = optionalTime(value)
 	case "exchange_at":
 		p.ExchangeAt, err = optionalTime(value)
+		// CHECK tabel juga menolaknya, tapi pesannya umum. Di sini admin langsung tahu urutannya.
+		if err == nil && p.ExchangeAt == nil && p.ExchangeUntil != nil {
+			err = errors.New("exchange_until masih terisi, kosongkan dulu dengan: event set exchange_until -")
+		}
+	case "exchange_until":
+		p.ExchangeUntil, err = optionalTime(value)
 	case "map_url":
 		p.MapUrl, err = optionalHTTPS(value)
 	case "capacity":
@@ -120,7 +127,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	updated, err := q.UpdateEvent(ctx, p)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23514" {
-		return errors.New("nilai ditolak aturan tabel, misalnya jam kumpul atau jadwal tukar kartu setelah jam tayang")
+		return errors.New("nilai ditolak aturan tabel, misalnya jam kumpul atau tukar kartu setelah jam tayang, atau akhir tukar kartu tidak setelah mulainya")
 	}
 	if err != nil {
 		return fmt.Errorf("simpan event: %w", err)
@@ -155,6 +162,7 @@ func eventFields(ev sqlc.EventConfig) []field {
 		{"gather_at", showTime(ev.GatherAt)},
 		{"show_at", showTime(ev.ShowAt)},
 		{"exchange_at", showTime(ev.ExchangeAt)},
+		{"exchange_until", showTime(ev.ExchangeUntil)},
 		{"map_url", showText(ev.MapUrl)},
 		{"capacity", strconv.Itoa(int(ev.Capacity))},
 		{"max_guests_vip", strconv.Itoa(int(ev.MaxGuestsVip))},

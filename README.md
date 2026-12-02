@@ -32,7 +32,8 @@ Field acara (`event_config`, diubah lewat `doomsday-admin event set <field> <nil
 |---|---|
 | `title`, `film_title` | Judul acara dan film, wajib |
 | `cinema_name`, `address`, `city`, `studio`, `map_url` | Lokasi. Kosong tampil "SOON" |
-| `gather_at`, `show_at`, `exchange_at` | Jam kumpul, jam tayang, jadwal tukar kartu. Kumpul dan tukar kartu tidak boleh setelah jam tayang |
+| `gather_at`, `show_at` | Jam kumpul dan jam tayang. Jam kumpul tidak boleh setelah jam tayang, dan tidak tampil di kartu acara |
+| `exchange_at`, `exchange_until` | Mulai dan akhir jadwal tukar kartu. Mulai tidak boleh setelah jam tayang, akhir harus setelah mulai dan tidak boleh ada tanpa mulai. Untuk mengosongkan, kosongkan `exchange_until` dulu |
 | `capacity`, `max_guests_vip`, `is_open` | Kursi, batas tamu VIP (1 sampai 3), pendaftaran dibuka |
 
 Data per peserta: nama lengkap, email, nama akun. Pendaftar utama juga menyimpan alamat pengiriman (10 sampai 300 karakter) dan size badan (S, M, L, XL, XXL). Kartu akses tidak menampilkan alamat dan size karena sering dibagikan. Rename lewat CLI: `doomsday-admin rename <kode> 0 --address ".." --size M`.

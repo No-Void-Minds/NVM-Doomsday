@@ -199,21 +199,22 @@ type Attendee struct {
 }
 
 type EventConfig struct {
-	ID           int16
-	Title        string
-	FilmTitle    string
-	CinemaName   *string
-	City         *string
-	Studio       *string
-	GatherAt     *time.Time
-	ShowAt       *time.Time
-	MapUrl       *string
-	Capacity     int32
-	MaxGuestsVip int16
-	IsOpen       bool
-	UpdatedAt    time.Time
-	Address      *string
-	ExchangeAt   *time.Time
+	ID            int16
+	Title         string
+	FilmTitle     string
+	CinemaName    *string
+	City          *string
+	Studio        *string
+	GatherAt      *time.Time
+	ShowAt        *time.Time
+	MapUrl        *string
+	Capacity      int32
+	MaxGuestsVip  int16
+	IsOpen        bool
+	UpdatedAt     time.Time
+	Address       *string
+	ExchangeAt    *time.Time
+	ExchangeUntil *time.Time
 }
 
 type Registration struct {

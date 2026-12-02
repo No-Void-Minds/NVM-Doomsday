@@ -55,3 +55,32 @@ export function formatSlashDateWIB(iso: string | null, shortYear = false): strin
   const d = parse(iso)
   return d ? (shortYear ? slashDateShort : slashDate).format(d) : null
 }
+
+// Tanggal tanpa nama hari, untuk rentang yang sudah panjang: "16 Desember 2026".
+const plainDate = new Intl.DateTimeFormat('id-ID', {
+  timeZone: TIME_ZONE,
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+// Jadwal tukar kartu. Tanda hubung biasa dengan spasi sebagai pemisah rentang.
+// Sama hari: "16 Desember 2026, 19.00 - 20.00 WIB". Beda hari: "16 Desember 2026 19.00 - 17 Desember 2026 10.00 WIB".
+// Hanya mulai: "16 Desember 2026, 19.00 WIB". Null kalau mulai belum diisi, supaya pemanggil menampilkan "SOON".
+export function formatExchangeWIB(startIso: string | null, untilIso: string | null): string | null {
+  const start = parse(startIso)
+  if (!start) {
+    return null
+  }
+  const startDate = plainDate.format(start)
+  const startTime = timeFormat.format(start)
+  const until = parse(untilIso)
+  if (!until) {
+    return `${startDate}, ${startTime} WIB`
+  }
+  const untilDate = plainDate.format(until)
+  const untilTime = timeFormat.format(until)
+  return startDate === untilDate
+    ? `${startDate}, ${startTime} - ${untilTime} WIB`
+    : `${startDate} ${startTime} - ${untilDate} ${untilTime} WIB`
+}

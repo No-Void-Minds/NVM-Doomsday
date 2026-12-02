@@ -2,16 +2,9 @@
 import { computed } from 'vue'
 
 import type { EventInfo } from '@/api/types'
-import { formatDateWIB, formatTimeWIB } from '@/lib/datetime'
+import { formatDateWIB, formatExchangeWIB, formatTimeWIB } from '@/lib/datetime'
 
 const props = defineProps<{ event: EventInfo }>()
-
-// "Jumat, 18 Desember 2026, 17.00 WIB". Null kalau jadwal belum diisi admin.
-function dateTime(iso: string | null): string | null {
-  const date = formatDateWIB(iso)
-  const time = formatTimeWIB(iso)
-  return date && time ? `${date}, ${time}` : null
-}
 
 // Null berarti belum diisi admin dan ditampilkan sebagai "SOON".
 const rows = computed(() => [
@@ -19,10 +12,11 @@ const rows = computed(() => [
   { label: 'Alamat', value: props.event.address, map: props.event.map_url },
   { label: 'Studio', value: props.event.studio },
   { label: 'Tanggal', value: formatDateWIB(props.event.show_at) },
-  { label: 'Jam Kumpul', value: formatTimeWIB(props.event.gather_at) },
   { label: 'Jam Tayang', value: formatTimeWIB(props.event.show_at) },
-  { label: 'Jadwal Tukar Kartu', value: dateTime(props.event.exchange_at) },
-  { label: 'Kapasitas Kursi', value: `${props.event.capacity} Kursi` },
+  {
+    label: 'Jadwal Tukar Kartu',
+    value: formatExchangeWIB(props.event.exchange_at, props.event.exchange_until),
+  },
 ])
 </script>
 

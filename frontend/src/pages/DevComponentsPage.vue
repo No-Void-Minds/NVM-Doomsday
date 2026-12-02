@@ -42,6 +42,7 @@ const filledSample = computed<EventInfo | null>(() =>
         gather_at: '2026-12-18T11:15:00Z',
         show_at: '2026-12-18T12:00:00Z',
         exchange_at: '2026-12-18T10:00:00Z',
+        exchange_until: '2026-12-18T11:00:00Z',
         map_url: 'https://maps.google.com',
       }
     : null,

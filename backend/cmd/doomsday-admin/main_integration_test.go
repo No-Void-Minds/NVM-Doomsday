@@ -406,3 +406,47 @@ func TestCLI_RenameAlamatSize(t *testing.T) {
 		t.Errorf("rename tamu: %v", err)
 	}
 }
+
+func TestCLI_EventExchangeUntil(t *testing.T) {
+	e := setupCLI(t)
+
+	// Akhir tanpa mulai ditolak tabel.
+	_, err := runCLI(t, "event", "set", "exchange_until", "2026-12-16 20:00")
+	wantErr(t, err, "nilai ditolak aturan tabel")
+
+	if _, err := runCLI(t, "event", "set", "exchange_at", "2026-12-16 19:00"); err != nil {
+		t.Fatal(err)
+	}
+	// Akhir sama dengan atau sebelum mulai ditolak.
+	for _, v := range []string{"2026-12-16 19:00", "2026-12-16 18:00"} {
+		_, err = runCLI(t, "event", "set", "exchange_until", v)
+		wantErr(t, err, "nilai ditolak aturan tabel")
+	}
+
+	out, err := runCLI(t, "event", "set", "exchange_until", "2026-12-17 10:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "exchange_until: (kosong) -> 2026-12-17 10:00 WIB")
+	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE exchange_until = '2026-12-17 03:00Z'`); n != 1 {
+		t.Error("exchange_until tidak tersimpan dalam WIB")
+	}
+	out, _ = runCLI(t, "event", "show")
+	mustContain(t, out, "exchange_until 2026-12-17 10:00 WIB")
+
+	// Mulai tidak bisa dikosongkan selama akhir masih terisi, dan pesannya menyebut urutannya.
+	_, err = runCLI(t, "event", "set", "exchange_at", "-")
+	wantErr(t, err, "kosongkan dulu dengan: event set exchange_until -")
+
+	out, err = runCLI(t, "event", "set", "exchange_until", "-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "exchange_until: 2026-12-17 10:00 WIB -> (kosong)")
+	if _, err := runCLI(t, "event", "set", "exchange_at", "-"); err != nil {
+		t.Errorf("mengosongkan exchange_at setelah exchange_until: %v", err)
+	}
+	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE exchange_at IS NULL AND exchange_until IS NULL`); n != 1 {
+		t.Error("jadwal tukar kartu tidak kosong")
+	}
+}

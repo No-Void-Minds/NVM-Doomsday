@@ -12,6 +12,8 @@ export interface EventInfo {
   show_at: string | null
   // Jadwal tukar kartu akses jadi tiket bioskop.
   exchange_at: string | null
+  // Akhir penukaran. Null berarti hanya jam mulai yang diketahui.
+  exchange_until: string | null
   map_url: string | null
   capacity: number
   max_guests_vip: number
