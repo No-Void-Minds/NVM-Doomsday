@@ -14,54 +14,21 @@ import (
 var ErrNotFound = errors.New("kode registrasi tidak ditemukan")
 
 type Snapshot struct {
-	Status     sqlc.RegistrationStatus
-	Attendees  int
-	Confirmed  int64
-	Waitlisted int64
-	Capacity   int32
-}
-
-type WaitlistHead struct {
-	Code      string
-	Attendees int64
+	Status    sqlc.RegistrationStatus
+	Attendees int
+	// Peserta terkonfirmasi di seluruh acara, supaya admin melihat dampak pembatalan.
+	Confirmed int64
 }
 
 type Change struct {
 	Code   string
 	Before Snapshot
 	After  Snapshot
-	// Terisi bila registrasi terkonfirmasi dibatalkan dan masih ada daftar tunggu.
-	NextWaitlisted *WaitlistHead
 }
 
-func (s *Service) Promote(ctx context.Context, rawCode string) (Change, error) {
-	return s.changeStatus(ctx, rawCode, sqlc.RegistrationStatusConfirmed,
-		func(reg sqlc.Registration, snap Snapshot) error {
-			if reg.Status != sqlc.RegistrationStatusWaitlisted {
-				return fmt.Errorf("hanya registrasi daftar tunggu yang bisa dipromosikan, status sekarang %s", reg.Status)
-			}
-			left := int64(snap.Capacity) - snap.Confirmed
-			if int64(snap.Attendees) > left {
-				return fmt.Errorf("kursi tidak cukup: rombongan %d orang, sisa %d kursi", snap.Attendees, max(left, 0))
-			}
-			return nil
-		})
-}
-
+// Cancel memakai kunci event yang sama dengan pendaftaran, supaya nama undangan yang dibebaskan tidak
+// balapan dengan pendaftar baru yang memakai nama yang sama.
 func (s *Service) Cancel(ctx context.Context, rawCode string) (Change, error) {
-	return s.changeStatus(ctx, rawCode, sqlc.RegistrationStatusCancelled,
-		func(reg sqlc.Registration, _ Snapshot) error {
-			if reg.Status == sqlc.RegistrationStatusCancelled {
-				return errors.New("registrasi ini sudah batal")
-			}
-			return nil
-		})
-}
-
-// Memakai kunci event yang sama dengan pendaftaran, supaya promosi tidak balapan dengan pendaftar baru
-// yang mengambil kursi terakhir.
-func (s *Service) changeStatus(ctx context.Context, rawCode string, to sqlc.RegistrationStatus,
-	check func(sqlc.Registration, Snapshot) error) (Change, error) {
 	code, ok := NormalizeCode(rawCode)
 	if !ok {
 		return Change{}, errors.New("format kode tidak valid, contoh: NVM-DD-ABC234")
@@ -74,8 +41,7 @@ func (s *Service) changeStatus(ctx context.Context, rawCode string, to sqlc.Regi
 	defer tx.Rollback(ctx)
 	q := sqlc.New(s.pool).WithTx(tx)
 
-	ev, err := q.LockEvent(ctx)
-	if err != nil {
+	if _, err := q.LockEvent(ctx); err != nil {
 		return Change{}, fmt.Errorf("kunci event: %w", err)
 	}
 	reg, err := q.GetRegistrationByCode(ctx, code)
@@ -85,43 +51,32 @@ func (s *Service) changeStatus(ctx context.Context, rawCode string, to sqlc.Regi
 	if err != nil {
 		return Change{}, fmt.Errorf("ambil registrasi: %w", err)
 	}
+	if reg.Status == sqlc.RegistrationStatusCancelled {
+		return Change{}, errors.New("registrasi ini sudah batal")
+	}
 
-	before, err := snapshot(ctx, q, ev.Capacity, reg)
+	before, err := snapshot(ctx, q, reg)
 	if err != nil {
 		return Change{}, err
 	}
-	if err := check(reg, before); err != nil {
-		return Change{}, err
-	}
-
 	// status_changed_at dan attendees.is_active diperbarui trigger migrasi 0002.
-	updated, err := q.UpdateRegistrationStatus(ctx, sqlc.UpdateRegistrationStatusParams{Status: to, Code: code})
+	updated, err := q.UpdateRegistrationStatus(ctx, sqlc.UpdateRegistrationStatusParams{
+		Status: sqlc.RegistrationStatusCancelled, Code: code,
+	})
 	if err != nil {
 		return Change{}, fmt.Errorf("ubah status: %w", err)
 	}
-	after, err := snapshot(ctx, q, ev.Capacity, updated)
+	after, err := snapshot(ctx, q, updated)
 	if err != nil {
 		return Change{}, err
 	}
-
-	ch := Change{Code: code, Before: before, After: after}
-	if to == sqlc.RegistrationStatusCancelled && reg.Status == sqlc.RegistrationStatusConfirmed {
-		head, err := q.FirstWaitlisted(ctx)
-		switch {
-		case err == nil:
-			ch.NextWaitlisted = &WaitlistHead{Code: head.Code, Attendees: head.Attendees}
-		case !errors.Is(err, pgx.ErrNoRows):
-			return Change{}, fmt.Errorf("ambil daftar tunggu teratas: %w", err)
-		}
-	}
-
 	if err := tx.Commit(ctx); err != nil {
 		return Change{}, fmt.Errorf("commit: %w", err)
 	}
-	return ch, nil
+	return Change{Code: code, Before: before, After: after}, nil
 }
 
-func snapshot(ctx context.Context, q *sqlc.Queries, capacity int32, reg sqlc.Registration) (Snapshot, error) {
+func snapshot(ctx context.Context, q *sqlc.Queries, reg sqlc.Registration) (Snapshot, error) {
 	attendees, err := q.ListAttendees(ctx, reg.ID)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("ambil peserta: %w", err)
@@ -130,13 +85,7 @@ func snapshot(ctx context.Context, q *sqlc.Queries, capacity int32, reg sqlc.Reg
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("hitung peserta: %w", err)
 	}
-	return Snapshot{
-		Status:     reg.Status,
-		Attendees:  len(attendees),
-		Confirmed:  sum.ConfirmedAttendees,
-		Waitlisted: sum.WaitlistedAttendees,
-		Capacity:   capacity,
-	}, nil
+	return Snapshot{Status: reg.Status, Attendees: len(attendees), Confirmed: sum.ConfirmedAttendees}, nil
 }
 
 // Nil berarti field itu tidak diubah.

@@ -15,15 +15,16 @@ export interface EventInfo {
   // Akhir penukaran. Null berarti hanya jam mulai yang diketahui.
   exchange_until: string | null
   map_url: string | null
-  capacity: number
   max_guests_vip: number
   is_open: boolean
-  seats_left: number
-  waitlisted_attendees: number
 }
 
 export type RegistrationType = 'solo' | 'vip'
+// 'waitlisted' hanya untuk registrasi lama dari sebelum daftar tunggu dihapus. Kartu selalu tampil CONFIRMED.
 export type RegistrationStatus = 'confirmed' | 'waitlisted'
+
+// Daftar undangan. Tier Regular mendapat registrasi tipe 'solo', VIP mendapat 'vip'.
+export type InviteTier = 'regular' | 'vip'
 
 // Sama dengan enum clothing_size di backend.
 export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const
@@ -50,36 +51,38 @@ export interface RegistrationRequest {
 
 // Hasil langkah pertama formulir. Hanya petunjuk tampilan, karena server memutuskan ulang saat mendaftar.
 export interface AccountCheckResult {
-  type: RegistrationType
+  tier: InviteTier
+  // Hanya untuk VIP: batas tamu saat ini.
+  max_guests?: number
 }
 
 export interface RegistrationResult {
   code: string
   type: RegistrationType
   status: RegistrationStatus
-  waitlist_position: number | null
   attendees: string[]
 }
 
 export interface AdminSummary {
-  capacity: number
   confirmed_attendees: number
-  waitlisted_attendees: number
+  regular_registrations: number
+  vip_registrations: number
   cancelled_registrations: number
-  // Size badan pendaftar utama yang belum batal, untuk menyiapkan merchandise.
-  sizes: { confirmed: Record<ClothingSize, number>; waitlisted: Record<ClothingSize, number> }
+  // Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise.
+  sizes: Record<ClothingSize, number>
 }
 
-export interface VipAccount {
+export interface InviteAccount {
   id: string
   account_name: string
+  tier: InviteTier
   is_active: boolean
   // Kode registrasi yang belum batal dan memakai nama ini. null kalau belum dipakai.
   registration_code: string | null
   created_at: string
 }
 
-export interface VipAddResult {
+export interface InviteAddResult {
   added: string[]
   reactivated: string[]
   existing: string[]
@@ -93,6 +96,8 @@ export type ErrorCode =
   | 'registration_closed'
   | 'duplicate_email'
   | 'account_taken'
+  | 'account_not_invited'
+  | 'invite_in_use'
   | 'rate_limited'
   | 'internal_error'
   | 'unauthorized'

@@ -2,9 +2,9 @@
 SELECT * FROM event_config WHERE id = 1;
 
 -- name: LockEvent :one
--- Dipanggil di awal transaksi pendaftaran. Mengunci baris acara sehingga pendaftaran diproses
--- satu per satu, dan hitungan sisa kursi tidak bisa balapan (NFR-06).
-SELECT capacity, max_guests_vip, is_open FROM event_config WHERE id = 1 FOR UPDATE;
+-- Dipanggil di awal transaksi pendaftaran. Mengunci baris acara sehingga pendaftaran diproses satu per satu,
+-- dan cek nama undangan yang sudah dipakai tidak bisa balapan (NFR-06).
+SELECT max_guests_vip, is_open FROM event_config WHERE id = 1 FOR UPDATE;
 
 -- name: UpdateEvent :one
 UPDATE event_config SET
@@ -19,7 +19,6 @@ UPDATE event_config SET
     exchange_at = @exchange_at,
     exchange_until = @exchange_until,
     map_url = @map_url,
-    capacity = @capacity,
     max_guests_vip = @max_guests_vip,
     is_open = @is_open,
     updated_at = now()

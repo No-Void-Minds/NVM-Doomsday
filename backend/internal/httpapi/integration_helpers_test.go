@@ -17,9 +17,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/invite"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/testdb"
-	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/vip"
 )
 
 // api membungkus router asli dengan database uji. Setiap request memakai IP berbeda, kecuali test rate limit,
@@ -49,7 +49,7 @@ func newAPI(t *testing.T) *api {
 		DB:            pool,
 		Queries:       sqlc.New(pool),
 		Registrations: registration.NewService(pool),
-		Vip:           vip.NewService(pool),
+		Invites:       invite.NewService(pool),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -118,11 +118,10 @@ type regBody struct {
 }
 
 type regResult struct {
-	Code             string   `json:"code"`
-	Type             string   `json:"type"`
-	Status           string   `json:"status"`
-	WaitlistPosition *int64   `json:"waitlist_position"`
-	Attendees        []string `json:"attendees"`
+	Code      string   `json:"code"`
+	Type      string   `json:"type"`
+	Status    string   `json:"status"`
+	Attendees []string `json:"attendees"`
 }
 
 type apiError struct {
@@ -157,8 +156,15 @@ func (a *api) register(body regBody, opts ...reqOpt) *httptest.ResponseRecorder 
 }
 
 // mustRegister untuk menyiapkan keadaan: gagal di sini berarti test-nya sendiri yang salah susun.
+// Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular, supaya test yang
+// hanya butuh registrasi tidak perlu menyiapkan undangan. Test VIP memanggil addVip lebih dulu.
 func (a *api) mustRegister(people ...person) regResult {
 	a.t.Helper()
+	if len(people) > 0 {
+		name := people[0].AccountName
+		a.env.Exec(a.t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ($1, $2, 'regular')
+			ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name))
+	}
 	w := a.register(newReg(people...))
 	if w.Code != http.StatusCreated {
 		a.t.Fatalf("pendaftaran %v = %d %s", people, w.Code, w.Body)
@@ -166,17 +172,32 @@ func (a *api) mustRegister(people ...person) regResult {
 	return decode[regResult](a.t, w)
 }
 
-func (a *api) addVip(names ...string) {
+// invite menambah nama ke daftar lewat API admin asli, seperti yang dilakukan admin.
+func (a *api) invite(tier string, names ...string) inviteAdd {
 	a.t.Helper()
 	saved := a.cookie
 	if saved == nil {
 		a.login()
 	}
-	w := a.send(http.MethodPost, "/api/admin/vip", map[string][]string{"names": names})
+	w := a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": tier, "names": names})
 	if w.Code != http.StatusOK {
-		a.t.Fatalf("tambah VIP %v = %d %s", names, w.Code, w.Body)
+		a.t.Fatalf("tambah %s %v = %d %s", tier, names, w.Code, w.Body)
 	}
 	a.cookie = saved
+	return decode[inviteAdd](a.t, w)
+}
+
+func (a *api) addVip(names ...string)     { a.t.Helper(); a.invite("vip", names...) }
+func (a *api) addRegular(names ...string) { a.t.Helper(); a.invite("regular", names...) }
+
+type inviteAdd struct {
+	Added       []string `json:"added"`
+	Reactivated []string `json:"reactivated"`
+	Existing    []string `json:"existing"`
+	Rejected    []struct {
+		AccountName string `json:"account_name"`
+		Message     string `json:"message"`
+	} `json:"rejected"`
 }
 
 func (a *api) cancel(code string) {

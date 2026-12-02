@@ -11,13 +11,18 @@ import (
 	"unicode"
 )
 
-// ErrAccountTaken: nama akun VIP sudah dipakai registrasi lain yang belum batal.
-var ErrAccountTaken = errors.New("nama akun VIP sudah dipakai")
+// ErrAccountTaken: nama akun undangan sudah dipakai registrasi lain yang belum batal.
+var ErrAccountTaken = errors.New("nama akun sudah dipakai")
+
+// ErrNotInvited: nama akun tidak ada di daftar Regular maupun VIP, atau sudah dinonaktifkan.
+var ErrNotInvited = errors.New("nama akun tidak ada di daftar undangan")
+
+const MsgNotInvited = "Nama akun ini belum ada di daftar undangan. Hubungi admin NVM."
 
 // Dipakai API dan frontend. Pemilik akun bisa melihat kartunya lagi lewat /api/registrations/lookup.
 const MsgAccountTaken = "Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar."
 
-// NormalizeAccount menghasilkan kunci pencocokan daftar VIP. Harus selaras dengan CHECK
+// NormalizeAccount menghasilkan kunci pencocokan daftar undangan. Harus selaras dengan CHECK
 // vip_accounts.account_key di migrasi 0004 dan normalizeAccount di frontend.
 // "@" dan spasi di depan dibuang bersamaan, supaya "@ @budi" tidak menyisakan "@budi" yang ditolak CHECK.
 // BOM ikut dibuang karena sering terbawa dari file CSV, dan trim() di JavaScript juga membuangnya.
@@ -44,16 +49,25 @@ func ValidateAccount(raw string) (string, []FieldError) {
 }
 
 // CheckAccount hanya petunjuk untuk tampilan formulir. Register mengambil keputusan ulang di bawah
-// kunci event, karena di antara cek dan kirim nama itu bisa dinonaktifkan atau dipakai orang lain.
-func (s *Service) CheckAccount(ctx context.Context, account string) (sqlc.RegistrationType, error) {
-	vip, err := sqlc.New(s.pool).FindVipAccount(ctx, NormalizeAccount(account))
+// kunci event, karena di antara cek dan kirim nama itu bisa dinonaktifkan, dipindah, atau dipakai orang lain.
+func (s *Service) CheckAccount(ctx context.Context, account string) (sqlc.InviteTier, error) {
+	inv, err := sqlc.New(s.pool).FindInvitedAccount(ctx, NormalizeAccount(account))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return sqlc.RegistrationTypeSolo, nil
+		return "", ErrNotInvited
 	case err != nil:
-		return "", fmt.Errorf("cari akun VIP: %w", err)
-	case vip.Used:
+		return "", fmt.Errorf("cari nama undangan: %w", err)
+	case inv.Used:
 		return "", ErrAccountTaken
 	}
-	return sqlc.RegistrationTypeVip, nil
+	return inv.Tier, nil
+}
+
+// RegistrationType: di database dan API registrasi tetap 'solo' dan 'vip' (ditampilkan Regular dan VIP),
+// supaya kartu yang sudah tersimpan di perangkat pengunjung tidak perlu diubah.
+func RegistrationType(tier sqlc.InviteTier) sqlc.RegistrationType {
+	if tier == sqlc.InviteTierVip {
+		return sqlc.RegistrationTypeVip
+	}
+	return sqlc.RegistrationTypeSolo
 }

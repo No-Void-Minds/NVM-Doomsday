@@ -4,6 +4,7 @@ import {
   ADDRESS,
   cardCode,
   cardHeading,
+  confirmButton,
   CONSENT,
   fillPerson,
   guestGroup,
@@ -14,6 +15,8 @@ import {
   registerViaApi,
   sizeChartButton,
   sizeChartDialog,
+  usernameHelpButton,
+  usernameHelpDialog,
   submitAccount,
   submitRegistration,
   withShipping,
@@ -23,7 +26,7 @@ import { BASE_URL } from './env'
 const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN =
   'Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar.'
-const NOT_VIP = 'Nama akun ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri.'
+const NOT_INVITED = 'Nama akun ini belum ada di daftar undangan. Hubungi admin NVM.'
 const MSG_ADDRESS = 'Isi alamat lengkap untuk pengiriman merchandise.'
 const MSG_SIZE = 'Pilih size badan.'
 
@@ -158,7 +161,7 @@ test('VIP: pendaftar utama wajib alamat dan size, tamu tanpa kolom itu, tambah d
   expect(
     await db.count(
       `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
-       WHERE r.code = $1 AND r.type = 'vip' AND r.vip_account_id IS NOT NULL
+       WHERE r.code = $1 AND r.type = 'vip' AND r.invited_account_id IS NOT NULL
        AND ((a.position = 0 AND a.size = 'XXL' AND a.address IS NOT NULL)
          OR (a.position = 1 AND a.size IS NULL AND a.address IS NULL))`,
       [code],
@@ -208,14 +211,65 @@ test('nama VIP dinonaktifkan admin di tengah jalan: kembali ke langkah 1 dengan 
   await fillPerson(primaryGroup(page), withShipping(person('Vina')))
   await fillPerson(guestGroup(page, 1), person('Tono'))
 
-  await db.setVipActive('vipku', false)
+  await db.setInviteActive('vipku', false)
   await submitRegistration(page)
-  await expect(page.getByText(NOT_VIP)).toBeVisible()
+  await expect(page.getByText(NOT_INVITED)).toBeVisible()
   await expect(accountField(page)).toBeFocused()
+  // Nama nonaktif bukan nama yang sudah terdaftar, jadi tidak ada tawaran Lihat kartu saya.
+  await expect(page.getByRole('button', { name: 'Lihat kartu saya' })).toHaveCount(0)
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(0)
 
   await page.getByRole('button', { name: 'Lanjutkan Isi Data' }).click()
+  await expect(page.getByText(NOT_INVITED)).toBeVisible()
   await expect(page.getByText(VIP_NOTE)).toHaveCount(0)
+})
+
+test('nama di luar daftar undangan ditolak di langkah 1, di kolom nama akun', async ({
+  page,
+  db,
+}) => {
+  await openInvite(page)
+  await submitAccount(page, 'orang_asing', { invite: false })
+  await expect(accountField(page)).toHaveAccessibleDescription(
+    new RegExp(NOT_INVITED.replace(/\./g, '\\.')),
+  )
+  await expect(accountField(page)).toBeFocused()
+  await expect(primaryGroup(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Lihat kartu saya' })).toHaveCount(0)
+  expect(await db.count('SELECT count(*) FROM registrations')).toBe(0)
+})
+
+test('nama dari daftar Regular mendapat formulir Regular tanpa tamu', async ({ page, db }) => {
+  await db.addRegular('reguler_nvm')
+  await openInvite(page)
+  await submitAccount(page, '@Reguler_NVM', { invite: false })
+  await expect(primaryGroup(page)).toBeVisible()
+  await expect(page.getByText(VIP_NOTE)).toHaveCount(0)
+  await expect(addGuestButton(page)).toHaveCount(0)
+  await fillPerson(primaryGroup(page), withShipping(person('Rani')))
+  await submitRegistration(page)
+  await expect(cardHeading(page)).toBeFocused()
+  const code = await cardCode(page)
+  const card = page.locator('article').filter({ hasText: code })
+  await expect(card.locator('dl > div').filter({ hasText: 'Tipe' })).toContainText('Regular')
+  await expect(page.getByText('CONFIRMED', { exact: true })).toBeVisible()
+})
+
+test('nama Regular yang sudah terdaftar: ditolak, lalu Lihat kartu saya membuka kartunya', async ({
+  page,
+  db,
+  request,
+}) => {
+  await db.addRegular('reguler_dipakai')
+  const reg = await registerViaApi(request, [person('Rani', 'reguler_dipakai')])
+  await openInvite(page)
+  await submitAccount(page, 'reguler_dipakai', { invite: false })
+  await expect(page.getByText(TAKEN)).toBeVisible()
+  await page.getByRole('button', { name: 'Lihat kartu saya' }).click()
+  await page.getByRole('textbox', { name: 'E-mail' }).fill('rani@email.com')
+  await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
+  await expect(cardHeading(page)).toBeFocused()
+  expect(await cardCode(page)).toBe(reg.code)
 })
 
 test('dua tab dengan nama VIP sama: satu dapat kartu, yang lain kembali ke langkah 1', async ({
@@ -266,34 +320,6 @@ test('email yang sudah terdaftar: pesan di kolomnya, fokus ke sana, tanpa baris 
   await expect(email).toHaveAccessibleDescription('Email ini sudah terdaftar.')
   await expect(email).toBeFocused()
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(1)
-})
-
-test('daftar tunggu: peringatan rombongan, lalu cap WAITLISTED dengan nomor urut', async ({
-  page,
-  db,
-  request,
-}) => {
-  await db.addVip('vipku')
-  await db.setEvent({ capacity: 2 })
-  await registerViaApi(request, [person('andi')])
-  await openInvite(page)
-  await submitAccount(page, 'vipku')
-  await addGuestButton(page).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Sisa 1 kursi' })).toHaveText(
-    'Sisa 1 kursi, rombonganmu 2 orang. Kalau tetap dikirim, kalian masuk daftar tunggu bersama.',
-  )
-  await page.getByRole('button', { name: 'Hapus Tamu 1' }).click()
-  await expect(page.getByText('Sisa 1 kursi,')).toHaveCount(0)
-
-  await registerViaApi(request, [person('budi')])
-  await page.reload()
-  await submitAccount(page, 'citra')
-  await fillPerson(primaryGroup(page), withShipping(person('Citra')))
-  await page.getByRole('checkbox', { name: CONSENT }).check()
-  await page.getByRole('button', { name: 'Kirim ke Daftar Tunggu' }).click()
-  await expect(cardHeading(page)).toBeFocused()
-  await expect(page.getByText('WAITLISTED #1', { exact: true })).toBeVisible()
-  await expect(page.getByText(/nomor urut 1 saat mendaftar/)).toBeVisible()
 })
 
 test('jawaban hilang karena sinyal putus: kirim ulang memberi kode yang sama', async ({
@@ -389,4 +415,54 @@ test('Size chart di VIP hanya untuk pendaftar utama, tidak di tamu', async ({ pa
   }
   await primaryGroup(page).getByRole('button', { name: 'Size chart' }).click()
   await expect(sizeChartDialog(page)).toBeVisible()
+})
+
+test('contoh username TikTok di langkah 1: dua gambar, Escape dan Tutup mengembalikan fokus', async ({
+  page,
+}) => {
+  await openInvite(page)
+  await confirmButton(page).click()
+  await expect(accountField(page)).toHaveAccessibleDescription(
+    'Pakai username TikTok kamu, persis seperti di profil. Tanda @ di depan boleh ditulis atau tidak.',
+  )
+  const button = usernameHelpButton(page)
+  const dialog = usernameHelpDialog(page)
+  await button.click()
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
+    '1. Di aplikasi TikTok',
+    '2. Di browser',
+  ])
+  const images = dialog.getByRole('img')
+  await expect(images).toHaveCount(2)
+  await expect(images.first()).toHaveAccessibleName(
+    'Contoh profil TikTok NVM Pixar di aplikasi HP. Username @novoidmindspixar di bawah nama profil ditandai kotak merah.',
+  )
+  await expect(images.last()).toHaveAccessibleName(
+    'Contoh profil TikTok NVM Pixar di browser. Username novoidmindspixar ditandai kotak merah di samping nama profil dan di alamat browser.',
+  )
+  await expect(images.first()).toHaveAttribute('width', '1080')
+  await expect(images.last()).toHaveAttribute('height', '540')
+  // Tiap gambar bisa dibuka ukuran penuh di tab baru.
+  const links = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' })
+  await expect(links).toHaveCount(2)
+  await expect(links.first()).toHaveAttribute(
+    'href',
+    '/doomsday/invite/contoh-username-tiktok-hp.webp',
+  )
+  await expect(links.first()).toHaveAttribute('target', '_blank')
+  await expect(links.first()).toHaveAttribute('rel', 'noopener')
+  await expect(dialog).toContainText('Contoh: novoidmindspixar')
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(button).toBeFocused()
+
+  // Dua tombol bernama Tutup: X di pojok dan teks di bawah.
+  for (const pick of ['first', 'last'] as const) {
+    await button.click()
+    await dialog.getByRole('button', { name: 'Tutup', exact: true })[pick]().click()
+    await expect(dialog).toBeHidden()
+    await expect(button).toBeFocused()
+  }
 })

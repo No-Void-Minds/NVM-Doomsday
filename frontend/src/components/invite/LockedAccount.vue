@@ -20,7 +20,8 @@ defineEmits<{ change: [] }>()
       </button>
     </div>
     <p class="text-[13px] text-invite-hint">
-      Tulis persis seperti nama akunmu. Tanda @ di depan boleh ditulis atau tidak
+      Pakai username TikTok kamu, persis seperti di profil. Tanda @ di depan boleh ditulis atau
+      tidak.
     </p>
   </div>
 </template>

@@ -117,32 +117,28 @@ func TestAlamatSize_CheckDatabase(t *testing.T) {
 func TestRingkasan_JumlahSize(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipku")
-	a.env.Exec(t, `UPDATE event_config SET capacity = 3`)
 	reg := func(name, size string, extra ...person) regResult {
 		return a.mustRegister(append([]person{{FullName: name, Email: name + "@email.com", AccountName: name, Size: size}}, extra...)...)
 	}
 	reg("andi", "M")
 	reg("budi", "M")
-	// Rombongan VIP 2 orang di sisa 1 kursi: daftar tunggu. Hanya size pendaftar utamanya yang dihitung.
+	// Rombongan VIP 2 orang: hanya size pendaftar utamanya yang dihitung.
 	a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XXL"}, p("tamu", "tamu"))
 	batal := reg("citra", "S")
 	a.cancel(batal.Code)
 
 	a.login()
 	s := decode[struct {
-		Sizes struct {
-			Confirmed  map[string]int64 `json:"confirmed"`
-			Waitlisted map[string]int64 `json:"waitlisted"`
-		} `json:"sizes"`
+		Sizes map[string]int64 `json:"sizes"`
 	}](t, a.send(http.MethodGet, "/api/admin/summary", nil))
-	want := map[string]int64{"S": 0, "M": 2, "L": 0, "XL": 0, "XXL": 0}
-	for k, v := range want {
-		if s.Sizes.Confirmed[k] != v {
-			t.Errorf("terkonfirmasi %s = %d, mau %d", k, s.Sizes.Confirmed[k], v)
-		}
+	want := map[string]int64{"S": 0, "M": 2, "L": 0, "XL": 0, "XXL": 1}
+	if len(s.Sizes) != len(want) {
+		t.Errorf("size = %v", s.Sizes)
 	}
-	if s.Sizes.Waitlisted["XXL"] != 1 || len(s.Sizes.Waitlisted) != 5 {
-		t.Errorf("daftar tunggu = %v", s.Sizes.Waitlisted)
+	for k, v := range want {
+		if s.Sizes[k] != v {
+			t.Errorf("terkonfirmasi %s = %d, mau %d", k, s.Sizes[k], v)
+		}
 	}
 }
 
@@ -157,7 +153,7 @@ func TestEkspor_AlamatSizeDanTipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(records[0][7:10], "|") != "Email|Alamat|Size" {
+	if strings.Join(records[0][6:9], "|") != "Email|Alamat|Size" {
 		t.Fatalf("judul kolom = %v", records[0])
 	}
 	type line struct{ typ, name, address, size string }
@@ -168,7 +164,7 @@ func TestEkspor_AlamatSizeDanTipe(t *testing.T) {
 	}
 	for i, wl := range want {
 		r := records[i+1]
-		if got := (line{r[3], r[6], r[8], r[9]}); got != wl {
+		if got := (line{r[2], r[5], r[7], r[8]}); got != wl {
 			t.Errorf("baris %d = %+v, mau %+v", i+1, got, wl)
 		}
 	}

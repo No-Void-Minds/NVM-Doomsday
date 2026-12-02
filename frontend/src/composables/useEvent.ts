@@ -11,7 +11,7 @@ export function useEvent() {
   let latest = 0
 
   // silent: data lama tetap tampil selama memuat, dan dipertahankan bila gagal.
-  // Dipakai untuk memperbarui sisa kursi setelah pendaftaran tanpa mengosongkan halaman.
+  // Dipakai untuk memperbarui status buka atau tutup setelah pendaftaran tanpa mengosongkan halaman.
   async function load(options: { silent?: boolean } = {}) {
     const silent = options.silent === true && state.value.kind === 'ready'
     const id = ++latest

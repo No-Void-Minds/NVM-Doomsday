@@ -50,8 +50,8 @@ function isStoredCard(v: unknown): v is StoredCard {
   return (
     typeof r.code === 'string' &&
     (r.type === 'solo' || r.type === 'vip') &&
+    // 'waitlisted' masih diterima untuk kartu lama yang tersimpan sebelum daftar tunggu dihapus.
     (r.status === 'confirmed' || r.status === 'waitlisted') &&
-    (r.waitlist_position === null || typeof r.waitlist_position === 'number') &&
     Array.isArray(r.attendees) &&
     r.attendees.every((name) => typeof name === 'string')
   )
@@ -102,20 +102,12 @@ async function openForm() {
   form.value?.focus()
 }
 
-// Status kursi hanya ditampilkan saat penting: hampir habis, penuh, atau ditutup.
-const seatNote = computed(() => {
-  if (eventState.value.kind !== 'ready') {
-    return null
-  }
-  const { is_open, seats_left } = eventState.value.event
-  if (!is_open) {
-    return 'Pendaftaran sudah ditutup.'
-  }
-  if (seats_left === 0) {
-    return 'Kursi penuh. Kamu masuk daftar tunggu kalau mendaftar sekarang.'
-  }
-  return seats_left <= 20 ? `Sisa ${seats_left} kursi.` : null
-})
+// Tanpa batas kursi, satu-satunya status yang perlu diumumkan adalah pendaftaran ditutup.
+const closedNote = computed(() =>
+  eventState.value.kind === 'ready' && !eventState.value.event.is_open
+    ? 'Pendaftaran sudah ditutup.'
+    : null,
+)
 
 // Video hero tidak dirender sama sekali saat gerak dikurangi, jadi tidak ikut diunduh.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -156,7 +148,7 @@ async function onRegister(draft: RegistrationDraft) {
 
   const { code, message, fields } = res.error
   if (code === 'registration_closed') {
-    // Formulir disembunyikan dan panel kursi berganti jadi "Pendaftaran sudah ditutup." setelah data diperbarui.
+    // Formulir disembunyikan dan catatan berganti jadi "Pendaftaran sudah ditutup." setelah data diperbarui.
     refresh()
     return
   }
@@ -301,13 +293,13 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
             v-if="!showForm || !eventState.event.is_open"
             class="flex flex-col items-center gap-4"
           >
-            <p v-if="seatNote" class="text-center">{{ seatNote }}</p>
+            <p v-if="closedNote" class="text-center">{{ closedNote }}</p>
             <PillButton v-if="eventState.event.is_open" @click="openForm">
               Konfirmasi Kehadiran
             </PillButton>
           </div>
           <div v-else id="formulir" class="form-in">
-            <p v-if="seatNote" class="mb-6 text-center">{{ seatNote }}</p>
+            <p v-if="closedNote" class="mb-6 text-center">{{ closedNote }}</p>
             <RegistrationForm
               ref="form"
               :event="eventState.event"

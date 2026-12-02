@@ -788,15 +788,37 @@ Catatan operasional:
 
 ---
 
+## Sprint 14: Daftar undangan Regular dan VIP, tanpa batas kursi
+
+Tujuan: hanya nama di daftar undangan yang bisa mendaftar, dan daftar tunggu serta batas kursi dihapus.
+
+| Bagian | Hasil |
+|---|---|
+| Migrasi 0009 | `vip_accounts` jadi `invited_accounts` dengan kolom `tier` (enum `invite_tier`: `regular`, `vip`, baris lama VIP). `vip_account_id` jadi `invited_account_id`. CHECK `registrations_invited_account_required` divalidasi penuh. `event_config.capacity` dihapus. Grant `doomsday_app` tetap berlaku setelah rename (diuji) |
+| Aturan | Nama di luar kedua daftar atau nonaktif ditolak (`account_not_invited`). Satu nama, Regular maupun VIP, untuk satu registrasi aktif. Semua registrasi baru langsung confirmed. Nama Regular dengan tamu ditolak 422 |
+| API | `account-check` membalas `tier` dan `max_guests` (VIP). Admin: `GET/POST/PATCH /api/admin/invites` dengan `tier`, termasuk pindah daftar yang ditolak kalau nama sedang dipakai. `/api/event` tanpa `capacity`, `seats_left`, `waitlisted_attendees` |
+| CLI | `invite` dengan `list`, `add`, `off`, `on`, `move` dan `--tier regular` atau `--tier vip`. Perintah `vip` tetap jalan sebagai alias `--tier vip`. `promote` dan field `capacity` dihapus |
+| Admin | Ringkasan: peserta terkonfirmasi, registrasi Regular dan VIP, batal. Size satu baris. Dua kotak "Daftar Regular" dan "Daftar VIP" |
+| Halaman | Baris status kursi dihapus, "Pendaftaran sudah ditutup." tetap. Kartu selalu CONFIRMED. FAQ "Siapa yang boleh daftar?" menyebut daftar undangan |
+| Ekspor | Kolom nomor urut daftar tunggu dihapus, urut waktu daftar |
+
+Keputusan: tipe registrasi di database dan API tetap `solo` dan `vip` (tampil "Regular" dan "VIP"), supaya kartu yang sudah tersimpan di perangkat pengunjung tetap terbaca. Tier `regular` dan `vip` hanya untuk daftar undangan.
+
+Catatan operasional:
+- Migrasi 0009 gagal dan dibatalkan seluruhnya kalau masih ada registrasi tanpa nama undangan. Bersihkan data uji dulu (sebagai `doomsday_migrator`), lalu `migrate force 8` dan `migrate up`.
+- Sebelum link disebar, isi daftar Regular. Tanpa itu hanya nama VIP yang bisa mendaftar.
+
+---
+
 ## Sebelum link disebar
 
 | Cek | Cara |
 |---|---|
 | Jadwal resmi terisi, atau dikosongkan | `doomsday-admin event set show_at ...` atau `event set show_at -` |
 | Bioskop, alamat, kota, studio, link peta | `doomsday-admin event set ...` |
-| Kapasitas 200 dan pendaftaran terbuka | `doomsday-admin event show` |
+| Pendaftaran terbuka | `doomsday-admin event show` |
 | Data uji terhapus | Dihapus sebagai `doomsday_migrator`, karena `doomsday_app` tidak punya DELETE. Backup dulu sebelum menghapus |
-| Daftar VIP final dari NVM | Halaman admin, bagian Daftar VIP. Nama uji `rifky` dinonaktifkan atau tetap kalau memang VIP |
+| Daftar undangan final dari NVM | Halaman admin, kotak Daftar Regular dan Daftar VIP. Nama uji `rifky` dinonaktifkan atau tetap kalau memang diundang |
 | Aset Doomsday | Ganti ilustrasi sementara dengan materi resmi, atau tetap pakai ilustrasi dan hapus keterangan "Ilustrasi sementara" |
 | Database dev terpisah | Putuskan `nvm_doomsday_dev` untuk development, supaya uji coba tidak menyentuh data asli |
 | Kontak admin di FAQ | Isi teks FAQ |
@@ -812,6 +834,5 @@ Catatan operasional:
 | Kontak admin untuk FAQ | Teks FAQ dan pesan nama VIP sudah dipakai |
 | Subdomain (`letter.novoidminds.com` diusulkan) | Sprint 11 |
 | Lama penyimpanan data setelah acara | Prosedur hapus data dan backup |
-| Batas jumlah daftar tunggu | Aturan pendaftaran (saat ini tanpa batas) |
 | Materi visual resmi Avengers: Doomsday boleh dipakai atau tidak | Isi `src/content/assets.ts` |
 | Aset juga tampil di HP atau tidak (misalnya di bawah FAQ) | `SideVisuals.vue` dan halaman undangan |

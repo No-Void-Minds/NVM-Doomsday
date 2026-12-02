@@ -50,8 +50,8 @@ func eventShow(ctx context.Context, q *sqlc.Queries) error {
 		fmt.Fprintf(w, "%s\t%s\n", f.name, f.value)
 	}
 	fmt.Fprintln(w, "\t")
-	fmt.Fprintf(w, "terkonfirmasi\t%d dari %d peserta\n", sum.ConfirmedAttendees, ev.Capacity)
-	fmt.Fprintf(w, "daftar tunggu\t%d peserta\n", sum.WaitlistedAttendees)
+	fmt.Fprintf(w, "terkonfirmasi\t%d peserta (%d registrasi Regular, %d VIP)\n",
+		sum.ConfirmedAttendees, sum.RegularRegistrations, sum.VipRegistrations)
 	fmt.Fprintf(w, "batal\t%d registrasi\n", sum.CancelledRegistrations)
 	return w.Flush()
 }
@@ -74,7 +74,6 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		ExchangeAt:    ev.ExchangeAt,
 		ExchangeUntil: ev.ExchangeUntil,
 		MapUrl:        ev.MapUrl,
-		Capacity:      ev.Capacity,
 		MaxGuestsVip:  ev.MaxGuestsVip,
 		IsOpen:        ev.IsOpen,
 	}
@@ -107,10 +106,6 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		p.ExchangeUntil, err = optionalTime(value)
 	case "map_url":
 		p.MapUrl, err = optionalHTTPS(value)
-	case "capacity":
-		var n int
-		n, err = intInRange(value, 1, 10000)
-		p.Capacity = int32(n)
 	case "max_guests_vip":
 		var n int
 		n, err = intInRange(value, 1, 3)
@@ -134,18 +129,6 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	}
 
 	fmt.Printf("%s: %s  ->  %s\n", name, fieldValue(ev, name), fieldValue(updated, name))
-
-	if name == "capacity" {
-		sum, err := q.CountSummary(ctx)
-		if err != nil {
-			return fmt.Errorf("hitung peserta: %w", err)
-		}
-		if sum.ConfirmedAttendees > int64(updated.Capacity) {
-			// Tidak ada yang otomatis dipindah ke daftar tunggu: keputusan itu milik admin, bukan sistem.
-			fmt.Printf("Perhatian: sudah ada %d peserta terkonfirmasi, melebihi kapasitas baru. Tidak ada yang dipindah otomatis.\n",
-				sum.ConfirmedAttendees)
-		}
-	}
 	return nil
 }
 
@@ -164,7 +147,6 @@ func eventFields(ev sqlc.EventConfig) []field {
 		{"exchange_at", showTime(ev.ExchangeAt)},
 		{"exchange_until", showTime(ev.ExchangeUntil)},
 		{"map_url", showText(ev.MapUrl)},
-		{"capacity", strconv.Itoa(int(ev.Capacity))},
 		{"max_guests_vip", strconv.Itoa(int(ev.MaxGuestsVip))},
 		{"is_open", strconv.FormatBool(ev.IsOpen)},
 	}

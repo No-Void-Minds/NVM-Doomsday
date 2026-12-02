@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -29,8 +28,6 @@ type Result struct {
 	Type   sqlc.RegistrationType
 	Status sqlc.RegistrationStatus
 	Names  []string
-	// Nomor urut di daftar tunggu, hanya terisi bila Status waitlisted.
-	WaitlistPosition int64
 	// True kalau idempotency key sudah pernah dipakai dan hasil lama yang dikembalikan.
 	Replayed bool
 }
@@ -74,26 +71,24 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		return Result{}, ErrClosed
 	}
 
-	// Tipe diputuskan di sini, di bawah kunci event, bukan dari hasil cek di langkah pertama formulir.
-	regType := sqlc.RegistrationTypeSolo
-	var vipID *uuid.UUID
-	vip, err := q.FindVipAccount(ctx, NormalizeAccount(in.Attendees[0].AccountName))
+	// Tipe diputuskan di sini dari tier nama undangan, di bawah kunci event, bukan dari hasil cek di langkah
+	// pertama formulir. Klien tidak bisa memilih tipe sendiri.
+	inv, err := q.FindInvitedAccount(ctx, NormalizeAccount(in.Attendees[0].AccountName))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
+		return Result{}, ErrNotInvited
 	case err != nil:
-		return Result{}, fmt.Errorf("cari akun VIP: %w", err)
-	case vip.Used:
+		return Result{}, fmt.Errorf("cari nama undangan: %w", err)
+	case inv.Used:
 		return Result{}, ErrAccountTaken
-	default:
-		regType = sqlc.RegistrationTypeVip
-		vipID = &vip.ID
 	}
+	regType := RegistrationType(inv.Tier)
 
 	guests := len(in.Attendees) - 1
 	if regType == sqlc.RegistrationTypeSolo && guests > 0 {
 		return Result{}, &ValidationError{Fields: []FieldError{{
 			Field:   "attendees",
-			Message: "Nama akun ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri.",
+			Message: "Nama akun ini ada di daftar Regular, jadi pendaftaran hanya untuk kamu sendiri.",
 		}}}
 	}
 	if guests > int(ev.MaxGuestsVip) {
@@ -109,30 +104,19 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		return Result{}, &DuplicateEmailError{Fields: fields}
 	}
 
-	sum, err := q.CountSummary(ctx)
-	if err != nil {
-		return Result{}, fmt.Errorf("hitung peserta: %w", err)
-	}
-	// Rombongan tidak pernah dipecah: masuk semua, atau semua ke daftar tunggu (FR-17).
-	status := sqlc.RegistrationStatusWaitlisted
-	if int64(len(in.Attendees)) <= int64(ev.Capacity)-sum.ConfirmedAttendees {
-		status = sqlc.RegistrationStatusConfirmed
-	}
-
 	code, err := uniqueCode(ctx, q)
 	if err != nil {
 		return Result{}, err
 	}
 
 	reg, err := q.InsertRegistration(ctx, sqlc.InsertRegistrationParams{
-		Code:           code,
-		Type:           regType,
-		Status:         status,
-		IdempotencyKey: in.IdempotencyKey,
-		VipAccountID:   vipID,
+		Code:             code,
+		Type:             regType,
+		IdempotencyKey:   in.IdempotencyKey,
+		InvitedAccountID: &inv.ID,
 	})
-	if isUniqueViolation(err, "registrations_vip_account_active_key") {
-		// Seharusnya sudah tertangkap FindVipAccount di atas. Ini jaring terakhir dari index unik.
+	if isUniqueViolation(err, "registrations_invited_account_active_key") {
+		// Seharusnya sudah tertangkap FindInvitedAccount di atas. Ini jaring terakhir dari index unik.
 		return Result{}, ErrAccountTaken
 	}
 	if err != nil {
@@ -190,13 +174,6 @@ func (s *Service) load(ctx context.Context, q *sqlc.Queries, reg sqlc.Registrati
 	}
 	for _, a := range attendees {
 		res.Names = append(res.Names, a.FullName)
-	}
-	if reg.Status == sqlc.RegistrationStatusWaitlisted {
-		pos, err := q.WaitlistPosition(ctx, reg.ID)
-		if err != nil {
-			return Result{}, fmt.Errorf("hitung nomor urut: %w", err)
-		}
-		res.WaitlistPosition = pos
 	}
 	return res, nil
 }

@@ -37,31 +37,8 @@ func (q *Queries) FindActiveEmails(ctx context.Context, emails []string) ([]stri
 	return items, nil
 }
 
-const firstWaitlisted = `-- name: FirstWaitlisted :one
-SELECT r.code, count(a.id) AS attendees
-FROM registrations r
-JOIN attendees a ON a.registration_id = r.id
-WHERE r.status = 'waitlisted'
-GROUP BY r.id, r.code, r.created_at
-ORDER BY r.created_at, r.id
-LIMIT 1
-`
-
-type FirstWaitlistedRow struct {
-	Code      string
-	Attendees int64
-}
-
-// Ditampilkan CLI setelah pembatalan, supaya admin tahu rombongan mana yang dihubungi berikutnya.
-func (q *Queries) FirstWaitlisted(ctx context.Context) (FirstWaitlistedRow, error) {
-	row := q.db.QueryRow(ctx, firstWaitlisted)
-	var i FirstWaitlistedRow
-	err := row.Scan(&i.Code, &i.Attendees)
-	return i, err
-}
-
 const getRegistrationByCode = `-- name: GetRegistrationByCode :one
-SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, vip_account_id FROM registrations WHERE code = $1
+SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id FROM registrations WHERE code = $1
 `
 
 func (q *Queries) GetRegistrationByCode(ctx context.Context, code string) (Registration, error) {
@@ -76,13 +53,13 @@ func (q *Queries) GetRegistrationByCode(ctx context.Context, code string) (Regis
 		&i.ConsentAt,
 		&i.CreatedAt,
 		&i.StatusChangedAt,
-		&i.VipAccountID,
+		&i.InvitedAccountID,
 	)
 	return i, err
 }
 
 const getRegistrationByIdempotencyKey = `-- name: GetRegistrationByIdempotencyKey :one
-SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, vip_account_id FROM registrations WHERE idempotency_key = $1
+SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id FROM registrations WHERE idempotency_key = $1
 `
 
 func (q *Queries) GetRegistrationByIdempotencyKey(ctx context.Context, idempotencyKey uuid.UUID) (Registration, error) {
@@ -97,7 +74,7 @@ func (q *Queries) GetRegistrationByIdempotencyKey(ctx context.Context, idempoten
 		&i.ConsentAt,
 		&i.CreatedAt,
 		&i.StatusChangedAt,
-		&i.VipAccountID,
+		&i.InvitedAccountID,
 	)
 	return i, err
 }
@@ -134,29 +111,26 @@ func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) 
 }
 
 const insertRegistration = `-- name: InsertRegistration :one
-INSERT INTO registrations (code, type, status, idempotency_key, vip_account_id, consent_at, created_at, status_changed_at)
-VALUES ($1, $2, $3, $4, $5, clock_timestamp(), clock_timestamp(), clock_timestamp())
-RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, vip_account_id
+INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, consent_at, created_at, status_changed_at)
+VALUES ($1, $2, 'confirmed', $3, $4, clock_timestamp(), clock_timestamp(), clock_timestamp())
+RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id
 `
 
 type InsertRegistrationParams struct {
-	Code           string
-	Type           RegistrationType
-	Status         RegistrationStatus
-	IdempotencyKey uuid.UUID
-	VipAccountID   *uuid.UUID
+	Code             string
+	Type             RegistrationType
+	IdempotencyKey   uuid.UUID
+	InvitedAccountID *uuid.UUID
 }
 
-// Waktu memakai clock_timestamp(), bukan now(). now() adalah waktu transaksi dimulai, padahal
-// urutan sebenarnya ditentukan saat kunci acara didapat. Dengan clock_timestamp(), urutan created_at
-// sama dengan urutan pendaftaran diproses, jadi nomor daftar tunggu tidak bergeser setelah ditampilkan.
+// Tanpa batas kursi: registrasi baru selalu confirmed. Waktu memakai clock_timestamp(), bukan now(), supaya
+// urutan created_at sama dengan urutan pendaftaran diproses di bawah kunci acara (dipakai urutan ekspor).
 func (q *Queries) InsertRegistration(ctx context.Context, arg InsertRegistrationParams) (Registration, error) {
 	row := q.db.QueryRow(ctx, insertRegistration,
 		arg.Code,
 		arg.Type,
-		arg.Status,
 		arg.IdempotencyKey,
-		arg.VipAccountID,
+		arg.InvitedAccountID,
 	)
 	var i Registration
 	err := row.Scan(
@@ -168,7 +142,7 @@ func (q *Queries) InsertRegistration(ctx context.Context, arg InsertRegistration
 		&i.ConsentAt,
 		&i.CreatedAt,
 		&i.StatusChangedAt,
-		&i.VipAccountID,
+		&i.InvitedAccountID,
 	)
 	return i, err
 }
@@ -215,25 +189,22 @@ SELECT
     r.type,
     r.status,
     p.account_name,
-    (SELECT array_agg(x.full_name ORDER BY x.position) FROM attendees x WHERE x.registration_id = r.id)::text[] AS names,
-    (SELECT count(*) FROM registrations w
-     WHERE w.status = 'waitlisted' AND (w.created_at, w.id) <= (r.created_at, r.id)) AS waitlist_position
+    (SELECT array_agg(x.full_name ORDER BY x.position) FROM attendees x WHERE x.registration_id = r.id)::text[] AS names
 FROM attendees p
 JOIN registrations r ON r.id = p.registration_id
 WHERE p.email = $1 AND p.position = 0 AND p.is_active AND r.status <> 'cancelled'
 `
 
 type LookupRegistrationRow struct {
-	Code             string
-	Type             RegistrationType
-	Status           RegistrationStatus
-	AccountName      string
-	Names            []string
-	WaitlistPosition int64
+	Code        string
+	Type        RegistrationType
+	Status      RegistrationStatus
+	AccountName string
+	Names       []string
 }
 
 // Lihat kartu dari perangkat lain. Satu query yang sama untuk cocok dan tidak cocok, termasuk nama peserta
-// dan nomor daftar tunggu, supaya waktu respons tidak membocorkan email mana yang terdaftar.
+// supaya waktu respons tidak membocorkan email mana yang terdaftar.
 // Email aktif unik (attendees_email_active_key), jadi paling banyak satu baris. Nama akun dicocokkan di Go
 // dengan NormalizeAccount, sama seperti saat mendaftar.
 func (q *Queries) LookupRegistration(ctx context.Context, email string) (LookupRegistrationRow, error) {
@@ -245,7 +216,6 @@ func (q *Queries) LookupRegistration(ctx context.Context, email string) (LookupR
 		&i.Status,
 		&i.AccountName,
 		&i.Names,
-		&i.WaitlistPosition,
 	)
 	return i, err
 }
@@ -297,7 +267,7 @@ func (q *Queries) UpdateAttendee(ctx context.Context, arg UpdateAttendeeParams) 
 }
 
 const updateRegistrationStatus = `-- name: UpdateRegistrationStatus :one
-UPDATE registrations SET status = $1 WHERE code = $2 RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, vip_account_id
+UPDATE registrations SET status = $1 WHERE code = $2 RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id
 `
 
 type UpdateRegistrationStatusParams struct {
@@ -318,20 +288,7 @@ func (q *Queries) UpdateRegistrationStatus(ctx context.Context, arg UpdateRegist
 		&i.ConsentAt,
 		&i.CreatedAt,
 		&i.StatusChangedAt,
-		&i.VipAccountID,
+		&i.InvitedAccountID,
 	)
 	return i, err
-}
-
-const waitlistPosition = `-- name: WaitlistPosition :one
-SELECT count(*) FROM registrations w
-WHERE w.status = 'waitlisted'
-  AND (w.created_at, w.id) <= (SELECT r.created_at, r.id FROM registrations r WHERE r.id = $1)
-`
-
-func (q *Queries) WaitlistPosition(ctx context.Context, id uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, waitlistPosition, id)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }

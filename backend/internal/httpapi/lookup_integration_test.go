@@ -36,7 +36,7 @@ func TestLookup_CocokBalasanSamaDenganDaftar(t *testing.T) {
 	}
 	got := decode[regResult](t, w)
 	if got.Code != reg.Code || got.Type != reg.Type || got.Status != reg.Status ||
-		got.WaitlistPosition != nil || !slices.Equal(got.Attendees, reg.Attendees) {
+		!slices.Equal(got.Attendees, reg.Attendees) {
 		t.Errorf("lookup = %+v, daftar = %+v", got, reg)
 	}
 	if w.Header().Get("Cache-Control") != "no-store" {
@@ -46,18 +46,6 @@ func TestLookup_CocokBalasanSamaDenganDaftar(t *testing.T) {
 	// Normalisasi sama dengan pendaftaran: @, spasi, dan huruf besar.
 	if w := a.lookup("  @VIPKU ", "  VINA@Email.COM "); w.Code != http.StatusOK {
 		t.Errorf("normalisasi = %d %s", w.Code, w.Body)
-	}
-}
-
-func TestLookup_DaftarTungguMembawaNomor(t *testing.T) {
-	a := newAPI(t)
-	a.env.Exec(t, `UPDATE event_config SET capacity = 1`)
-	a.mustRegister(p("andi", "andi"))
-	reg := a.mustRegister(p("budi", "budi"))
-	got := decode[regResult](t, a.lookup("budi", "budi@email.com"))
-	if got.Status != "waitlisted" || got.WaitlistPosition == nil || *got.WaitlistPosition != 1 ||
-		got.Code != reg.Code {
-		t.Errorf("lookup = %+v", got)
 	}
 }
 

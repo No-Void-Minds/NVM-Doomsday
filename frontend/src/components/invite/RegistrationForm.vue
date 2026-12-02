@@ -13,6 +13,7 @@ import InviteField from '@/components/invite/InviteField.vue'
 import LockedAccount from '@/components/invite/LockedAccount.vue'
 import PillButton from '@/components/invite/PillButton.vue'
 import SizeChart from '@/components/invite/SizeChart.vue'
+import UsernameHelp from '@/components/invite/UsernameHelp.vue'
 import {
   cleanAttendee,
   emailProblem,
@@ -115,7 +116,8 @@ async function checkAccount() {
   }
 
   primary.account_name = name
-  type.value = res.data.type
+  // Nama di daftar Regular mendapat formulir Regular (tipe 'solo' di API), daftar VIP mendapat formulir VIP.
+  type.value = res.data.tier === 'vip' ? 'vip' : 'solo'
   errors.value = {}
   await nextTick()
   focusables.get('attendees[0].full_name')?.focus()
@@ -201,12 +203,6 @@ const people = computed<PersonDraft[]>(() =>
   type.value === 'vip' ? [primary, ...guests.value] : [primary],
 )
 
-// Keputusan akhir terkonfirmasi atau daftar tunggu tetap di server. Ini hanya pemberitahuan awal,
-// dan angka sisa kursinya bisa sedikit basi kalau ada pendaftar lain yang lebih dulu.
-const headcount = computed(() => people.value.length)
-const isFull = computed(() => props.event.seats_left === 0)
-const exceedsSeats = computed(() => !isFull.value && headcount.value > props.event.seats_left)
-
 // Nama akun pendaftar sudah dikunci di langkah pertama, jadi hanya tamu yang mengisinya di sini.
 const personFields = [
   { name: 'full_name', label: 'Nama Lengkap', autocomplete: 'name', max: 100 },
@@ -262,13 +258,14 @@ async function focusFirstError() {
 watch(
   () => props.serverErrors,
   (serverErrors) => {
-    // Nama VIP keburu dipakai orang lain di antara cek dan kirim. Kolomnya ada di langkah pertama.
-    const takenMessage = serverErrors['attendees[0].account_name']
-    if (takenMessage) {
-      changeAccount(takenMessage, true)
+    // Di antara cek dan kirim, nama ini keburu dipakai orang lain atau dinonaktifkan admin. Kolomnya ada di
+    // langkah pertama. Nama dicek ulang ke server, supaya pesannya, dan tombol Lihat kartu saya untuk nama
+    // yang sudah terdaftar, mengikuti keadaan terbaru tanpa menebak dari teks pesan.
+    if (serverErrors['attendees[0].account_name']) {
+      changeAccount().then(checkAccount)
       return
     }
-    // Admin menonaktifkan nama ini di antara cek dan kirim, jadi server membacanya sebagai Regular.
+    // Admin memindah nama ini ke daftar Regular di antara cek dan kirim, jadi tamu ditolak server.
     // Batas tamu sudah dijaga di formulir, sehingga pesan di kolom attendees saat VIP berarti hal ini.
     if (serverErrors.attendees && type.value === 'vip' && guests.value.length <= maxGuests.value) {
       changeAccount(serverErrors.attendees)
@@ -322,7 +319,7 @@ function onSubmit() {
           ref="accountField"
           v-model="accountInput"
           label="Nama Akun"
-          hint="Tulis persis seperti nama akunmu. Tanda @ di depan boleh ditulis atau tidak"
+          hint="Pakai username TikTok kamu, persis seperti di profil. Tanda @ di depan boleh ditulis atau tidak."
           autocomplete="off"
           :maxlength="50"
           placeholder="@username"
@@ -330,6 +327,7 @@ function onSubmit() {
           :disabled="checking"
           @update:model-value="onAccountInput"
         />
+        <UsernameHelp />
         <!-- Nama akun sudah terdaftar: pemiliknya bisa membuka kartunya lagi, misalnya dari HP lain. -->
         <button
           v-if="taken"
@@ -543,21 +541,12 @@ function onSubmit() {
         </div>
 
         <div class="flex flex-col gap-3">
-          <!-- role="status" supaya pembaca layar mengumumkan peringatan ini saat tamu ditambah, tanpa memotong. -->
-          <div role="status">
-            <p v-if="exceedsSeats" class="rounded-3xl border border-wait px-5 py-3 text-sm">
-              Sisa {{ event.seats_left }} kursi, rombonganmu {{ headcount }} orang. Kalau tetap
-              dikirim, kalian masuk daftar tunggu bersama.
-            </p>
-          </div>
           <p v-if="errorCount > 0" role="alert" class="text-sm text-error">
             Ada {{ errorCount }} isian yang perlu dicek.
           </p>
           <p v-if="formError" role="alert" class="text-sm text-error">{{ formError }}</p>
           <PillButton type="submit" class="self-end" :loading="submitting">
-            {{
-              submitting ? 'Mengirim...' : isFull ? 'Kirim ke Daftar Tunggu' : 'Kirim Konfirmasi'
-            }}
+            {{ submitting ? 'Mengirim...' : 'Kirim Konfirmasi' }}
           </PillButton>
         </div>
       </fieldset>

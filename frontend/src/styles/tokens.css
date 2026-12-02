@@ -59,6 +59,4 @@
   --color-card-value: #4a6760;
   /* "SOON" di desain #919191 hanya 2,3:1. Nilai ini 4,6:1, tetap terbaca lebih redup dari nilai yang terisi. */
   --color-card-soon: #616161;
-  /* Cap WAITLISTED: kuning tua yang masih 5,4:1 di kertas. Kuning cerah tidak terbaca di atas kertas terang. */
-  --color-waitlisted: #6f5200;
 }

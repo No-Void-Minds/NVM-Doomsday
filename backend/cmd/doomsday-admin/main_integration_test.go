@@ -66,8 +66,12 @@ func setupCLI(t *testing.T) cliEnv {
 	return cliEnv{Env: env, svc: registration.NewService(env.AppPool(t))}
 }
 
+// Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular.
 func (e cliEnv) register(t *testing.T, people ...registration.AttendeeRequest) registration.Result {
 	t.Helper()
+	name := people[0].AccountName
+	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ($1, $2, 'regular')
+		ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name))
 	if people[0].Address == "" {
 		people[0].Address, people[0].Size = "Jl. Merdeka No. 1, Jakarta 10110", "M"
 	}
@@ -107,8 +111,10 @@ func wantErr(t *testing.T, err error, contains string) {
 func TestCLI_PemakaianSalah(t *testing.T) {
 	setupCLI(t)
 	for _, args := range [][]string{
-		nil, {"tidak-ada"}, {"event"}, {"event", "set", "capacity"}, {"vip"}, {"vip", "list", "x"},
-		{"vip", "add"}, {"vip", "off"}, {"promote"}, {"cancel", "a", "b"}, {"rename", "NVM-DD-ABC234", "0"},
+		nil, {"tidak-ada"}, {"event"}, {"event", "set", "is_open"}, {"vip"}, {"vip", "list", "x"},
+		{"vip", "add"}, {"vip", "off"}, {"promote", "NVM-DD-ABC234"}, {"cancel", "a", "b"}, {"rename", "NVM-DD-ABC234", "0"},
+		{"invite"}, {"invite", "list", "x"}, {"invite", "add", "--tier"}, {"invite", "move", "budi"},
+		{"invite", "on"}, {"vip", "move", "budi"},
 	} {
 		if _, err := runCLI(t, args...); !errors.Is(err, errUsage) {
 			t.Errorf("%v: error = %v, mau errUsage", args, err)
@@ -153,8 +159,13 @@ func TestCLI_EventShow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "No Void Minds Doomsday", "Avengers: Doomsday", "(kosong)", "terkonfirmasi  1 dari 200 peserta",
-		"daftar tunggu  0 peserta", "batal          0 registrasi")
+	mustContain(t, out, "No Void Minds Doomsday", "Avengers: Doomsday", "(kosong)",
+		"terkonfirmasi 1 peserta (1 registrasi Regular, 0 VIP)", "batal 0 registrasi")
+	for _, gone := range []string{"capacity", "daftar tunggu"} {
+		if strings.Contains(out, gone) {
+			t.Errorf("event show masih memuat %q:\n%s", gone, out)
+		}
+	}
 }
 
 func TestCLI_EventSet(t *testing.T) {
@@ -162,7 +173,6 @@ func TestCLI_EventSet(t *testing.T) {
 	ok := []struct {
 		field, value, out, check string
 	}{
-		{"capacity", "5", "capacity: 200  ->  5", `SELECT count(*) FROM event_config WHERE capacity = 5`},
 		{"max_guests_vip", "2", "max_guests_vip: 3  ->  2", `SELECT count(*) FROM event_config WHERE max_guests_vip = 2`},
 		// Jam dibaca sebagai WIB: 19.00 WIB sama dengan 12.00 UTC.
 		{"show_at", "2026-12-16 19:00", "show_at: (kosong)  ->  2026-12-16 19:00 WIB", `SELECT count(*) FROM event_config WHERE show_at = '2026-12-16 12:00Z'`},
@@ -189,9 +199,8 @@ func TestCLI_EventSet(t *testing.T) {
 	}
 
 	bad := []struct{ field, value, msg string }{
-		{"capacity", "0", "harus angka 1 sampai 10000"},
-		{"capacity", "10001", "harus angka 1 sampai 10000"},
-		{"capacity", "dua ratus", "harus angka 1 sampai 10000"},
+		// Kapasitas sudah dihapus sejak migrasi 0009.
+		{"capacity", "5", "tidak dikenal"},
 		{"max_guests_vip", "4", "harus angka 1 sampai 3"},
 		{"max_guests_vip", "0", "harus angka 1 sampai 3"},
 		{"show_at", "16-12-2026 19:00", "YYYY-MM-DD HH:MM"},
@@ -208,64 +217,35 @@ func TestCLI_EventSet(t *testing.T) {
 		_, err := runCLI(t, "event", "set", c.field, c.value)
 		wantErr(t, err, c.msg)
 	}
-	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE capacity = 5 AND max_guests_vip = 2 AND title = 'Nobar NVM'`); n != 1 {
+	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE max_guests_vip = 2 AND title = 'Nobar NVM'`); n != 1 {
 		t.Error("nilai yang ditolak tetap mengubah event_config")
 	}
 }
 
-func TestCLI_KapasitasDiBawahTerkonfirmasi(t *testing.T) {
+func TestCLI_Cancel(t *testing.T) {
 	e := setupCLI(t)
+	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ('vipb', 'vipb', 'vip')`)
 	e.register(t, person("andi"))
-	e.register(t, person("budi"))
-	out, err := runCLI(t, "event", "set", "capacity", "1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustContain(t, out, "Perhatian: sudah ada 2 peserta terkonfirmasi")
-	if n := e.QueryInt(t, `SELECT count(*) FROM registrations WHERE status = 'confirmed'`); n != 2 {
-		t.Error("registrasi dipindah otomatis padahal keputusan itu milik admin")
-	}
-}
-
-func TestCLI_PromoteDanCancel(t *testing.T) {
-	e := setupCLI(t)
-	e.Exec(t, `UPDATE event_config SET capacity = 2`)
-	e.Exec(t, `INSERT INTO vip_accounts (account_name, account_key) VALUES ('vipb', 'vipb')`)
-	a := e.register(t, person("andi"))
 	b := e.register(t, registration.AttendeeRequest{FullName: "Bayu", Email: "bayu@email.com", AccountName: "vipb"}, person("bella"))
-	if a.Status != "confirmed" || b.Status != "waitlisted" {
-		t.Fatalf("susunan awal = %s, %s", a.Status, b.Status)
-	}
-
-	_, err := runCLI(t, "promote", b.Code)
-	wantErr(t, err, "kursi tidak cukup: rombongan 2 orang, sisa 1 kursi")
-	_, err = runCLI(t, "promote", a.Code)
-	wantErr(t, err, "hanya registrasi daftar tunggu")
-
-	out, err := runCLI(t, "cancel", a.Code)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustContain(t, out, "status         confirmed      cancelled", "terkonfirmasi  1 dari 2", "0 dari 2",
-		"Daftar tunggu teratas: "+b.Code+" (2 orang)", "doomsday-admin promote "+b.Code)
 
 	// Kode boleh diketik huruf kecil dan berspasi, seperti saat dibacakan peserta.
-	out, err = runCLI(t, "promote", "  "+strings.ToLower(b.Code)+" ")
+	out, err := runCLI(t, "cancel", "  "+strings.ToLower(b.Code)+" ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "waitlisted", "confirmed", "2 dari 2")
-	if n := e.QueryInt(t, `SELECT count(*) FROM registrations WHERE code = $1 AND status = 'confirmed'`, b.Code); n != 1 {
-		t.Error("promote tidak tersimpan")
+	mustContain(t, out, b.Code+" (2 orang)", "status confirmed cancelled", "peserta terkonfirmasi 3 1",
+		"Nama akun undangannya bisa dipakai mendaftar lagi.")
+	if strings.Contains(out, "tunggu") {
+		t.Errorf("keluaran masih menyebut daftar tunggu:\n%s", out)
 	}
 
-	_, err = runCLI(t, "cancel", a.Code)
+	_, err = runCLI(t, "cancel", b.Code)
 	wantErr(t, err, "sudah batal")
 	_, err = runCLI(t, "cancel", "NVM-DD-ZZZZZZ")
 	if !errors.Is(err, registration.ErrNotFound) {
 		t.Errorf("kode tidak ada: %v", err)
 	}
-	_, err = runCLI(t, "promote", "NVM-DD-0000")
+	_, err = runCLI(t, "cancel", "NVM-DD-0000")
 	wantErr(t, err, "format kode tidak valid")
 }
 
@@ -305,26 +285,36 @@ func TestCLI_Rename(t *testing.T) {
 	}
 }
 
-func TestCLI_VIP(t *testing.T) {
+// Perintah lama vip tetap jalan sebagai alias invite --tier vip.
+func TestCLI_VIPAlias(t *testing.T) {
 	e := setupCLI(t)
 	out, err := runCLI(t, "vip", "add", "Satu", "@dua", "@", "SATU")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "ditambah: Satu, @dua", `ditolak: "@", Nama akun wajib diisi.`)
+	mustContain(t, out, "Daftar VIP.", "ditambah: Satu, @dua", `ditolak: "@", Nama akun wajib diisi.`)
+	if n := e.QueryInt(t, `SELECT count(*) FROM invited_accounts WHERE tier = 'vip'`); n != 2 {
+		t.Errorf("%d nama VIP, mau 2", n)
+	}
 
 	reg := e.register(t, registration.AttendeeRequest{FullName: "Dua", Email: "dua@email.com", AccountName: "dua"})
+	if reg.Type != "vip" {
+		t.Errorf("nama dari vip add terdaftar sebagai %s", reg.Type)
+	}
 	out, err = runCLI(t, "vip", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mustContain(t, out, "@dua", reg.Code, "Satu", "2 nama, 2 aktif.")
 
+	_, err = runCLI(t, "vip", "add", "--tier", "regular", "tiga")
+	wantErr(t, err, "perintah vip selalu memakai daftar VIP")
+
 	out, err = runCLI(t, "vip", "off", " @SATU ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Satu sekarang nonaktif.", "registrasinya tetap VIP")
+	mustContain(t, out, "Satu (VIP) sekarang nonaktif.", "registrasinya tetap berlaku")
 	out, _ = runCLI(t, "vip", "list")
 	mustContain(t, out, "2 nama, 1 aktif.")
 
@@ -332,7 +322,7 @@ func TestCLI_VIP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Satu sekarang aktif.")
+	mustContain(t, out, "Satu (VIP) sekarang aktif.")
 
 	out, err = runCLI(t, "vip", "add", "satu")
 	if err != nil {
@@ -341,7 +331,68 @@ func TestCLI_VIP(t *testing.T) {
 	mustContain(t, out, "sudah ada: Satu")
 
 	_, err = runCLI(t, "vip", "off", "tidak-ada")
-	wantErr(t, err, "tidak ditemukan")
+	wantErr(t, err, "tidak ada di daftar undangan")
+}
+
+func TestCLI_Invite(t *testing.T) {
+	e := setupCLI(t)
+	_, err := runCLI(t, "invite", "add", "budi")
+	wantErr(t, err, "--tier regular atau --tier vip")
+	_, err = runCLI(t, "invite", "add", "budi", "--tier", "solo")
+	wantErr(t, err, "--tier harus regular atau vip")
+
+	// --tier boleh ditulis sebelum atau sesudah nama.
+	out, err := runCLI(t, "invite", "add", "--tier", "regular", "Reguler", "@dipakai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Daftar Regular.", "ditambah: Reguler, @dipakai")
+	out, err = runCLI(t, "invite", "add", "Vina", "--tier=vip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Daftar VIP.", "ditambah: Vina")
+
+	// Nama yang ada di daftar lain disebut daftarnya.
+	out, err = runCLI(t, "invite", "add", "--tier", "vip", "reguler")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, `ditolak: "Reguler", Sudah ada di daftar Regular.`)
+
+	reg := e.register(t, registration.AttendeeRequest{FullName: "Dipa", Email: "dipa@email.com", AccountName: "dipakai"})
+	if reg.Type != "solo" {
+		t.Errorf("nama Regular terdaftar sebagai %s", reg.Type)
+	}
+	out, err = runCLI(t, "invite", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Reguler Regular aktif -", "@dipakai Regular aktif "+reg.Code, "Vina VIP aktif -", "3 nama, 3 aktif.")
+	out, _ = runCLI(t, "invite", "list", "--tier", "vip")
+	mustContain(t, out, "Vina", "1 nama, 1 aktif.")
+
+	// Pindah tier: nama bebas boleh, nama yang dipakai registrasi aktif ditolak dengan pesan jelas.
+	out, err = runCLI(t, "invite", "move", "@REGULER", "--tier", "vip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Reguler sekarang di daftar VIP.")
+	_, err = runCLI(t, "invite", "move", "reguler", "--tier", "vip")
+	wantErr(t, err, "sudah ada di daftar itu")
+	_, err = runCLI(t, "invite", "move", "dipakai", "--tier", "vip")
+	wantErr(t, err, "sedang dipakai registrasi aktif")
+	if n := e.QueryInt(t, `SELECT count(*) FROM invited_accounts WHERE account_key = 'dipakai' AND tier = 'regular'`); n != 1 {
+		t.Error("nama yang dipakai ikut pindah")
+	}
+	_, err = runCLI(t, "invite", "move", "tidak-ada", "--tier", "vip")
+	wantErr(t, err, "tidak ada di daftar undangan")
+
+	out, err = runCLI(t, "invite", "off", "vina")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Vina (VIP) sekarang nonaktif.")
 }
 
 func TestCLI_EventExchangeAt(t *testing.T) {
@@ -376,7 +427,7 @@ func TestCLI_EventExchangeAt(t *testing.T) {
 
 func TestCLI_RenameAlamatSize(t *testing.T) {
 	e := setupCLI(t)
-	e.Exec(t, `INSERT INTO vip_accounts (account_name, account_key) VALUES ('vipku', 'vipku')`)
+	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ('vipku', 'vipku', 'vip')`)
 	res := e.register(t, registration.AttendeeRequest{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku"}, person("tamu"))
 
 	out, err := runCLI(t, "rename", res.Code, "0", "--address", "  Jl. Sudirman No. 5, Jakarta 10220 ", "--size", "XXL")

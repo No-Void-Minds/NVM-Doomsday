@@ -119,23 +119,23 @@ func setup() (*Env, error) {
 	}
 	lockConn = conn
 
-	if err := migrateUp(env.MigratorURL); err != nil {
+	if err := runMigrate(env.MigratorURL, "up"); err != nil {
 		return nil, err
 	}
 	return env, nil
 }
 
 // Memakai CLI migrate yang sama dengan deploy, supaya schema_migrations terbentuk persis seperti di produksi.
-func migrateUp(rawURL string) error {
+func runMigrate(rawURL string, args ...string) error {
 	bin, err := exec.LookPath("migrate")
 	if err != nil {
 		return errors.New("perintah migrate tidak ditemukan di PATH, pasang golang-migrate v4 dengan tag postgres")
 	}
-	cmd := exec.Command(bin, "-path", "migrations", "-database", rawURL, "up")
+	cmd := exec.Command(bin, append([]string{"-path", "migrations", "-database", rawURL}, args...)...)
 	cmd.Dir = backendDir()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("migrate up gagal: %s", redact(string(out), rawURL))
+		return fmt.Errorf("migrate %s gagal: %s", strings.Join(args, " "), redact(string(out), rawURL))
 	}
 	return nil
 }
@@ -164,15 +164,21 @@ func (e *Env) Reset(t testing.TB) {
 	if err := lockConn.Ping(ctx); err != nil {
 		t.Fatalf("koneksi kunci database uji terputus: %v", err)
 	}
-	e.Exec(t, `TRUNCATE attendees, registrations, vip_accounts`)
+	e.Exec(t, `TRUNCATE attendees, registrations, invited_accounts`)
 	e.Exec(t, `
-		INSERT INTO event_config (id, title, film_title, capacity, max_guests_vip, is_open)
-		VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 200, 3, true)
+		INSERT INTO event_config (id, title, film_title, max_guests_vip, is_open)
+		VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 3, true)
 		ON CONFLICT (id) DO UPDATE SET
 			title = EXCLUDED.title, film_title = EXCLUDED.film_title,
 			cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, exchange_at = NULL, exchange_until = NULL, map_url = NULL,
-			capacity = EXCLUDED.capacity, max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
+			max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
 			updated_at = now()`)
+}
+
+// Migrate menjalankan CLI migrate dengan argumen bebas (misalnya "down", "1"), untuk test migrasi. Error
+// dikembalikan dengan sandi disamarkan, supaya test bisa memeriksa migrasi yang memang harus gagal.
+func (e *Env) Migrate(args ...string) error {
+	return runMigrate(e.MigratorURL, args...)
 }
 
 // Exec menjalankan SQL sebagai doomsday_migrator, untuk menyiapkan keadaan yang tidak bisa dibuat lewat API.

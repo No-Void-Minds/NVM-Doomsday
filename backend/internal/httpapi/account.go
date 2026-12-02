@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
 
@@ -17,7 +18,9 @@ type accountCheckRequest struct {
 }
 
 type accountCheckResponse struct {
-	Type string `json:"type"`
+	Tier string `json:"tier"`
+	// Hanya untuk VIP: batas tamu saat ini, supaya formulir tidak perlu menebak.
+	MaxGuests *int16 `json:"max_guests,omitempty"`
 }
 
 // POST, bukan GET, supaya nama akun tidak tercatat di URL. JSON wajib dengan alasan yang sama
@@ -45,8 +48,12 @@ func accountCheckHandler(deps Deps) gin.HandlerFunc {
 			return
 		}
 
-		t, err := deps.Registrations.CheckAccount(c.Request.Context(), account)
+		tier, err := deps.Registrations.CheckAccount(c.Request.Context(), account)
 		switch {
+		case errors.Is(err, registration.ErrNotInvited):
+			writeError(c, http.StatusNotFound, CodeNotInvited, registration.MsgNotInvited,
+				[]FieldError{{Field: "account_name", Message: registration.MsgNotInvited}})
+			return
 		case errors.Is(err, registration.ErrAccountTaken):
 			writeError(c, http.StatusConflict, CodeAccountTaken, registration.MsgAccountTaken,
 				[]FieldError{{Field: "account_name", Message: registration.MsgAccountTaken}})
@@ -56,7 +63,16 @@ func accountCheckHandler(deps Deps) gin.HandlerFunc {
 			return
 		}
 
+		res := accountCheckResponse{Tier: string(tier)}
+		if tier == sqlc.InviteTierVip {
+			ev, err := deps.Queries.GetEvent(c.Request.Context())
+			if err != nil {
+				internalError(c, deps.Log, "ambil event_config", err)
+				return
+			}
+			res.MaxGuests = &ev.MaxGuestsVip
+		}
 		c.Header("Cache-Control", "no-store")
-		c.JSON(http.StatusOK, accountCheckResponse{Type: string(t)})
+		c.JSON(http.StatusOK, res)
 	}
 }

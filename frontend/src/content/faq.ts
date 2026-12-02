@@ -10,7 +10,8 @@ export function buildFaq(event: EventInfo | null): AccordionItem[] {
   return [
     {
       question: 'Siapa yang boleh daftar?',
-      answer: 'Siapa saja yang membuka halaman ini boleh daftar.',
+      answer:
+        'Affiliator dan tamu yang nama akunnya sudah ada di daftar undangan No Void Minds. Kalau nama akunmu belum terdaftar, hubungi admin NVM.',
     },
     {
       question: 'Ada biayanya?',

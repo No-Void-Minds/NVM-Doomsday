@@ -28,6 +28,10 @@ for (const width of WIDTHS) {
         await page.screenshot({ path: shot, fullPage: true })
         await testInfo.attach(`${name}-${width}.png`, { path: shot, contentType: 'image/png' })
 
+        // Batas kursi dan daftar tunggu sudah dihapus: tidak boleh tersisa di halaman mana pun.
+        await expect(page.locator('body')).not.toContainText(
+          /daftar tunggu|waitlist|kapasitas|kursi/i,
+        )
         expect(await horizontalOverflow(page), 'lebar konten melebihi layar').toBe(0)
         expect(await smallTargets(page), 'kontrol lebih kecil dari 44x44 px').toEqual([])
 

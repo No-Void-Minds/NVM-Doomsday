@@ -48,9 +48,12 @@ test('batas percobaan: setelah 5 sandi salah, percobaan berikutnya ditahan', asy
   await expect(page.getByRole('heading', { name: 'Rekap pendaftaran' })).toHaveCount(0)
 })
 
-test('rekap cocok dengan database', async ({ page, db, request }) => {
+test('rekap cocok dengan database, tanpa kapasitas dan daftar tunggu', async ({
+  page,
+  db,
+  request,
+}) => {
   await db.addVip('vipa')
-  await db.setEvent({ capacity: 3 })
   await registerViaApi(request, [person('a0', 'vipa'), person('a1')])
   await registerViaApi(request, [person('b0')])
   await registerViaApi(request, [person('c0')])
@@ -59,9 +62,11 @@ test('rekap cocok dengan database', async ({ page, db, request }) => {
 
   await loginAdmin(page)
   const row = (label: string) => page.locator('dl > div').filter({ hasText: label })
-  await expect(row('Terkonfirmasi')).toContainText('2 dari 3 peserta')
-  await expect(row('Daftar tunggu')).toContainText('1 peserta')
+  await expect(row('Peserta terkonfirmasi')).toContainText('3 peserta')
+  await expect(row('Registrasi Regular')).toContainText('1 registrasi')
+  await expect(row('Registrasi VIP')).toContainText('1 registrasi')
   await expect(row('Batal')).toContainText('1 registrasi')
+  await expect(page.locator('main')).not.toContainText(/daftar tunggu|kapasitas|kursi|Solo/i)
 })
 
 test('unduh Excel dan CSV dengan nama file dari server', async ({ page, request }, testInfo) => {
@@ -122,21 +127,28 @@ test('keluar menghapus sesi', async ({ page, context }) => {
   await expect(passwordField(page)).toBeVisible()
 })
 
-test('Daftar VIP: tempel dari Excel dengan tab, laporan, cari, nonaktifkan', async ({
+test('dua kotak daftar undangan: tempel dari Excel, laporan, cari, nonaktifkan', async ({
   page,
   db,
 }) => {
   await loginAdmin(page)
-  const panel = page.getByRole('region', { name: 'Daftar VIP' })
+  await expect(page.getByText('Nama di luar kedua daftar tidak bisa mendaftar.')).toBeVisible()
+  const regular = page.getByRole('region', { name: 'Daftar Regular' })
+  const vip = page.getByRole('region', { name: 'Daftar VIP' })
   await expect(
-    panel.getByText('Belum ada nama VIP. Semua pendaftar terbaca Solo sampai daftar ini diisi.'),
+    regular.getByText('Nama akun di daftar ini mendapat formulir Regular.'),
   ).toBeVisible()
+  await expect(
+    vip.getByText('Nama akun di daftar ini mendapat formulir VIP dan boleh membawa tamu.'),
+  ).toBeVisible()
+  await expect(regular.getByText('Belum ada nama di daftar Regular.')).toBeVisible()
+  await expect(vip.getByText('Belum ada nama di daftar VIP.')).toBeVisible()
 
   // Tiga kolom tersalin dari Excel: hanya kolom pertama yang dipakai.
-  const textarea = panel.getByRole('textbox', { name: 'Nama akun', exact: true })
+  const textarea = regular.getByRole('textbox', { name: 'Nama akun Regular', exact: true })
   await textarea.fill('budi\tBudi Santoso\t0812\r\n@Sari\tSari\r\n\r\n@\r\nBUDI\r\n')
-  await panel.getByRole('button', { name: 'Tambah ke daftar VIP' }).click()
-  const report = panel.getByRole('status').filter({ hasText: 'Ditambah' })
+  await regular.getByRole('button', { name: 'Tambah ke daftar Regular' }).click()
+  const report = regular.getByRole('status').filter({ hasText: 'Ditambah' })
   await expect(report).toContainText('Ditambah: 2 nama.')
   await expect(report).toContainText(
     'Ditolak: 1 nama. Perbaiki di kotak di atas, lalu tambah lagi.',
@@ -144,28 +156,75 @@ test('Daftar VIP: tempel dari Excel dengan tab, laporan, cari, nonaktifkan', asy
   await expect(report).toContainText('@: Nama akun wajib diisi.')
   // Hanya baris yang ditolak yang tersisa di kotak, supaya admin tinggal membetulkannya.
   await expect(textarea).toHaveValue('@')
-  await expect(panel.getByText('2 aktif dari 2 nama')).toBeVisible()
-  expect(await db.count('SELECT count(*) FROM vip_accounts')).toBe(2)
+  await expect(regular.getByText('2 aktif dari 2 nama')).toBeVisible()
+  expect(await db.count(`SELECT count(*) FROM invited_accounts WHERE tier = 'regular'`)).toBe(2)
 
-  await panel.getByRole('textbox', { name: 'Cari nama akun' }).fill(' @SAR')
-  // Laporan nama yang ditolak juga berupa daftar, jadi baris nama VIP dikenali dari tombolnya.
-  const rows = panel.getByRole('listitem').filter({ has: page.getByRole('button') })
+  // Nama yang ada di daftar Regular ditolak di kotak VIP dengan menyebut daftarnya.
+  await vip.getByRole('textbox', { name: 'Nama akun VIP', exact: true }).fill('budi\nvipku')
+  await vip.getByRole('button', { name: 'Tambah ke daftar VIP' }).click()
+  await expect(vip.getByRole('status').filter({ hasText: 'Ditambah' })).toContainText(
+    'budi: Sudah ada di daftar Regular.',
+  )
+
+  await regular.getByRole('textbox', { name: 'Cari nama akun Regular' }).fill(' @SAR')
+  // Laporan nama yang ditolak juga berupa daftar, jadi baris nama dikenali dari tombolnya.
+  const rows = regular.getByRole('listitem').filter({ has: page.getByRole('button') })
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText('@Sari')
   await expect(rows).toContainText('Belum dipakai')
 
   // Nama akun ikut dibacakan, supaya pembaca layar tahu tombol ini untuk nama yang mana.
-  await panel.getByRole('button', { name: 'Nonaktifkan @Sari' }).click()
-  await expect(panel.getByRole('button', { name: 'Aktifkan lagi @Sari' })).toBeVisible()
+  await regular.getByRole('button', { name: 'Nonaktifkan @Sari' }).click()
+  await expect(regular.getByRole('button', { name: 'Aktifkan lagi @Sari' })).toBeVisible()
   await expect(rows).toContainText('Nonaktif')
   expect(
     await db.count(
-      `SELECT count(*) FROM vip_accounts WHERE account_key = 'sari' AND NOT is_active`,
+      `SELECT count(*) FROM invited_accounts WHERE account_key = 'sari' AND NOT is_active`,
     ),
   ).toBe(1)
 
-  await panel.getByRole('textbox', { name: 'Cari nama akun' }).fill('tidak-ada')
-  await expect(panel.getByText('Tidak ada nama yang cocok dengan pencarian.')).toBeVisible()
+  await regular.getByRole('textbox', { name: 'Cari nama akun Regular' }).fill('tidak-ada')
+  await expect(regular.getByText('Tidak ada nama yang cocok dengan pencarian.')).toBeVisible()
+})
+
+test('pindah tier: nama bebas pindah ke kotak lain, nama yang dipakai ditolak', async ({
+  page,
+  db,
+  request,
+}) => {
+  await db.addRegular('reguler_bebas')
+  await db.addVip('vip_dipakai')
+  await registerViaApi(request, [person('vina', 'vip_dipakai')])
+  await loginAdmin(page)
+  const regular = page.getByRole('region', { name: 'Daftar Regular' })
+  const vip = page.getByRole('region', { name: 'Daftar VIP' })
+
+  await regular.getByRole('button', { name: 'Pindah ke VIP reguler_bebas' }).click()
+  // Baris daftar dikenali dari tombolnya; nama akun juga ada di teks tombol untuk pembaca layar.
+  const named = (panel: typeof vip) =>
+    panel
+      .getByRole('listitem')
+      .filter({ hasText: 'reguler_bebas' })
+      .filter({ has: page.getByRole('button') })
+  await expect(named(vip)).toHaveCount(1)
+  await expect(named(regular)).toHaveCount(0)
+  expect(
+    await db.count(
+      `SELECT count(*) FROM invited_accounts WHERE account_key = 'reguler_bebas' AND tier = 'vip'`,
+    ),
+  ).toBe(1)
+
+  await vip.getByRole('button', { name: 'Pindah ke Regular vip_dipakai' }).click()
+  await expect(
+    vip.getByText(
+      'Nama ini sedang dipakai registrasi aktif, jadi tidak bisa dipindah. Batalkan registrasinya dulu.',
+    ),
+  ).toBeVisible()
+  expect(
+    await db.count(
+      `SELECT count(*) FROM invited_accounts WHERE account_key = 'vip_dipakai' AND tier = 'vip'`,
+    ),
+  ).toBe(1)
 })
 
 test('Daftar VIP menampilkan kode registrasi yang memakai nama itu', async ({
@@ -219,8 +278,10 @@ test('ekspor berisi kolom Alamat dan Size, tipe Regular dan VIP', async ({
   expect(csv.find((l) => l.includes('tamu@email.com'))).toContain('tamu@email.com,,,tamu')
 })
 
-test('ringkasan menampilkan jumlah size badan', async ({ page, db, request }) => {
-  await db.setEvent({ capacity: 2 })
+test('ringkasan menampilkan jumlah size badan dalam satu baris terkonfirmasi', async ({
+  page,
+  request,
+}) => {
   await registerViaApi(request, [{ ...person('andi'), size: 'M' }])
   await registerViaApi(request, [{ ...person('budi'), size: 'M' }])
   await registerViaApi(request, [{ ...person('citra'), size: 'XXL' }])
@@ -228,9 +289,8 @@ test('ringkasan menampilkan jumlah size badan', async ({ page, db, request }) =>
 
   const table = page.getByRole('table', { name: 'Size badan' })
   await expect(table.getByRole('row', { name: /^Terkonfirmasi/ })).toHaveText(
-    /Terkonfirmasi\s*0\s*2\s*0\s*0\s*0/,
+    /Terkonfirmasi\s*0\s*2\s*0\s*0\s*1/,
   )
-  await expect(table.getByRole('row', { name: /^Daftar tunggu/ })).toHaveText(
-    /Daftar tunggu\s*0\s*0\s*0\s*0\s*1/,
-  )
+  // Baris judul dan satu baris terkonfirmasi.
+  await expect(table.getByRole('row')).toHaveCount(2)
 })

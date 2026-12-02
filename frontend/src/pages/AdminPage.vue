@@ -7,7 +7,7 @@ import BaseButton from '@/components/BaseButton.vue'
 import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
 import BaseSkeleton from '@/components/BaseSkeleton.vue'
-import VipList from '@/components/admin/VipList.vue'
+import InviteList from '@/components/admin/InviteList.vue'
 
 type View = 'checking' | 'login' | 'ready'
 type SummaryState =
@@ -28,22 +28,16 @@ const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const actionError = ref<string | null>(null)
 const downloading = ref<'csv' | 'xlsx' | null>(null)
 
-const sizeRows = computed(() =>
-  summary.value.kind === 'ready'
-    ? [
-        { label: 'Terkonfirmasi', counts: summary.value.summary.sizes.confirmed },
-        { label: 'Daftar tunggu', counts: summary.value.summary.sizes.waitlisted },
-      ]
-    : [],
-)
-
 const isEmpty = computed(
   () =>
     summary.value.kind === 'ready' &&
     summary.value.summary.confirmed_attendees === 0 &&
-    summary.value.summary.waitlisted_attendees === 0 &&
     summary.value.summary.cancelled_registrations === 0,
 )
+
+// Pindah nama ke daftar lain mengubah isi kedua kotak, jadi kotak satunya ikut dimuat ulang.
+const regularList = useTemplateRef<InstanceType<typeof InviteList>>('regularList')
+const vipList = useTemplateRef<InstanceType<typeof InviteList>>('vipList')
 
 async function toLogin(message: string | null) {
   view.value = 'login'
@@ -195,16 +189,21 @@ async function logout() {
         <template v-else>
           <dl class="border-t border-line/40">
             <div class="flex items-baseline justify-between gap-4 border-b border-line/40 py-3">
-              <dt>Terkonfirmasi</dt>
+              <dt>Peserta terkonfirmasi</dt>
               <dd class="font-mono tabular-nums">
-                {{ summary.summary.confirmed_attendees }} dari
-                {{ summary.summary.capacity }} peserta
+                {{ summary.summary.confirmed_attendees }} peserta
               </dd>
             </div>
             <div class="flex items-baseline justify-between gap-4 border-b border-line/40 py-3">
-              <dt>Daftar tunggu</dt>
+              <dt>Registrasi Regular</dt>
               <dd class="font-mono tabular-nums">
-                {{ summary.summary.waitlisted_attendees }} peserta
+                {{ summary.summary.regular_registrations }} registrasi
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4 border-b border-line/40 py-3">
+              <dt>Registrasi VIP</dt>
+              <dd class="font-mono tabular-nums">
+                {{ summary.summary.vip_registrations }} registrasi
               </dd>
             </div>
             <div class="flex items-baseline justify-between gap-4 border-b border-line/40 py-3">
@@ -215,8 +214,7 @@ async function logout() {
             </div>
           </dl>
 
-          <!-- Size badan pendaftar utama yang belum batal, untuk menyiapkan merchandise. Daftar tunggu dipisah,
-               karena belum tentu dapat kursi. -->
+          <!-- Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise. -->
           <table class="mt-6 w-full text-left">
             <caption class="mb-2 text-left font-heading text-lg font-bold">
               Size badan
@@ -230,9 +228,11 @@ async function logout() {
               </tr>
             </thead>
             <tbody class="font-mono tabular-nums">
-              <tr v-for="row in sizeRows" :key="row.label" class="border-b border-line/40">
-                <th scope="row" class="py-2 font-body font-normal">{{ row.label }}</th>
-                <td v-for="s in SIZES" :key="s" class="py-2 text-right">{{ row.counts[s] }}</td>
+              <tr class="border-b border-line/40">
+                <th scope="row" class="py-2 font-body font-normal">Terkonfirmasi</th>
+                <td v-for="s in SIZES" :key="s" class="py-2 text-right">
+                  {{ summary.summary.sizes[s] }}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -250,7 +250,7 @@ async function logout() {
             </BaseButton>
           </div>
           <p class="mt-3 text-sm text-fg-muted">
-            File berisi satu baris per peserta, urut terkonfirmasi lalu daftar tunggu.
+            File berisi satu baris per peserta, urut waktu daftar.
           </p>
 
           <BaseButton variant="text" class="mt-4" @click="loadSummary">Muat ulang angka</BaseButton>
@@ -260,7 +260,21 @@ async function logout() {
           <p v-if="actionError" class="mt-4 text-sm text-error">{{ actionError }}</p>
         </div>
       </BasePanel>
-      <VipList @unauthorized="toLogin" />
+      <p class="text-fg-muted">Nama di luar kedua daftar tidak bisa mendaftar.</p>
+      <InviteList
+        ref="regularList"
+        tier="regular"
+        description="Nama akun di daftar ini mendapat formulir Regular."
+        @unauthorized="toLogin"
+        @moved="vipList?.reload()"
+      />
+      <InviteList
+        ref="vipList"
+        tier="vip"
+        description="Nama akun di daftar ini mendapat formulir VIP dan boleh membawa tamu."
+        @unauthorized="toLogin"
+        @moved="regularList?.reload()"
+      />
     </div>
   </main>
 </template>

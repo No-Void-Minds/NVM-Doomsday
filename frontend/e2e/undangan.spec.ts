@@ -277,36 +277,15 @@ test.describe('halaman undangan', () => {
     await expect(accountField(page)).toBeFocused()
   })
 
-  test('baris status kursi hanya saat hampir habis, penuh, atau ditutup', async ({
+  test('tanpa baris status kursi, hanya catatan saat pendaftaran ditutup', async ({
     page,
     db,
     request,
   }) => {
-    const notes = [/^Sisa \d+ kursi\.$/, /^Kursi penuh\./, /^Pendaftaran sudah ditutup\.$/]
-    const visibleNotes = async () => {
-      const found: string[] = []
-      for (const re of notes) {
-        if ((await page.getByText(re).count()) > 0) found.push(String(re))
-      }
-      return found
-    }
-
-    // 200 kursi kosong: tidak ada baris status.
+    await registerViaApi(request, [person('andi')])
     await openInvite(page)
     await expect(confirmButton(page)).toBeVisible()
-    expect(await visibleNotes()).toEqual([])
-
-    await db.setEvent({ capacity: 21 })
-    await registerViaApi(request, [person('andi')])
-    await page.reload()
-    await expect(page.getByText('Sisa 20 kursi.', { exact: true })).toBeVisible()
-
-    await db.setEvent({ capacity: 1 })
-    await page.reload()
-    await expect(
-      page.getByText('Kursi penuh. Kamu masuk daftar tunggu kalau mendaftar sekarang.'),
-    ).toBeVisible()
-    await expect(confirmButton(page)).toBeVisible()
+    await expect(page.locator('main')).not.toContainText(/kursi|daftar tunggu|kapasitas/i)
 
     await db.setEvent({ is_open: false })
     await page.reload()
@@ -314,16 +293,15 @@ test.describe('halaman undangan', () => {
     await expect(confirmButton(page)).toHaveCount(0)
   })
 
-  test('sisa kursi diperbarui saat tab kembali terlihat', async ({ page, db, request }) => {
-    await db.setEvent({ capacity: 20 })
+  test('status ditutup diperbarui saat tab kembali terlihat', async ({ page, db }) => {
     await openInvite(page)
-    await expect(page.getByText('Sisa 20 kursi.', { exact: true })).toBeVisible()
-    await registerViaApi(request, [person('andi')])
+    await expect(confirmButton(page)).toBeVisible()
+    await db.setEvent({ is_open: false })
     await page.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    await expect(page.getByText('Sisa 19 kursi.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Pendaftaran sudah ditutup.', { exact: true })).toBeVisible()
   })
 
   test('hero memakai video, dan gambar diam saat gerak dikurangi', async ({ page, browser }) => {

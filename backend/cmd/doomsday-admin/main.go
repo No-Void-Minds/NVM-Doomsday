@@ -8,8 +8,9 @@ import (
 	"os/signal"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/invite"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
-	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/vip"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -39,12 +40,19 @@ func run(ctx context.Context, args []string) error {
 		return hashPassword(os.Stdin, os.Stdout)
 	case "event":
 		return withPool(ctx, func(pool *pgxpool.Pool) error { return eventCmd(ctx, pool, args[1:]) })
-	case "promote", "cancel", "rename":
+	case "cancel", "rename":
 		return withPool(ctx, func(pool *pgxpool.Pool) error {
 			return registrationCmd(ctx, registration.NewService(pool), args)
 		})
+	case "invite":
+		return withPool(ctx, func(pool *pgxpool.Pool) error {
+			return inviteCmd(ctx, invite.NewService(pool), args[1:], "")
+		})
+	// Alias lama dari sebelum ada daftar Regular: sama dengan invite --tier vip.
 	case "vip":
-		return withPool(ctx, func(pool *pgxpool.Pool) error { return vipCmd(ctx, vip.NewService(pool), args[1:]) })
+		return withPool(ctx, func(pool *pgxpool.Pool) error {
+			return inviteCmd(ctx, invite.NewService(pool), args[1:], sqlc.InviteTierVip)
+		})
 	default:
 		return errUsage
 	}
@@ -57,18 +65,23 @@ Perintah:
   hash-password             baca sandi dari stdin, cetak hash bcrypt untuk ADMIN_PASSWORD_HASH
   event show                tampilkan konfigurasi acara dan jumlah peserta
   event set <field> <nilai> ubah satu field, nilai "-" mengosongkan field yang boleh kosong
-  promote <kode>            pindahkan registrasi daftar tunggu ke terkonfirmasi, kalau kursi cukup
-  cancel <kode>             batalkan registrasi, kursinya dibebaskan
+  cancel <kode>             batalkan registrasi, nama akun undangannya bisa dipakai lagi
   rename <kode> <posisi> [--name ..] [--email ..] [--account ..] [--address ..] [--size ..]
                             ubah data satu peserta, posisi 0 pendaftar, 1 sampai 3 tamu.
                             --address dan --size (S, M, L, XL, XXL) hanya untuk posisi 0
-  vip list                  tampilkan daftar nama akun VIP dan registrasi yang memakainya
-  vip add <nama>...         tambah satu atau beberapa nama akun VIP
-  vip off <nama>            nonaktifkan nama, registrasi yang sudah memakainya tetap VIP
-  vip on <nama>             aktifkan lagi nama yang pernah dinonaktifkan
+  invite list [--tier regular|vip]
+                            tampilkan daftar undangan dan registrasi yang memakai tiap nama
+  invite add --tier regular|vip <nama>...
+                            tambah nama ke daftar Regular atau VIP. Nama di luar kedua daftar
+                            tidak bisa mendaftar
+  invite off <nama>         nonaktifkan nama, registrasi yang sudah memakainya tetap berlaku
+  invite on <nama>          aktifkan lagi nama yang pernah dinonaktifkan
+  invite move <nama> --tier regular|vip
+                            pindah nama ke daftar lain, ditolak kalau nama sedang dipakai
+  vip list|add|off|on ...   alias lama, sama dengan invite ... --tier vip
 
 Field event: title, film_title, cinema_name, address, city, studio, gather_at, show_at,
-             exchange_at, exchange_until, map_url, capacity, max_guests_vip, is_open
+             exchange_at, exchange_until, map_url, max_guests_vip, is_open
 Format jam: "YYYY-MM-DD HH:MM" dalam WIB, contoh: event set show_at "2026-12-18 19:00"`)
 }
 

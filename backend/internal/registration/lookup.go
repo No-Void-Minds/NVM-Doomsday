@@ -38,9 +38,5 @@ func (s *Service) Lookup(ctx context.Context, account, email string) (Result, er
 	case NormalizeAccount(row.AccountName) != NormalizeAccount(account):
 		return Result{}, ErrNoMatch
 	}
-	res := Result{Code: row.Code, Type: row.Type, Status: row.Status, Names: row.Names}
-	if row.Status == sqlc.RegistrationStatusWaitlisted {
-		res.WaitlistPosition = row.WaitlistPosition
-	}
-	return res, nil
+	return Result{Code: row.Code, Type: row.Type, Status: row.Status, Names: row.Names}, nil
 }

@@ -11,20 +11,19 @@ import (
 )
 
 const countSizes = `-- name: CountSizes :many
-SELECT r.status, a.size::text AS size, count(*) AS total
+SELECT a.size::text AS size, count(*) AS total
 FROM attendees a
 JOIN registrations r ON r.id = a.registration_id
-WHERE a.role = 'primary' AND a.size IS NOT NULL AND r.status <> 'cancelled'
-GROUP BY r.status, a.size
+WHERE a.role = 'primary' AND a.size IS NOT NULL AND r.status = 'confirmed'
+GROUP BY a.size
 `
 
 type CountSizesRow struct {
-	Status RegistrationStatus
-	Size   string
-	Total  int64
+	Size  string
+	Total int64
 }
 
-// Jumlah size badan pendaftar utama yang belum batal, untuk menyiapkan merchandise.
+// Jumlah size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise.
 func (q *Queries) CountSizes(ctx context.Context) ([]CountSizesRow, error) {
 	rows, err := q.db.Query(ctx, countSizes)
 	if err != nil {
@@ -34,7 +33,7 @@ func (q *Queries) CountSizes(ctx context.Context) ([]CountSizesRow, error) {
 	items := []CountSizesRow{}
 	for rows.Next() {
 		var i CountSizesRow
-		if err := rows.Scan(&i.Status, &i.Size, &i.Total); err != nil {
+		if err := rows.Scan(&i.Size, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -48,7 +47,8 @@ func (q *Queries) CountSizes(ctx context.Context) ([]CountSizesRow, error) {
 const countSummary = `-- name: CountSummary :one
 SELECT
     count(a.id) FILTER (WHERE r.status = 'confirmed') AS confirmed_attendees,
-    count(a.id) FILTER (WHERE r.status = 'waitlisted') AS waitlisted_attendees,
+    count(DISTINCT r.id) FILTER (WHERE r.status = 'confirmed' AND r.type = 'solo') AS regular_registrations,
+    count(DISTINCT r.id) FILTER (WHERE r.status = 'confirmed' AND r.type = 'vip') AS vip_registrations,
     count(DISTINCT r.id) FILTER (WHERE r.status = 'cancelled') AS cancelled_registrations
 FROM registrations r
 LEFT JOIN attendees a ON a.registration_id = r.id
@@ -56,15 +56,21 @@ LEFT JOIN attendees a ON a.registration_id = r.id
 
 type CountSummaryRow struct {
 	ConfirmedAttendees     int64
-	WaitlistedAttendees    int64
+	RegularRegistrations   int64
+	VipRegistrations       int64
 	CancelledRegistrations int64
 }
 
-// Dipakai GET /api/event (sisa kursi, jumlah daftar tunggu) dan ringkasan admin (FR-37).
+// Ringkasan admin (FR-37). Baris 'waitlisted' lama (sebelum 0009) tidak dihitung di mana pun.
 func (q *Queries) CountSummary(ctx context.Context) (CountSummaryRow, error) {
 	row := q.db.QueryRow(ctx, countSummary)
 	var i CountSummaryRow
-	err := row.Scan(&i.ConfirmedAttendees, &i.WaitlistedAttendees, &i.CancelledRegistrations)
+	err := row.Scan(
+		&i.ConfirmedAttendees,
+		&i.RegularRegistrations,
+		&i.VipRegistrations,
+		&i.CancelledRegistrations,
+	)
 	return i, err
 }
 
@@ -86,7 +92,6 @@ FROM registrations r
 JOIN attendees a ON a.registration_id = r.id
 JOIN attendees p ON p.registration_id = r.id AND p.position = 0
 ORDER BY
-    CASE r.status WHEN 'confirmed' THEN 0 WHEN 'waitlisted' THEN 1 ELSE 2 END,
     r.created_at,
     r.id,
     a.position
@@ -107,9 +112,7 @@ type ListExportRowsRow struct {
 	PrimaryName string
 }
 
-// Urutan FR-33: terkonfirmasi, lalu daftar tunggu, lalu batal, masing-masing urut waktu daftar.
-// Di dalam satu registrasi, pendaftar utama (posisi 0) selalu di atas tamunya.
-// Nomor urut daftar tunggu dihitung di Go saat membaca baris, karena urutannya sudah benar di sini.
+// Urut waktu daftar. Di dalam satu registrasi, pendaftar utama (posisi 0) selalu di atas tamunya.
 func (q *Queries) ListExportRows(ctx context.Context) ([]ListExportRowsRow, error) {
 	rows, err := q.db.Query(ctx, listExportRows)
 	if err != nil {

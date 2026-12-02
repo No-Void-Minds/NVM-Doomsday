@@ -17,6 +17,8 @@ const (
 	CodeUnauthorized    = "unauthorized"
 	CodeInvalidPassword = "invalid_password"
 	CodeAccountTaken    = "account_taken"
+	CodeNotInvited      = "account_not_invited"
+	CodeInviteInUse     = "invite_in_use"
 )
 
 type FieldError struct {

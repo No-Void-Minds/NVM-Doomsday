@@ -2,25 +2,33 @@
 import { computed, onMounted, ref, shallowRef, useId, useTemplateRef } from 'vue'
 
 import { api } from '@/api/client'
-import type { ApiError, VipAccount, VipAddResult } from '@/api/types'
+import type { ApiError, InviteAccount, InviteAddResult, InviteTier } from '@/api/types'
 import BaseButton from '@/components/BaseButton.vue'
 import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
 import BaseSkeleton from '@/components/BaseSkeleton.vue'
 import { normalizeAccount } from '@/lib/validation'
 
-const emit = defineEmits<{ unauthorized: [message: string] }>()
+// Satu kotak per daftar undangan. Halaman admin memakainya dua kali: Regular lalu VIP.
+const props = defineProps<{ tier: InviteTier; description: string }>()
+// moved: nama pindah ke daftar lain, jadi kotak satunya perlu dimuat ulang.
+const emit = defineEmits<{ unauthorized: [message: string]; moved: [] }>()
 
-// Sama dengan vip.MaxBatch di backend.
+// Sama dengan invite.MaxBatch di backend.
 const MAX_BATCH = 500
+
+const label = computed(() => (props.tier === 'vip' ? 'VIP' : 'Regular'))
+const otherTier = computed<InviteTier>(() => (props.tier === 'vip' ? 'regular' : 'vip'))
+const otherLabel = computed(() => (otherTier.value === 'vip' ? 'VIP' : 'Regular'))
 
 type ListState =
   | { kind: 'loading' }
-  | { kind: 'ready'; accounts: VipAccount[] }
+  | { kind: 'ready'; accounts: InviteAccount[] }
   | { kind: 'error'; message: string }
 
 const list = shallowRef<ListState>({ kind: 'loading' })
 const actionError = ref<string | null>(null)
+const titleId = useId()
 
 // Sesi admin bisa habis di tengah jalan. Halaman admin yang memutuskan kembali ke form masuk.
 function handleError(error: ApiError): string | null {
@@ -36,9 +44,12 @@ async function load(silent = false) {
   if (!silent) {
     list.value = { kind: 'loading' }
   }
-  const res = await api.adminVipList()
+  const res = await api.adminInviteList()
   if (res.ok) {
-    list.value = { kind: 'ready', accounts: res.data.accounts }
+    list.value = {
+      kind: 'ready',
+      accounts: res.data.accounts.filter((a) => a.tier === props.tier),
+    }
     return
   }
   const message = handleError(res.error)
@@ -52,6 +63,7 @@ async function load(silent = false) {
 }
 
 onMounted(() => load())
+defineExpose({ reload: () => load(true) })
 
 const accounts = computed(() => (list.value.kind === 'ready' ? list.value.accounts : []))
 const activeCount = computed(() => accounts.value.filter((a) => a.is_active).length)
@@ -67,7 +79,7 @@ const filtered = computed(() => {
 const namesText = ref('')
 const addError = ref<string | null>(null)
 const adding = ref(false)
-const report = shallowRef<VipAddResult | null>(null)
+const report = shallowRef<InviteAddResult | null>(null)
 const textareaId = useId()
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
@@ -95,7 +107,7 @@ async function add() {
   adding.value = true
   addError.value = null
   actionError.value = null
-  const res = await api.adminVipAdd(names)
+  const res = await api.adminInviteAdd(props.tier, names)
   adding.value = false
 
   if (!res.ok) {
@@ -110,20 +122,36 @@ async function add() {
 
 const busyId = ref<string | null>(null)
 
-async function toggle(account: VipAccount) {
+async function run(
+  account: InviteAccount,
+  request: () => Promise<{ ok: boolean; error?: ApiError }>,
+) {
   busyId.value = account.id
   actionError.value = null
-  const res = await api.adminVipSetActive(account.id, !account.is_active)
+  const res = await request()
   busyId.value = null
-
   if (!res.ok) {
-    actionError.value = handleError(res.error)
-    return
+    actionError.value = res.error ? handleError(res.error) : null
+    return false
   }
-  await load(true)
+  return true
 }
 
-function statusText(a: VipAccount): string {
+async function toggle(account: InviteAccount) {
+  if (await run(account, () => api.adminInviteSetActive(account.id, !account.is_active))) {
+    await load(true)
+  }
+}
+
+// Ditolak server kalau nama sedang dipakai registrasi aktif. Pesannya tampil di bawah daftar.
+async function move(account: InviteAccount) {
+  if (await run(account, () => api.adminInviteMove(account.id, otherTier.value))) {
+    await load(true)
+    emit('moved')
+  }
+}
+
+function statusText(a: InviteAccount): string {
   if (!a.is_active) {
     return a.registration_code ? `Nonaktif, tetap dipakai ${a.registration_code}` : 'Nonaktif'
   }
@@ -132,19 +160,17 @@ function statusText(a: VipAccount): string {
 </script>
 
 <template>
-  <BasePanel aria-labelledby="vip-title">
+  <BasePanel :aria-labelledby="titleId">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 id="vip-title" class="text-2xl">Daftar VIP</h2>
+      <h2 :id="titleId" class="text-2xl">Daftar {{ label }}</h2>
       <p v-if="list.kind === 'ready'" class="font-mono text-sm tabular-nums text-fg-muted">
         {{ activeCount }} aktif dari {{ accounts.length }} nama
       </p>
     </div>
-    <p class="mt-2 text-fg-muted">
-      Nama akun di daftar ini mendapat formulir VIP. Nama lain mendaftar sebagai Solo.
-    </p>
+    <p class="mt-2 text-fg-muted">{{ description }}</p>
 
     <form class="mt-6 flex flex-col gap-3" novalidate @submit.prevent="add">
-      <label :for="textareaId" class="text-sm font-medium text-fg">Nama akun</label>
+      <label :for="textareaId" class="text-sm font-medium text-fg">Nama akun {{ label }}</label>
       <textarea
         :id="textareaId"
         ref="textarea"
@@ -163,7 +189,7 @@ function statusText(a: VipAccount): string {
       </p>
       <p v-if="addError" :id="`${textareaId}-error`" class="text-sm text-error">{{ addError }}</p>
       <BaseButton type="submit" :loading="adding" class="sm:self-start">
-        {{ adding ? 'Menambahkan...' : 'Tambah ke daftar VIP' }}
+        {{ adding ? 'Menambahkan...' : `Tambah ke daftar ${label}` }}
       </BaseButton>
     </form>
 
@@ -192,24 +218,29 @@ function statusText(a: VipAccount): string {
 
     <div class="mt-8 border-t border-line/40 pt-6">
       <div v-if="list.kind === 'loading'" aria-busy="true" class="flex flex-col gap-3">
-        <span class="sr-only">Memuat daftar VIP...</span>
+        <span class="sr-only">Memuat daftar {{ label }}...</span>
         <BaseSkeleton class="h-12 w-full" />
         <BaseSkeleton class="h-6 w-full" />
         <BaseSkeleton class="h-6 w-full" />
       </div>
 
       <div v-else-if="list.kind === 'error'" role="alert">
-        <p class="font-heading text-xl font-bold">Daftar VIP gagal dimuat.</p>
+        <p class="font-heading text-xl font-bold">Daftar {{ label }} gagal dimuat.</p>
         <p class="mt-2 text-fg-muted">{{ list.message }}</p>
         <BaseButton variant="outline" class="mt-6" block @click="load()">Coba lagi</BaseButton>
       </div>
 
       <p v-else-if="accounts.length === 0" class="text-fg-muted">
-        Belum ada nama VIP. Semua pendaftar terbaca Solo sampai daftar ini diisi.
+        Belum ada nama di daftar {{ label }}.
       </p>
 
       <template v-else>
-        <BaseField v-model="query" label="Cari nama akun" autocomplete="off" :maxlength="50" />
+        <BaseField
+          v-model="query"
+          :label="`Cari nama akun ${label}`"
+          autocomplete="off"
+          :maxlength="50"
+        />
         <p v-if="filtered.length === 0" class="mt-4 text-fg-muted">
           Tidak ada nama yang cocok dengan pencarian.
         </p>
@@ -225,15 +256,21 @@ function statusText(a: VipAccount): string {
               </p>
               <p class="text-sm text-fg-muted">{{ statusText(a) }}</p>
             </div>
-            <BaseButton
-              variant="text"
-              :loading="busyId === a.id"
-              :disabled="busyId !== null && busyId !== a.id"
-              @click="toggle(a)"
-            >
-              {{ a.is_active ? 'Nonaktifkan' : 'Aktifkan lagi' }}
-              <span class="sr-only">{{ a.account_name }}</span>
-            </BaseButton>
+            <div class="flex flex-wrap gap-x-2">
+              <BaseButton
+                variant="text"
+                :loading="busyId === a.id"
+                :disabled="busyId !== null && busyId !== a.id"
+                @click="move(a)"
+              >
+                Pindah ke {{ otherLabel }}
+                <span class="sr-only">{{ a.account_name }}</span>
+              </BaseButton>
+              <BaseButton variant="text" :disabled="busyId !== null" @click="toggle(a)">
+                {{ a.is_active ? 'Nonaktifkan' : 'Aktifkan lagi' }}
+                <span class="sr-only">{{ a.account_name }}</span>
+              </BaseButton>
+            </div>
           </li>
         </ul>
       </template>

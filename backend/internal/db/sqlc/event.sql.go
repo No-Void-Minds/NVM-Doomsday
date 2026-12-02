@@ -11,7 +11,7 @@ import (
 )
 
 const getEvent = `-- name: GetEvent :one
-SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until FROM event_config WHERE id = 1
+SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until FROM event_config WHERE id = 1
 `
 
 func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
@@ -27,7 +27,6 @@ func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
 		&i.GatherAt,
 		&i.ShowAt,
 		&i.MapUrl,
-		&i.Capacity,
 		&i.MaxGuestsVip,
 		&i.IsOpen,
 		&i.UpdatedAt,
@@ -39,21 +38,20 @@ func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
 }
 
 const lockEvent = `-- name: LockEvent :one
-SELECT capacity, max_guests_vip, is_open FROM event_config WHERE id = 1 FOR UPDATE
+SELECT max_guests_vip, is_open FROM event_config WHERE id = 1 FOR UPDATE
 `
 
 type LockEventRow struct {
-	Capacity     int32
 	MaxGuestsVip int16
 	IsOpen       bool
 }
 
-// Dipanggil di awal transaksi pendaftaran. Mengunci baris acara sehingga pendaftaran diproses
-// satu per satu, dan hitungan sisa kursi tidak bisa balapan (NFR-06).
+// Dipanggil di awal transaksi pendaftaran. Mengunci baris acara sehingga pendaftaran diproses satu per satu,
+// dan cek nama undangan yang sudah dipakai tidak bisa balapan (NFR-06).
 func (q *Queries) LockEvent(ctx context.Context) (LockEventRow, error) {
 	row := q.db.QueryRow(ctx, lockEvent)
 	var i LockEventRow
-	err := row.Scan(&i.Capacity, &i.MaxGuestsVip, &i.IsOpen)
+	err := row.Scan(&i.MaxGuestsVip, &i.IsOpen)
 	return i, err
 }
 
@@ -70,12 +68,11 @@ UPDATE event_config SET
     exchange_at = $9,
     exchange_until = $10,
     map_url = $11,
-    capacity = $12,
-    max_guests_vip = $13,
-    is_open = $14,
+    max_guests_vip = $12,
+    is_open = $13,
     updated_at = now()
 WHERE id = 1
-RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, capacity, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until
+RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until
 `
 
 type UpdateEventParams struct {
@@ -90,7 +87,6 @@ type UpdateEventParams struct {
 	ExchangeAt    *time.Time
 	ExchangeUntil *time.Time
 	MapUrl        *string
-	Capacity      int32
 	MaxGuestsVip  int16
 	IsOpen        bool
 }
@@ -108,7 +104,6 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		arg.ExchangeAt,
 		arg.ExchangeUntil,
 		arg.MapUrl,
-		arg.Capacity,
 		arg.MaxGuestsVip,
 		arg.IsOpen,
 	)
@@ -123,7 +118,6 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		&i.GatherAt,
 		&i.ShowAt,
 		&i.MapUrl,
-		&i.Capacity,
 		&i.MaxGuestsVip,
 		&i.IsOpen,
 		&i.UpdatedAt,

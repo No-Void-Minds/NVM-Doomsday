@@ -6,7 +6,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
 
@@ -14,11 +13,10 @@ import (
 const maxRegistrationBody = 16 << 10
 
 type registrationResponse struct {
-	Code             string   `json:"code"`
-	Type             string   `json:"type"`
-	Status           string   `json:"status"`
-	WaitlistPosition *int64   `json:"waitlist_position"`
-	Attendees        []string `json:"attendees"`
+	Code      string   `json:"code"`
+	Type      string   `json:"type"`
+	Status    string   `json:"status"`
+	Attendees []string `json:"attendees"`
 }
 
 func registerHandler(deps Deps) gin.HandlerFunc {
@@ -53,6 +51,11 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 		case errors.Is(err, registration.ErrClosed):
 			writeError(c, http.StatusConflict, CodeClosed, "Pendaftaran sudah ditutup.", nil)
 			return
+		case errors.Is(err, registration.ErrNotInvited):
+			// Nama dinonaktifkan admin di antara cek dan kirim.
+			writeError(c, http.StatusNotFound, CodeNotInvited, registration.MsgNotInvited,
+				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgNotInvited}})
+			return
 		case errors.Is(err, registration.ErrAccountTaken):
 			writeError(c, http.StatusConflict, CodeAccountTaken, registration.MsgAccountTaken,
 				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgAccountTaken}})
@@ -83,17 +86,11 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 
 // Dipakai juga oleh lookup, supaya kartu yang dibuka lagi persis sama dengan setelah mendaftar.
 func toRegistrationResponse(res registration.Result) registrationResponse {
-	var pos *int64
-	if res.Status == sqlc.RegistrationStatusWaitlisted {
-		p := res.WaitlistPosition
-		pos = &p
-	}
 	return registrationResponse{
-		Code:             res.Code,
-		Type:             string(res.Type),
-		Status:           string(res.Status),
-		WaitlistPosition: pos,
-		Attendees:        res.Names,
+		Code:      res.Code,
+		Type:      string(res.Type),
+		Status:    string(res.Status),
+		Attendees: res.Names,
 	}
 }
 

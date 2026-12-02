@@ -131,12 +131,26 @@ describe('kiriman JSON', () => {
     )
   })
 
-  it('ID VIP di-escape di path PATCH', async () => {
+  it('ID nama undangan di-escape di path PATCH, untuk aktif dan pindah daftar', async () => {
     const fetch = respond(204, null)
-    await api.adminVipSetActive('a/b?c', false)
+    await api.adminInviteSetActive('a/b?c', false)
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/admin/invites/a%2Fb%3Fc',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ is_active: false }) }),
+    )
+    await api.adminInviteMove('a/b?c', 'vip')
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/admin/invites/a%2Fb%3Fc',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ tier: 'vip' }) }),
+    )
+  })
+
+  it('tambah nama mengirim tier', async () => {
+    const fetch = respond(200, '{"added":[],"reactivated":[],"existing":[],"rejected":[]}')
+    await api.adminInviteAdd('regular', ['budi'])
     expect(fetch).toHaveBeenCalledWith(
-      '/api/admin/vip/a%2Fb%3Fc',
-      expect.objectContaining({ method: 'PATCH' }),
+      '/api/admin/invites',
+      expect.objectContaining({ body: JSON.stringify({ tier: 'regular', names: ['budi'] }) }),
     )
   })
 

@@ -25,21 +25,20 @@ export class TestDb {
     return Number(rows[0]?.n)
   }
 
-  // Sama dengan testdb.Reset di backend: data peserta dan VIP kosong, event_config kembali ke seed 0003.
+  // Sama dengan testdb.Reset di backend: data peserta dan daftar undangan kosong, event_config kembali ke seed.
   async reset(): Promise<void> {
-    await this.query('TRUNCATE attendees, registrations, vip_accounts')
+    await this.query('TRUNCATE attendees, registrations, invited_accounts')
     await this.query(`
-      INSERT INTO event_config (id, title, film_title, capacity, max_guests_vip, is_open)
-      VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 200, 3, true)
+      INSERT INTO event_config (id, title, film_title, max_guests_vip, is_open)
+      VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 3, true)
       ON CONFLICT (id) DO UPDATE SET
         title = EXCLUDED.title, film_title = EXCLUDED.film_title,
         cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, exchange_at = NULL, exchange_until = NULL, map_url = NULL,
-        capacity = EXCLUDED.capacity, max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
+        max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
         updated_at = now()`)
   }
 
   async setEvent(fields: {
-    capacity?: number
     max_guests_vip?: number
     is_open?: boolean
     address?: string | null
@@ -56,20 +55,37 @@ export class TestDb {
     )
   }
 
-  // Kunci dibentuk seperti NormalizeAccount untuk nama ASCII biasa yang dipakai di test.
-  async addVip(...names: string[]): Promise<void> {
+  // Kunci dibentuk seperti NormalizeAccount untuk nama ASCII biasa yang dipakai di test. Nama yang sudah ada
+  // di daftar mana pun tidak diubah (ON CONFLICT DO NOTHING), sama seperti helper integration test backend.
+  async invite(tier: 'regular' | 'vip', ...names: string[]): Promise<void> {
     for (const name of names) {
       await this.query(
-        `INSERT INTO vip_accounts (account_name, account_key) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-        [name, name.trim().replace(/^@+/, '').trim().toLowerCase()],
+        'INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+        [name, accountKey(name), tier],
       )
     }
   }
 
-  async setVipActive(name: string, active: boolean): Promise<void> {
-    await this.query('UPDATE vip_accounts SET is_active = $2 WHERE account_name = $1', [
-      name,
+  addVip(...names: string[]): Promise<void> {
+    return this.invite('vip', ...names)
+  }
+
+  addRegular(...names: string[]): Promise<void> {
+    return this.invite('regular', ...names)
+  }
+
+  async setInviteActive(name: string, active: boolean): Promise<void> {
+    await this.query('UPDATE invited_accounts SET is_active = $2 WHERE account_key = $1', [
+      accountKey(name),
       active,
     ])
   }
+}
+
+export function accountKey(name: string): string {
+  return name
+    .trim()
+    .replace(/^[@\s]+/, '')
+    .trim()
+    .toLowerCase()
 }

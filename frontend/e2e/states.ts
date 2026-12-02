@@ -19,6 +19,8 @@ import {
   registerViaApi,
   sizeChartButton,
   sizeChartDialog,
+  usernameHelpButton,
+  usernameHelpDialog,
   submitAccount,
   withShipping,
 } from './helpers'
@@ -87,6 +89,14 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
     await expect(page.getByText(/Ada \d+ isian yang perlu dicek\./)).toBeVisible()
   },
+  // Contoh username TikTok di 320px: gambar selebar dialog, isi digulir di dalam dialog.
+  'username-tiktok': async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openInvite(page)
+    await page.getByRole('button', { name: 'Konfirmasi Kehadiran' }).click()
+    await usernameHelpButton(page).click()
+    await expect(usernameHelpDialog(page).getByRole('img')).toHaveCount(2)
+  },
   // Tabel size di 320px: harus muat, atau hanya tabelnya yang bergeser.
   'size-chart': async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -114,12 +124,17 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await registerSolo(page, person('Budi Santoso'))
     await expect(page.getByText('CONFIRMED', { exact: true })).toBeVisible()
   },
-  'kartu-tunggu': async ({ page, db, request }) => {
-    await db.setEvent({ capacity: 1 })
-    await registerViaApi(request, [person('andi')])
+  // Nama panjang di kartu, untuk menguji pembungkusan di 320px.
+  'kartu-nama-panjang': async ({ page }) => {
     await openInvite(page)
     await registerSolo(page, person('Budi Santoso Wicaksono Panjang Sekali Namanya'))
-    await expect(page.getByText('WAITLISTED #1', { exact: true })).toBeVisible()
+    await expect(page.getByText('CONFIRMED', { exact: true })).toBeVisible()
+  },
+  // Nama di luar daftar undangan ditolak di kolom nama akun.
+  'nama-tidak-diundang': async ({ page }) => {
+    await openInvite(page)
+    await submitAccount(page, 'nama_yang_tidak_ada_di_daftar_undangan', { invite: false })
+    await expect(page.getByText('Nama akun ini belum ada di daftar undangan.')).toBeVisible()
   },
   'admin-masuk': async ({ page }) => {
     await page.goto('/admin')

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
+import { accountKey, TestDb } from './db'
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect } from './fixtures'
 
@@ -35,8 +36,20 @@ export const confirmButton = (page: Page) =>
 export const accountField = (page: Page) =>
   page.getByRole('textbox', { name: 'Nama Akun', exact: true })
 
+// Hanya nama undangan yang bisa mendaftar. Nama yang belum ada di daftar mana pun dimasukkan ke daftar Regular,
+// supaya test yang tidak menguji daftar undangan tetap ringkas. Nama VIP disiapkan test dengan db.addVip lebih
+// dulu. Nama yang memang tidak valid (kosong, hanya @, terlalu panjang) dilewati: test itu menguji validasinya.
+export async function inviteAsRegular(...names: string[]) {
+  const valid = names.filter((n) => accountKey(n) !== '' && n.trim().length <= 50)
+  await new TestDb().addRegular(...valid)
+}
+
 // Formulir baru muncul setelah Konfirmasi Kehadiran diklik, jadi tombol itu diklik dulu kalau masih ada.
-export async function submitAccount(page: Page, account: string) {
+// invite: false untuk test nama yang memang tidak ada di daftar undangan.
+export async function submitAccount(page: Page, account: string, opts = { invite: true }) {
+  if (opts.invite) {
+    await inviteAsRegular(account)
+  }
   // Tunggu data acara selesai dimuat, baru tahu formulir sudah terbuka atau belum.
   await expect(confirmButton(page).or(accountField(page))).toBeVisible()
   if (await confirmButton(page).isVisible()) {
@@ -77,7 +90,7 @@ export function withShipping(p: Person): Person {
 
 export async function submitRegistration(page: Page) {
   await page.getByRole('checkbox', { name: CONSENT }).check()
-  await page.getByRole('button', { name: /^Kirim (Konfirmasi|ke Daftar Tunggu)$/ }).click()
+  await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
 }
 
 export const cardHeading = (page: Page) => page.getByRole('heading', { name: 'YOUR ACCESS CODE' })
@@ -99,6 +112,7 @@ export async function registerSolo(page: Page, p: Person): Promise<string> {
 
 // Untuk menyiapkan keadaan lewat API asli, dengan header yang sama dengan halaman (termasuk IP uji).
 export async function registerViaApi(request: APIRequestContext, people: Person[]) {
+  await inviteAsRegular(people[0]?.account ?? people[0]?.name ?? '')
   const res = await request.post('/api/registrations', {
     data: {
       attendees: people.map((p, i) => ({
@@ -147,3 +161,8 @@ export const letterDialog = (page: Page) => page.getByRole('dialog', { name: 'Fu
 
 export const sizeChartButton = (page: Page) => page.getByRole('button', { name: 'Size chart' })
 export const sizeChartDialog = (page: Page) => page.getByRole('dialog', { name: 'Regular T-Shirt' })
+
+export const usernameHelpButton = (page: Page) =>
+  page.getByRole('button', { name: 'Di mana lihat username?' })
+export const usernameHelpDialog = (page: Page) =>
+  page.getByRole('dialog', { name: 'Cara melihat username TikTok' })

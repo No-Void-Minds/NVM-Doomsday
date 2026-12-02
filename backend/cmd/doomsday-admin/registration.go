@@ -13,17 +13,11 @@ import (
 
 func registrationCmd(ctx context.Context, svc *registration.Service, args []string) error {
 	switch args[0] {
-	case "promote", "cancel":
+	case "cancel":
 		if len(args) != 2 {
 			return errUsage
 		}
-		var ch registration.Change
-		var err error
-		if args[0] == "promote" {
-			ch, err = svc.Promote(ctx, args[1])
-		} else {
-			ch, err = svc.Cancel(ctx, args[1])
-		}
+		ch, err := svc.Cancel(ctx, args[1])
 		if err != nil {
 			return err
 		}
@@ -98,17 +92,10 @@ func printChange(ch registration.Change) error {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(w, "%s (%d orang)\tsebelum\tsesudah\n", ch.Code, b.Attendees)
 	fmt.Fprintf(w, "status\t%s\t%s\n", b.Status, a.Status)
-	fmt.Fprintf(w, "terkonfirmasi\t%d dari %d\t%d dari %d\n", b.Confirmed, b.Capacity, a.Confirmed, a.Capacity)
-	fmt.Fprintf(w, "daftar tunggu\t%d\t%d\n", b.Waitlisted, a.Waitlisted)
+	fmt.Fprintf(w, "peserta terkonfirmasi\t%d\t%d\n", b.Confirmed, a.Confirmed)
 	if err := w.Flush(); err != nil {
 		return err
 	}
-
-	if ch.NextWaitlisted != nil {
-		left := int64(a.Capacity) - a.Confirmed
-		fmt.Printf("\nSisa %d kursi. Daftar tunggu teratas: %s (%d orang).\n",
-			max(left, 0), ch.NextWaitlisted.Code, ch.NextWaitlisted.Attendees)
-		fmt.Printf("Hubungi pendaftarnya, lalu jalankan: doomsday-admin promote %s\n", ch.NextWaitlisted.Code)
-	}
+	fmt.Println("\nNama akun undangannya bisa dipakai mendaftar lagi.")
 	return nil
 }

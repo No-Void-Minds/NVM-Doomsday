@@ -5,7 +5,6 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
-	"sort"
 	"sync"
 	"testing"
 
@@ -31,57 +30,27 @@ func runConcurrently(n int, fn func(i int)) {
 	done.Wait()
 }
 
-func TestBalapan_KapasitasTidakTerlampaui(t *testing.T) {
+// Tanpa batas kursi, pendaftaran bersamaan dengan nama undangan berbeda semuanya lolos dan terkonfirmasi.
+func TestBalapan_NamaBerbedaSemuaLolos(t *testing.T) {
 	a := newAPI(t)
-	a.env.Exec(t, `UPDATE event_config SET capacity = 5`)
-
 	const n = 20
 	// Respons disimpan dulu dan dibaca setelah semua selesai, karena t.Fatal tidak boleh dipanggil dari goroutine.
 	responses := make([]*httptest.ResponseRecorder, n)
 	bodies := make([]regBody, n)
+	names := make([]string, n)
 	for i := range bodies {
-		name := "balap" + uuid.NewString()[:8]
-		bodies[i] = newReg(p(name, name))
+		names[i] = "balap" + uuid.NewString()[:8]
+		bodies[i] = newReg(p(names[i], names[i]))
 	}
+	a.addRegular(names...)
 	runConcurrently(n, func(i int) { responses[i] = a.register(bodies[i]) })
-	statuses := make([]int, n)
-	results := make([]regResult, n)
 	for i, w := range responses {
-		statuses[i] = w.Code
-		if w.Code == http.StatusCreated {
-			results[i] = decode[regResult](t, w)
+		if w.Code != http.StatusCreated || decode[regResult](t, w).Status != "confirmed" {
+			t.Errorf("goroutine %d = %d %s", i, w.Code, w.Body)
 		}
 	}
-
-	var confirmed int
-	var positions []int64
-	for i, s := range statuses {
-		if s != http.StatusCreated {
-			t.Fatalf("goroutine %d = %d", i, s)
-		}
-		switch results[i].Status {
-		case "confirmed":
-			confirmed++
-		case "waitlisted":
-			positions = append(positions, *results[i].WaitlistPosition)
-		}
-	}
-	if confirmed > 5 {
-		t.Errorf("%d terkonfirmasi, melebihi kapasitas 5", confirmed)
-	}
-	if confirmed != 5 || len(positions) != 15 {
-		t.Errorf("%d terkonfirmasi dan %d daftar tunggu, mau 5 dan 15", confirmed, len(positions))
-	}
-	// Nomor urut yang ditampilkan di kartu tidak boleh kembar atau bolong.
-	sort.Slice(positions, func(i, j int) bool { return positions[i] < positions[j] })
-	for i, pos := range positions {
-		if pos != int64(i+1) {
-			t.Errorf("nomor urut daftar tunggu %v, mau 1 sampai 15", positions)
-			break
-		}
-	}
-	if db := a.env.QueryInt(t, `SELECT count(*) FROM attendees x JOIN registrations r ON r.id = x.registration_id WHERE r.status = 'confirmed'`); db > 5 {
-		t.Errorf("database mencatat %d terkonfirmasi", db)
+	if db := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE status = 'confirmed'`); db != n {
+		t.Errorf("database mencatat %d terkonfirmasi, mau %d", db, n)
 	}
 }
 
@@ -120,7 +89,7 @@ func TestBalapan_NamaVIPSamaHanyaSatuLolos(t *testing.T) {
 	if created != 1 || taken != n-1 {
 		t.Errorf("%d berhasil dan %d account_taken, mau 1 dan %d", created, taken, n-1)
 	}
-	if db := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE vip_account_id IS NOT NULL AND status <> 'cancelled'`); db != 1 {
+	if db := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE invited_account_id IS NOT NULL AND status <> 'cancelled'`); db != 1 {
 		t.Errorf("database mencatat %d registrasi untuk nama VIP itu", db)
 	}
 }
@@ -128,6 +97,7 @@ func TestBalapan_NamaVIPSamaHanyaSatuLolos(t *testing.T) {
 // Dua kiriman dengan key yang sama (misalnya tombol ditekan dua kali) hanya menghasilkan satu registrasi.
 func TestBalapan_IdempotencyKeySama(t *testing.T) {
 	a := newAPI(t)
+	a.addRegular("ganda")
 	body := newReg(p("ganda", "ganda"))
 	const n = 10
 	responses := make([]*httptest.ResponseRecorder, n)

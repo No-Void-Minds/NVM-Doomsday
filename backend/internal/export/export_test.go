@@ -28,8 +28,8 @@ func dbRow(code string, status sqlc.RegistrationStatus, pos int16, name string, 
 	}
 }
 
-// Urutan baris datang dari query ListExportRows. Yang diuji di sini: urutan tidak diubah, dan nomor urut
-// daftar tunggu dihitung per registrasi, bukan per peserta, sama seperti query WaitlistPosition.
+// Urutan baris datang dari query ListExportRows (waktu daftar). Yang diuji di sini: urutan tidak diubah,
+// dan baris daftar tunggu lama dari sebelum migrasi 0009 tetap terbaca labelnya.
 func sampleRows() []sqlc.ListExportRowsRow {
 	c, w, x := sqlc.RegistrationStatusConfirmed, sqlc.RegistrationStatusWaitlisted, sqlc.RegistrationStatusCancelled
 	return []sqlc.ListExportRowsRow{
@@ -43,27 +43,26 @@ func sampleRows() []sqlc.ListExportRowsRow {
 	}
 }
 
-func TestFromDB_UrutanDanNomorUrut(t *testing.T) {
+func TestFromDB_Urutan(t *testing.T) {
 	rows := FromDB(sampleRows())
 	want := []struct {
 		code, status, role string
-		pos                int64
 	}{
-		{"NVM-DD-AAAAAA", "Terkonfirmasi", "Pendaftar", 0},
-		{"NVM-DD-AAAAAA", "Terkonfirmasi", "Tamu", 0},
-		{"NVM-DD-BBBBBB", "Daftar tunggu", "Pendaftar", 1},
-		{"NVM-DD-BBBBBB", "Daftar tunggu", "Tamu", 1},
-		{"NVM-DD-BBBBBB", "Daftar tunggu", "Tamu", 1},
-		{"NVM-DD-CCCCCC", "Daftar tunggu", "Pendaftar", 2},
-		{"NVM-DD-DDDDDD", "Batal", "Pendaftar", 0},
+		{"NVM-DD-AAAAAA", "Terkonfirmasi", "Pendaftar"},
+		{"NVM-DD-AAAAAA", "Terkonfirmasi", "Tamu"},
+		{"NVM-DD-BBBBBB", "Daftar tunggu", "Pendaftar"},
+		{"NVM-DD-BBBBBB", "Daftar tunggu", "Tamu"},
+		{"NVM-DD-BBBBBB", "Daftar tunggu", "Tamu"},
+		{"NVM-DD-CCCCCC", "Daftar tunggu", "Pendaftar"},
+		{"NVM-DD-DDDDDD", "Batal", "Pendaftar"},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("%d baris, mau %d", len(rows), len(want))
 	}
 	for i, w := range want {
 		r := rows[i]
-		if r.Code != w.code || r.Status != w.status || r.Role != w.role || r.WaitlistPosition != w.pos {
-			t.Errorf("baris %d = %s %s %s %d, mau %+v", i, r.Code, r.Status, r.Role, r.WaitlistPosition, w)
+		if r.Code != w.code || r.Status != w.status || r.Role != w.role {
+			t.Errorf("baris %d = %s %s %s, mau %+v", i, r.Code, r.Status, r.Role, w)
 		}
 		if r.Type != "VIP" {
 			t.Errorf("baris %d tipe %q", i, r.Type)
@@ -141,15 +140,16 @@ func TestWriteCSV_IsiDanUrutan(t *testing.T) {
 	}
 	codes := make([]string, 0, len(records)-1)
 	for _, r := range records[1:] {
-		codes = append(codes, r[0]+"/"+r[2])
+		codes = append(codes, r[0]+"/"+r[1])
 	}
-	want := "NVM-DD-AAAAAA/,NVM-DD-AAAAAA/,NVM-DD-BBBBBB/1,NVM-DD-BBBBBB/1,NVM-DD-BBBBBB/1,NVM-DD-CCCCCC/2,NVM-DD-DDDDDD/"
+	want := "NVM-DD-AAAAAA/Terkonfirmasi,NVM-DD-AAAAAA/Terkonfirmasi,NVM-DD-BBBBBB/Daftar tunggu," +
+		"NVM-DD-BBBBBB/Daftar tunggu,NVM-DD-BBBBBB/Daftar tunggu,NVM-DD-CCCCCC/Daftar tunggu,NVM-DD-DDDDDD/Batal"
 	if got := strings.Join(codes, ","); got != want {
-		t.Errorf("kode/nomor urut = %s\nmau %s", got, want)
+		t.Errorf("kode/status = %s\nmau %s", got, want)
 	}
 	// 10.00 UTC sama dengan 17.00 WIB.
-	if records[1][11] != "2026-11-05 17:00:00" {
-		t.Errorf("waktu daftar = %q", records[1][11])
+	if records[1][10] != "2026-11-05 17:00:00" {
+		t.Errorf("waktu daftar = %q", records[1][10])
 	}
 }
 
@@ -162,7 +162,7 @@ func TestWriteCSV_FormulaInjection(t *testing.T) {
 	}}
 	records := readCSV(t, writeCSV(t, rows))
 	got := records[1]
-	want := map[int]string{5: "'=1+1", 6: "'+HYPERLINK(\"x\")", 7: "'-1@email.com", 8: "'=Jl. Merdeka No. 1", 9: "M", 10: "'@uji2"}
+	want := map[int]string{4: "'=1+1", 5: "'+HYPERLINK(\"x\")", 6: "'-1@email.com", 7: "'=Jl. Merdeka No. 1", 8: "M", 9: "'@uji2"}
 	for i, w := range want {
 		if got[i] != w {
 			t.Errorf("kolom %s = %q, mau %q", header[i], got[i], w)
@@ -172,16 +172,16 @@ func TestWriteCSV_FormulaInjection(t *testing.T) {
 	rows[0].FullName, rows[0].AccountName = "\tTab", "\rCR"
 	got = readCSV(t, writeCSV(t, rows))[1]
 	// csv.Writer dengan UseCRLF membuang CR tunggal di dalam sel, jadi yang tersisa cukup diawali apostrof.
-	if got[6] != "'\tTab" || !strings.HasPrefix(got[8], "'") {
-		t.Errorf("tab atau CR di awal sel tidak diberi apostrof: %q, %q", got[6], got[8])
+	if got[5] != "'\tTab" || !strings.HasPrefix(got[7], "'") {
+		t.Errorf("tab atau CR di awal sel tidak diberi apostrof: %q, %q", got[5], got[7])
 	}
 }
 
 func TestWriteCSV_KomaDanKutip(t *testing.T) {
 	rows := []Row{{Code: "NVM-DD-AAAAAA", FullName: `Budi, "Bos" Santoso`, RegisteredAt: t0}}
 	records := readCSV(t, writeCSV(t, rows))
-	if records[1][6] != `Budi, "Bos" Santoso` {
-		t.Errorf("nama = %q", records[1][6])
+	if records[1][5] != `Budi, "Bos" Santoso` {
+		t.Errorf("nama = %q", records[1][5])
 	}
 }
 
@@ -244,26 +244,19 @@ func TestWriteXLSX_JudulTebalDanTerkunci(t *testing.T) {
 }
 
 func TestWriteXLSX_RumusTersimpanSebagaiTeks(t *testing.T) {
-	f := openXLSX(t, []Row{{Code: "NVM-DD-AAAAAA", FullName: "=1+1", AccountName: "@uji2", WaitlistPosition: 3, RegisteredAt: t0}})
-	formula, err := f.GetCellFormula("Peserta", "G2")
+	f := openXLSX(t, []Row{{Code: "NVM-DD-AAAAAA", FullName: "=1+1", AccountName: "@uji2", RegisteredAt: t0}})
+	formula, err := f.GetCellFormula("Peserta", "F2")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if formula != "" {
 		t.Errorf("isian =1+1 tersimpan sebagai rumus %q", formula)
 	}
-	if v, _ := f.GetCellValue("Peserta", "G2"); v != "=1+1" {
+	if v, _ := f.GetCellValue("Peserta", "F2"); v != "=1+1" {
 		t.Errorf("nama = %q", v)
 	}
-	if v, _ := f.GetCellValue("Peserta", "K2"); v != "@uji2" {
+	if v, _ := f.GetCellValue("Peserta", "J2"); v != "@uji2" {
 		t.Errorf("nama akun = %q", v)
-	}
-	// Nomor urut disimpan sebagai angka supaya bisa diurutkan di Excel.
-	if typ, _ := f.GetCellType("Peserta", "C2"); typ != excelize.CellTypeNumber && typ != excelize.CellTypeUnset {
-		t.Errorf("nomor urut bertipe %v", typ)
-	}
-	if v, _ := f.GetCellValue("Peserta", "C2"); v != "3" {
-		t.Errorf("nomor urut = %q", v)
 	}
 }
 
@@ -296,17 +289,17 @@ func TestFromDB_TipeDanAlamat(t *testing.T) {
 	}
 
 	records := readCSV(t, writeCSV(t, rows))
-	if records[0][8] != "Alamat" || records[0][9] != "Size" || records[0][7] != "Email" {
+	if records[0][7] != "Alamat" || records[0][8] != "Size" || records[0][6] != "Email" {
 		t.Errorf("judul kolom = %v", records[0])
 	}
-	if records[1][8] != address || records[1][9] != "XL" || records[1][3] != "Regular" {
+	if records[1][7] != address || records[1][8] != "XL" || records[1][2] != "Regular" {
 		t.Errorf("baris CSV = %v", records[1])
 	}
 	f := openXLSX(t, rows)
-	if v, _ := f.GetCellValue("Peserta", "I2"); v != address {
+	if v, _ := f.GetCellValue("Peserta", "H2"); v != address {
 		t.Errorf("alamat di XLSX = %q", v)
 	}
-	if v, _ := f.GetCellValue("Peserta", "J3"); v != "" {
+	if v, _ := f.GetCellValue("Peserta", "I3"); v != "" {
 		t.Errorf("size tamu di XLSX = %q", v)
 	}
 }

@@ -28,66 +28,81 @@ func TestEvent_IsiBawaan(t *testing.T) {
 	}
 	ev := decode[map[string]any](t, w)
 	want := map[string]any{
-		"title": "No Void Minds Doomsday", "film_title": "Avengers: Doomsday", "capacity": 200.0,
-		"max_guests_vip": 3.0, "is_open": true, "seats_left": 200.0, "waitlisted_attendees": 0.0,
+		"title": "No Void Minds Doomsday", "film_title": "Avengers: Doomsday", "max_guests_vip": 3.0, "is_open": true,
 	}
 	for k, v := range want {
 		if ev[k] != v {
 			t.Errorf("%s = %v, mau %v", k, ev[k], v)
 		}
 	}
+	// Tanpa batas kursi dan daftar tunggu.
+	for _, gone := range []string{"capacity", "seats_left", "waitlisted_attendees"} {
+		if _, ok := ev[gone]; ok {
+			t.Errorf("%s masih dikirim: %s", gone, body)
+		}
+	}
 }
 
-func TestEvent_WaktuUTCDanSisaKursi(t *testing.T) {
+func TestEvent_WaktuUTC(t *testing.T) {
 	a := newAPI(t)
-	a.env.Exec(t, `UPDATE event_config SET capacity = 2, show_at = '2026-12-16 19:00+07', gather_at = '2026-12-16 18:15+07'`)
-	a.mustRegister(p("andi", "andi"))
-	a.mustRegister(p("budi", "budi"))
-	a.mustRegister(p("citra", "citra"))
-
+	a.env.Exec(t, `UPDATE event_config SET show_at = '2026-12-16 19:00+07', gather_at = '2026-12-16 18:15+07'`)
 	ev := decode[map[string]any](t, a.send(http.MethodGet, "/api/event", nil))
 	if ev["show_at"] != "2026-12-16T12:00:00Z" || ev["gather_at"] != "2026-12-16T11:15:00Z" {
 		t.Errorf("waktu bukan UTC: show_at %v, gather_at %v", ev["show_at"], ev["gather_at"])
 	}
-	if ev["seats_left"] != 0.0 || ev["waitlisted_attendees"] != 1.0 {
-		t.Errorf("seats_left %v, waitlisted %v", ev["seats_left"], ev["waitlisted_attendees"])
-	}
-
-	// Kapasitas diturunkan di bawah jumlah terkonfirmasi lewat CLI: tetap 0, tidak negatif.
-	a.env.Exec(t, `UPDATE event_config SET capacity = 1`)
-	ev = decode[map[string]any](t, a.send(http.MethodGet, "/api/event", nil))
-	if ev["seats_left"] != 0.0 {
-		t.Errorf("seats_left = %v setelah kapasitas diturunkan", ev["seats_left"])
-	}
 }
 
-func TestRegistrasi_SoloBaru201(t *testing.T) {
+// Nama dari daftar Regular mendapat tipe Regular ('solo' di database dan API, ditampilkan "Regular").
+func TestRegistrasi_RegularDariDaftar201(t *testing.T) {
 	a := newAPI(t)
-	body := newReg(person{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: "budi_nvm"})
+	a.addRegular("budi_nvm")
+	body := newReg(person{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: "@Budi_NVM"})
 	w := a.register(body)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("status = %d %s", w.Code, w.Body)
 	}
 	res := decode[regResult](t, w)
-	if !codePattern.MatchString(res.Code) || res.Type != "solo" || res.Status != "confirmed" || res.WaitlistPosition != nil {
+	if !codePattern.MatchString(res.Code) || res.Type != "solo" || res.Status != "confirmed" {
 		t.Errorf("hasil = %+v", res)
 	}
 	if strings.Join(res.Attendees, ",") != "Budi Santoso" {
 		t.Errorf("peserta = %v", res.Attendees)
 	}
-	if !strings.Contains(w.Body.String(), `"waitlist_position":null`) {
-		t.Errorf("waitlist_position bukan null: %s", w.Body)
+	if strings.Contains(w.Body.String(), "waitlist") {
+		t.Errorf("respons masih memuat daftar tunggu: %s", w.Body)
 	}
 	n := a.env.QueryInt(t, `SELECT count(*) FROM registrations r JOIN attendees x ON x.registration_id = r.id
-		WHERE r.code = $1 AND r.type = 'solo' AND r.status = 'confirmed' AND r.consent_at IS NOT NULL
+		JOIN invited_accounts i ON i.id = r.invited_account_id
+		WHERE r.code = $1 AND r.type = 'solo' AND r.status = 'confirmed' AND r.consent_at IS NOT NULL AND i.tier = 'regular'
 		AND x.email = 'budi@email.com' AND x.full_name = 'Budi Santoso' AND x.role = 'primary' AND x.position = 0`, res.Code)
 	if n != 1 {
 		t.Errorf("baris di database tidak sesuai (%d)", n)
 	}
 }
 
+// Nama di luar kedua daftar, atau nonaktif, ditolak di cek nama akun dan di pendaftaran.
+func TestRegistrasi_NamaAsingDitolak(t *testing.T) {
+	a := newAPI(t)
+	a.addRegular("nonaktif")
+	a.env.Exec(t, `UPDATE invited_accounts SET is_active = false WHERE account_key = 'nonaktif'`)
+	for _, name := range []string{"orang_asing", "nonaktif"} {
+		e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": name}), http.StatusNotFound, CodeNotInvited)
+		if e.Error.Message != registration.MsgNotInvited || fieldMessage(e, "account_name") != registration.MsgNotInvited {
+			t.Errorf("cek %s = %+v", name, e.Error)
+		}
+		e = expectError(t, a.register(newReg(p("tamu", name))), http.StatusNotFound, CodeNotInvited)
+		if fieldMessage(e, "attendees[0].account_name") != registration.MsgNotInvited {
+			t.Errorf("daftar %s = %+v", name, e.Error)
+		}
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations`); n != 0 {
+		t.Errorf("%d registrasi dari nama asing tersimpan", n)
+	}
+}
+
 func TestRegistrasi_Idempotency201Lalu200(t *testing.T) {
 	a := newAPI(t)
+	a.addRegular("budi")
 	body := newReg(p("budi", "budi"))
 	first := a.register(body)
 	second := a.register(body)
@@ -113,6 +128,7 @@ func TestRegistrasi_Idempotency201Lalu200(t *testing.T) {
 func TestRegistrasi_EmailUnik409(t *testing.T) {
 	a := newAPI(t)
 	a.mustRegister(person{FullName: "Budi", Email: "Budi@Email.com", AccountName: "budi"})
+	a.addRegular("budi2")
 
 	e := expectError(t, a.register(newReg(person{FullName: "Budi Dua", Email: "budi@EMAIL.com", AccountName: "budi2"})),
 		http.StatusConflict, CodeDuplicateEmail)
@@ -180,16 +196,20 @@ func TestRegistrasi_TipeDitentukanServer(t *testing.T) {
 		t.Errorf("hasil = %+v", res)
 	}
 
-	// Field type dari browser diabaikan.
+	// Field type dari browser diabaikan: tipe mengikuti tier nama di daftar.
+	a.addRegular("lainnya", "bukanvip")
 	body := `{"type":"vip","attendees":[{"full_name":"Lain","email":"lain@email.com","account_name":"lainnya","address":"Jl. Merdeka No. 1, Jakarta 10110","size":"M"}],"consent":true,"idempotency_key":"` + newReg().IdempotencyKey + `"}`
 	if w := a.send(http.MethodPost, "/api/registrations", body); w.Code != http.StatusCreated || decode[regResult](t, w).Type != "solo" {
 		t.Errorf("type dari browser dipakai: %d %s", w.Code, w.Body)
 	}
 
-	// Bukan VIP tapi membawa tamu.
-	e := expectError(t, a.register(newReg(p("solo", "bukanvip"), p("tamu2", "tamu2"))), http.StatusUnprocessableEntity, CodeValidation)
-	if fieldMessage(e, "attendees") != "Nama akun ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri." {
+	// Nama Regular membawa tamu: 422, tidak ada yang tersimpan.
+	e := expectError(t, a.register(newReg(p("reguler", "bukanvip"), p("tamu2", "tamu2"))), http.StatusUnprocessableEntity, CodeValidation)
+	if fieldMessage(e, "attendees") != "Nama akun ini ada di daftar Regular, jadi pendaftaran hanya untuk kamu sendiri." {
 		t.Errorf("fields = %+v", e.Error.Fields)
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE email = 'reguler@email.com'`); n != 0 {
+		t.Error("pendaftaran Regular dengan tamu tersimpan")
 	}
 }
 
@@ -216,37 +236,44 @@ func TestRegistrasi_BatasTamuVIP(t *testing.T) {
 	}
 }
 
-// FR-17: rombongan masuk semua atau semua ke daftar tunggu, nomor urut per registrasi.
-func TestRegistrasi_RombonganTidakDipecah(t *testing.T) {
+// Tanpa batas kursi: setiap registrasi langsung terkonfirmasi, berapa pun jumlahnya.
+func TestRegistrasi_SelaluTerkonfirmasi(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipa", "vipb")
-	a.env.Exec(t, `UPDATE event_config SET capacity = 3`)
+	for _, r := range []regResult{
+		a.mustRegister(p("r1", "r1")),
+		a.mustRegister(p("a0", "vipa"), p("a1", "x"), p("a2", "x"), p("a3", "x")),
+		a.mustRegister(p("b0", "vipb"), p("b1", "x")),
+		a.mustRegister(p("r2", "r2")),
+	} {
+		if r.Status != "confirmed" {
+			t.Errorf("registrasi %s = %s", r.Code, r.Status)
+		}
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE status = 'waitlisted'`); n != 0 {
+		t.Errorf("%d registrasi masuk daftar tunggu", n)
+	}
+}
 
-	if r := a.mustRegister(p("solo1", "solo1")); r.Status != "confirmed" {
-		t.Fatalf("solo pertama = %+v", r)
+// Satu nama Regular hanya untuk satu registrasi aktif, sama seperti VIP.
+func TestRegistrasi_NamaRegularSekaliPakai(t *testing.T) {
+	a := newAPI(t)
+	a.addRegular("ujireguler")
+	first := a.mustRegister(p("rani", "ujireguler"))
+	e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "@UjiReguler"}), http.StatusConflict, CodeAccountTaken)
+	if fieldMessage(e, "account_name") != registration.MsgAccountTaken {
+		t.Errorf("cek kedua = %+v", e.Error)
 	}
-	big := a.mustRegister(p("a0", "vipa"), p("a1", "x"), p("a2", "x"))
-	if big.Status != "waitlisted" || big.WaitlistPosition == nil || *big.WaitlistPosition != 1 || len(big.Attendees) != 3 {
-		t.Errorf("rombongan 3 orang di sisa 2 kursi = %+v", big)
-	}
-	if r := a.mustRegister(p("solo2", "solo2")); r.Status != "confirmed" {
-		t.Errorf("solo kedua masih muat = %+v", r)
-	}
-	pair := a.mustRegister(p("b0", "vipb"), p("b1", "x"))
-	if pair.Status != "waitlisted" || *pair.WaitlistPosition != 2 {
-		t.Errorf("rombongan 2 orang di sisa 1 kursi = %+v", pair)
-	}
-	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees x JOIN registrations r ON r.id = x.registration_id WHERE r.status = 'confirmed'`); n != 2 {
-		t.Errorf("%d peserta terkonfirmasi, mau 2", n)
+	expectError(t, a.register(newReg(p("lain", " ujireguler"))), http.StatusConflict, CodeAccountTaken)
+
+	// Kartu bisa dibuka lagi dengan email pendaftarnya, seperti nama VIP.
+	if got := decode[regResult](t, a.lookup("ujireguler", "rani@email.com")); got.Code != first.Code || got.Type != "solo" {
+		t.Errorf("lihat kartu Regular = %+v", got)
 	}
 
-	full := a.mustRegister(p("solo3", "solo3"))
-	if full.Status != "confirmed" {
-		t.Errorf("solo ketiga mengisi kursi terakhir = %+v", full)
-	}
-	last := a.mustRegister(p("solo4", "solo4"))
-	if last.Status != "waitlisted" || *last.WaitlistPosition != 3 {
-		t.Errorf("solo saat penuh = %+v", last)
+	a.cancel(first.Code)
+	if r := a.mustRegister(p("lain", "ujireguler")); r.Type != "solo" {
+		t.Errorf("daftar setelah batal = %+v", r)
 	}
 }
 
@@ -268,7 +295,7 @@ func TestRegistrasi_NamaVIPSekaliPakai(t *testing.T) {
 	}
 
 	a.cancel(first.Code)
-	if w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "ujivip"}); w.Code != http.StatusOK || decode[map[string]string](t, w)["type"] != "vip" {
+	if w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "ujivip"}); w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != "vip" {
 		t.Errorf("cek setelah batal = %d %s", w.Code, w.Body)
 	}
 	if r := a.mustRegister(p("lain", "ujivip")); r.Type != "vip" {
@@ -290,6 +317,7 @@ func TestRegistrasi_RateLimit(t *testing.T) {
 		t.Error("tanpa Retry-After")
 	}
 	// IP lain tidak terpengaruh.
+	a.addRegular("sari")
 	if w := a.register(newReg(p("sari", "sari"))); w.Code != http.StatusCreated {
 		t.Errorf("IP lain = %d", w.Code)
 	}
@@ -297,25 +325,23 @@ func TestRegistrasi_RateLimit(t *testing.T) {
 
 func TestAccountCheck(t *testing.T) {
 	a := newAPI(t)
-	a.addVip("UjiVIP", "nonaktif")
-	a.login()
-	list := decode[struct {
-		Accounts []vipAccountResponse `json:"accounts"`
-	}](t, a.send(http.MethodGet, "/api/admin/vip", nil))
-	for _, acc := range list.Accounts {
-		if acc.AccountName == "nonaktif" {
-			if w := a.send(http.MethodPatch, "/api/admin/vip/"+acc.ID, map[string]bool{"is_active": false}); w.Code != http.StatusNoContent {
-				t.Fatalf("nonaktifkan = %d", w.Code)
-			}
-		}
-	}
-	a.cookie = nil
+	a.addVip("UjiVIP")
+	a.addRegular("UjiReguler")
+	a.env.Exec(t, `UPDATE event_config SET max_guests_vip = 2`)
 
-	cases := map[string]string{"ujivip": "vip", " @UjiVIP ": "vip", "@@ujivip": "vip", "orang lain": "solo", "nonaktif": "solo"}
+	// Tier dari daftar, dan batas tamu hanya untuk VIP.
+	cases := map[string]string{"ujivip": "vip", " @UjiVIP ": "vip", "@@ujivip": "vip", "ujireguler": "regular", "@UJIREGULER": "regular"}
 	for in, want := range cases {
 		w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": in})
-		if w.Code != http.StatusOK || decode[map[string]string](t, w)["type"] != want {
+		got := decode[map[string]any](t, w)
+		if w.Code != http.StatusOK || got["tier"] != want {
 			t.Errorf("%q = %d %s, mau %s", in, w.Code, w.Body, want)
+		}
+		if mg, ok := got["max_guests"]; (want == "vip") != ok || (ok && mg != float64(2)) {
+			t.Errorf("%q max_guests = %v (ada %v)", in, mg, ok)
+		}
+		if _, ok := got["type"]; ok {
+			t.Errorf("%q masih mengirim type: %s", in, w.Body)
 		}
 		if w.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%q tanpa no-store", in)
@@ -333,8 +359,9 @@ func TestAccountCheck(t *testing.T) {
 func TestAccountCheck_RateLimit(t *testing.T) {
 	a := newAPI(t)
 	ip := fromIP("192.0.2.20:1234")
+	// Nama asing pun dihitung, supaya daftar undangan tidak bisa ditebak dengan mencoba nama satu per satu.
 	for i := 1; i <= 20; i++ {
-		if w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "budi"}, ip); w.Code != http.StatusOK {
+		if w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "budi"}, ip); w.Code != http.StatusNotFound {
 			t.Fatalf("cek %d = %d", i, w.Code)
 		}
 	}

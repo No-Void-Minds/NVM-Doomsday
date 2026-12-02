@@ -184,8 +184,8 @@ func TestBukanJSON_415(t *testing.T) {
 		{http.MethodPost, "/api/registrations"},
 		{http.MethodPost, "/api/account-check"},
 		{http.MethodPost, "/api/admin/login"},
-		{http.MethodPost, "/api/admin/vip"},
-		{http.MethodPatch, "/api/admin/vip/7b0c2f3e-9a41-4d2b-8c55-0f6e1a2b3c4d"},
+		{http.MethodPost, "/api/admin/invites"},
+		{http.MethodPatch, "/api/admin/invites/7b0c2f3e-9a41-4d2b-8c55-0f6e1a2b3c4d"},
 	}
 	for _, c := range cases {
 		for _, ct := range []string{"text/plain", "application/x-www-form-urlencoded", ""} {
@@ -252,9 +252,9 @@ func TestAdmin_TanpaSesi401(t *testing.T) {
 		{http.MethodGet, "/api/admin/session"},
 		{http.MethodGet, "/api/admin/summary"},
 		{http.MethodGet, "/api/admin/export?format=csv"},
-		{http.MethodGet, "/api/admin/vip"},
-		{http.MethodPost, "/api/admin/vip"},
-		{http.MethodPatch, "/api/admin/vip/x"},
+		{http.MethodGet, "/api/admin/invites"},
+		{http.MethodPost, "/api/admin/invites"},
+		{http.MethodPatch, "/api/admin/invites/x"},
 	}
 	for _, p := range paths {
 		for name, cookies := range map[string][]*http.Cookie{"tanpa cookie": nil, "kedaluwarsa": {expired}, "secret lain": {forged}} {

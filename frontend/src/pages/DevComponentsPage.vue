@@ -14,18 +14,16 @@ import EventSpecSheet from '@/components/invite/EventSpecSheet.vue'
 import type { RegistrationResult } from '@/api/types'
 import AccessCard from '@/components/invite/AccessCard.vue'
 
-const sampleConfirmed: RegistrationResult = {
+const sampleVip: RegistrationResult = {
   code: 'NVM-DD-ABC234',
   type: 'vip',
   status: 'confirmed',
-  waitlist_position: null,
   attendees: ['Contoh Nama Satu', 'Contoh Nama Dua dengan nama yang cukup panjang'],
 }
-const sampleWaitlisted: RegistrationResult = {
+const sampleRegular: RegistrationResult = {
   code: 'NVM-DD-XYZ789',
   type: 'solo',
-  status: 'waitlisted',
-  waitlist_position: 2,
+  status: 'confirmed',
   attendees: ['Contoh Nama Tiga'],
 }
 const { state: eventState, reload, refresh } = useEvent()
@@ -54,15 +52,12 @@ const loading = ref(false)
 const faq: AccordionItem[] = [
   {
     question: 'Siapa yang boleh daftar?',
-    answer: 'Siapa saja yang membuka halaman ini boleh daftar.',
+    answer:
+      'Affiliator dan tamu yang nama akunnya sudah ada di daftar undangan No Void Minds. Kalau nama akunmu belum terdaftar, hubungi admin NVM.',
   },
   {
     question: 'Ada biayanya?',
     answer: 'Tidak. Formulir ini hanya untuk mendata siapa yang datang.',
-  },
-  {
-    question: 'Kalau 200 kursi sudah penuh?',
-    answer: 'Kamu tetap bisa daftar dan masuk daftar tunggu.',
   },
 ]
 
@@ -163,7 +158,7 @@ function simulateLoading() {
         <div v-else-if="eventState.kind === 'ready'">
           <p class="font-heading text-xl">{{ eventState.event.title }}</p>
           <p class="mt-1 text-fg-muted">
-            {{ eventState.event.seats_left }} dari {{ eventState.event.capacity }} kursi tersisa
+            {{ eventState.event.is_open ? 'Pendaftaran dibuka' : 'Pendaftaran ditutup' }}
           </p>
         </div>
         <div v-else role="alert">
@@ -185,7 +180,7 @@ function simulateLoading() {
       <h2 class="text-2xl">Lembar spesifikasi, data contoh terisi</h2>
       <EventSpecSheet :event="filledSample" />
     </section>
-    <AccessCard :result="sampleConfirmed" :show-at="null" />
-    <AccessCard :result="sampleWaitlisted" show-at="2026-12-16T12:00:00Z" />
+    <AccessCard :result="sampleVip" :show-at="null" />
+    <AccessCard :result="sampleRegular" show-at="2026-12-16T12:00:00Z" />
   </main>
 </template>

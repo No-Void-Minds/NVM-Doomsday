@@ -23,8 +23,6 @@ const capture = useTemplateRef<HTMLDivElement>('capture')
 // Dipanggil halaman setelah pendaftaran berhasil, supaya halaman bergulir ke kartu dan pembaca layar membacakannya.
 defineExpose({ focus: () => heading.value?.focus() })
 
-const confirmed = computed(() => props.result.status === 'confirmed')
-
 const schedule = computed(() => {
   const date = formatDateWIB(props.showAt)
   const time = formatTimeWIB(props.showAt)
@@ -117,10 +115,6 @@ async function copyCode() {
         YOUR ACCESS CODE
       </h1>
       <p class="mt-3 text-pretty text-fg">Simpan kartu ini, tunjukkan kodenya saat hari H</p>
-      <p v-if="!confirmed" class="mt-2 text-sm text-invite-hint">
-        Kamu di daftar tunggu, nomor urut {{ result.waitlist_position }} saat mendaftar. Admin akan
-        menghubungi lewat email kalau ada kursi kosong.
-      </p>
       <p v-if="savedAt" class="mt-2 text-sm text-invite-hint">
         Kartu ini tersimpan di perangkat ini sejak {{ formatDateWIB(savedAt) }}. Kalau statusnya
         berubah, admin mengabari lewat email.
@@ -180,15 +174,13 @@ async function copyCode() {
           <p lang="en" class="text-sm">
             Your presence is <strong><em>required</em></strong>
           </p>
-          <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. -->
+          <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. Tanpa daftar tunggu, kartu yang
+               tampil selalu terkonfirmasi. -->
           <p
             lang="en"
-            class="ml-auto -rotate-[5deg] border-4 border-double px-2 py-0.5 text-xl tracking-wide"
-            :class="
-              confirmed ? 'border-classified text-classified' : 'border-waitlisted text-waitlisted'
-            "
+            class="ml-auto -rotate-[5deg] border-4 border-double border-classified px-2 py-0.5 text-xl tracking-wide text-classified"
           >
-            {{ confirmed ? 'CONFIRMED' : `WAITLISTED #${result.waitlist_position}` }}
+            CONFIRMED
           </p>
         </div>
 

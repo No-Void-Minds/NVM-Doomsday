@@ -99,6 +99,48 @@ func (ns NullClothingSize) Value() (driver.Value, error) {
 	return string(ns.ClothingSize), nil
 }
 
+type InviteTier string
+
+const (
+	InviteTierRegular InviteTier = "regular"
+	InviteTierVip     InviteTier = "vip"
+)
+
+func (e *InviteTier) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InviteTier(s)
+	case string:
+		*e = InviteTier(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InviteTier: %T", src)
+	}
+	return nil
+}
+
+type NullInviteTier struct {
+	InviteTier InviteTier
+	Valid      bool // Valid is true if InviteTier is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInviteTier) Scan(value interface{}) error {
+	if value == nil {
+		ns.InviteTier, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InviteTier.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInviteTier) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InviteTier), nil
+}
+
 type RegistrationStatus string
 
 const (
@@ -208,7 +250,6 @@ type EventConfig struct {
 	GatherAt      *time.Time
 	ShowAt        *time.Time
 	MapUrl        *string
-	Capacity      int32
 	MaxGuestsVip  int16
 	IsOpen        bool
 	UpdatedAt     time.Time
@@ -217,23 +258,24 @@ type EventConfig struct {
 	ExchangeUntil *time.Time
 }
 
-type Registration struct {
-	ID              uuid.UUID
-	Code            string
-	Type            RegistrationType
-	Status          RegistrationStatus
-	IdempotencyKey  uuid.UUID
-	ConsentAt       time.Time
-	CreatedAt       time.Time
-	StatusChangedAt time.Time
-	VipAccountID    *uuid.UUID
-}
-
-type VipAccount struct {
+type InvitedAccount struct {
 	ID          uuid.UUID
 	AccountName string
 	AccountKey  string
 	IsActive    bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Tier        InviteTier
+}
+
+type Registration struct {
+	ID               uuid.UUID
+	Code             string
+	Type             RegistrationType
+	Status           RegistrationStatus
+	IdempotencyKey   uuid.UUID
+	ConsentAt        time.Time
+	CreatedAt        time.Time
+	StatusChangedAt  time.Time
+	InvitedAccountID *uuid.UUID
 }

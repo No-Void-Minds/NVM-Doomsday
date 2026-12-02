@@ -8,8 +8,9 @@ import type {
   RegistrationRequest,
   RegistrationResult,
   AccountCheckResult,
-  VipAddResult,
-  VipAccount,
+  InviteAccount,
+  InviteAddResult,
+  InviteTier,
 } from './types'
 
 // Lebih lama dari waktu wajar pendaftaran di jaringan seluler yang lemah, tapi cukup pendek supaya
@@ -119,10 +120,13 @@ export const api = {
   adminLogout: () => request<void>('/api/admin/logout', { method: 'POST' }),
   adminSession: () => request<void>('/api/admin/session'),
   adminSummary: () => request<AdminSummary>('/api/admin/summary'),
-  adminVipList: () => request<{ accounts: VipAccount[] }>('/api/admin/vip'),
-  adminVipAdd: (names: string[]) => sendJSON<VipAddResult>('/api/admin/vip', { names }),
-  adminVipSetActive: (id: string, active: boolean) =>
-    sendJSON<void>(`/api/admin/vip/${encodeURIComponent(id)}`, { is_active: active }, 'PATCH'),
+  adminInviteList: () => request<{ accounts: InviteAccount[] }>('/api/admin/invites'),
+  adminInviteAdd: (tier: InviteTier, names: string[]) =>
+    sendJSON<InviteAddResult>('/api/admin/invites', { tier, names }),
+  adminInviteSetActive: (id: string, active: boolean) =>
+    sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { is_active: active }, 'PATCH'),
+  adminInviteMove: (id: string, tier: InviteTier) =>
+    sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { tier }, 'PATCH'),
 }
 
 // Unduhan memakai link biasa, bukan fetch, supaya browser menangani file dan nama dari Content-Disposition.
