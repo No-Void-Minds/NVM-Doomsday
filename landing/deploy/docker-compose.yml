@@ -1,0 +1,63 @@
+name: nvm-doomsday-landing
+
+# Bawaan Docker tidak membatasi ukuran log, sedangkan disk VM terbatas.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  landing-backend:
+    build:
+      context: ../backend
+    image: nvm-doomsday-landing-backend:latest
+    env_file: .env
+    environment:
+      HTTP_ADDR: ':8080'
+      CATALOG_PATH: /app/data/catalog.json
+    # Katalog dari folder repo, read-only. Mengganti link Shopee cukup edit file lalu restart, tanpa build ulang.
+    volumes:
+      - ../backend/data/catalog.json:/app/data/catalog.json:ro
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    networks:
+      - landing
+
+  landing-frontend:
+    build:
+      context: ../frontend
+    image: nvm-doomsday-landing-frontend:latest
+    restart: unless-stopped
+    ports:
+      # Hanya cloudflared di VM ini yang perlu menjangkau port ini, bukan LAN.
+      - '127.0.0.1:${LANDING_PORT:-8091}:80'
+    depends_on:
+      - landing-backend
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1/api/health']
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    networks:
+      - landing
+
+networks:
+  # Backend hanya mempercayai X-Forwarded-For dari subnet ini (TRUSTED_PROXIES di .env).
+  landing:
+    ipam:
+      config:
+        - subnet: 172.30.94.0/24
+          # Ditetapkan supaya tidak bergeser. Harus sama dengan set_real_ip_from di frontend/nginx.conf.
+          gateway: 172.30.94.1

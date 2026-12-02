@@ -1,0 +1,110 @@
+# Landing: No Void Minds x Avengers: Doomsday
+
+Satu halaman produk untuk `doomsday.novoidminds.com`. Terpisah dari aplikasi letter di root repo: punya
+backend, frontend, dan docker-compose sendiri. Tidak ada database.
+
+```
+landing/
+  backend/    Go + Gin. Membaca data/catalog.json, melayani /api/catalog dan /go/{slug}
+  frontend/   Vue 3 + Vite + Tailwind v4. Satu halaman, tanpa router
+  deploy/     docker-compose.yml dan contoh .env untuk VM
+```
+
+## Isi katalog: link Shopee dan rundown
+
+Semua isi yang berubah ada di [backend/data/catalog.json](backend/data/catalog.json).
+
+Produk:
+
+```json
+{
+  "slug": "cut-off-tshirt",
+  "category": "limited",
+  "label": "LIMITED",
+  "name": "Cut Off T-Shirt",
+  "variant": "",
+  "image": "/products/limited-cut-off-tshirt.jpg",
+  "shopee_url": "https://shopee.co.id/..."
+}
+```
+
+- `shopee_url` kosong (`""`) berarti kartu tampil dengan tulisan "Coming soon" dan tidak bisa diklik.
+- Isi `shopee_url` dengan link https ke `shopee.co.id`, `s.shopee.co.id`, atau `id.shp.ee`. Domain lain
+  ditolak, supaya `/go/{slug}` tidak bisa dipakai untuk mengalihkan ke situs lain.
+- Browser tidak pernah melihat link Shopee. Kartu menuju `/go/{slug}`, backend mencatat klik di log
+  (waktu, slug, kategori, tanpa IP), lalu mengalihkan ke Shopee.
+- `category` hanya `limited` (grid hijau) atau `retail` (marquee abu-abu). Urutan di file adalah urutan tampil.
+- Gambar baru diletakkan di `frontend/public/products/` (544x544, latar sama dengan kartu), lalu `image`
+  diisi `/products/nama-file.jpg`. Gambar baru butuh build ulang frontend.
+
+Rundown:
+
+```json
+"rundown": [
+  { "time": "18.30", "title": "Open gate" },
+  { "time": "19.00", "title": "Screening" }
+]
+```
+
+Rundown kosong (`[]`) tampil sebagai "SOON".
+
+Server menolak start kalau isi file tidak valid, dan menyebut nomor baris serta alasannya, misalnya:
+
+```
+katalog tidak valid:
+  baris 12: shopee_url "https://tokopedia.com/x" harus kosong atau https ke shopee.co.id, s.shopee.co.id, atau id.shp.ee
+```
+
+Setelah mengubah katalog di server: `docker compose restart landing-backend` (file dibaca saat start, dipasang
+read-only lewat volume, tanpa build ulang). Respons `/api/catalog` disimpan cache browser 60 detik.
+
+## Jalan di laptop
+
+Butuh Go (sesuai `backend/go.mod`) dan Node (sesuai `frontend/package.json`).
+
+```bash
+# Terminal 1: backend di 127.0.0.1:8082
+cd landing/backend
+go run ./cmd/server
+
+# Terminal 2: Vite di 127.0.0.1:5175, /api dan /go diproksi ke 8082
+cd landing/frontend
+npm ci
+npm run dev
+```
+
+Buka http://127.0.0.1:5175. Variabel lingkungan backend ada di [backend/.env.example](backend/.env.example);
+bawaannya sudah cocok untuk laptop, jadi tidak perlu file `.env`.
+
+Font DIN berlisensi berbayar dan tidak ada di repo. Salin manual ke `frontend/public/fonts/din/`
+(DIN-Light, DIN-Regular, DIN-Medium, DIN-Bold dalam woff2, sama dengan letter). Tanpa file itu halaman memakai D-DIN.
+
+## Test
+
+```bash
+./scripts/check.sh              # termasuk gofmt, vet, staticcheck, go test, type check, eslint, prettier, vitest landing
+./scripts/test-landing-e2e.sh   # Playwright Chromium + axe, backend 8082 dan Vite 5175 dijalankan sendiri
+```
+
+E2E memakai katalog uji [frontend/e2e/fixtures/catalog.json](frontend/e2e/fixtures/catalog.json), bukan
+katalog asli. Screenshot cek visual (375x667, 390x844, 1440x900) ke `design-ref/hasil/landing/`:
+
+```bash
+cd landing/frontend && SCREENSHOTS=1 npx playwright test screenshots
+```
+
+## Deploy
+
+```bash
+cd landing/deploy
+cp .env.example .env            # APP_ENV=production, TRUSTED_PROXIES=172.30.94.0/24
+# salin font DIN ke ../frontend/public/fonts/din/ sebelum build
+docker compose up -d --build
+```
+
+- Frontend (Nginx) hanya di `127.0.0.1:${LANDING_PORT:-8091}`. Akses publik lewat Cloudflare Tunnel yang
+  mengarah ke port itu.
+- Network sendiri `172.30.94.0/24` dengan gateway `172.30.94.1`. Nginx hanya mempercayai `CF-Connecting-IP`
+  dari gateway itu, dan backend hanya mempercayai `X-Forwarded-For` dari subnet itu. Kalau subnet diganti,
+  ubah juga `set_real_ip_from` di `frontend/nginx.conf` dan `TRUSTED_PROXIES`.
+- Log klik: `docker compose logs landing-backend | grep "klik produk"`.

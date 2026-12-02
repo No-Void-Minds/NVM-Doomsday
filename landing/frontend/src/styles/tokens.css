@@ -1,0 +1,16 @@
+/* Latar kartu disamakan dengan tepi bawah foto produk (diambil dari pikselnya), supaya sambungan foto
+   dan teks tidak terlihat. Hanya warna di bawah yang boleh dipakai. Rasio kontras dihitung terhadap latar halaman (void)
+   atau terhadap latar kartu tempat teks itu berada, dicatat di docs/laporan-landing.md. */
+@theme {
+  --color-*: initial;
+  --color-void: #0f1315;
+  --color-fg: #f4f4f2;
+  --color-muted: #c4cac9;
+  --color-limited: #475548;
+  --color-retail: #3b3c3e;
+  --color-panel: #383b3d;
+  --color-edge: #8d978f;
+  --color-skeleton: #24292b;
+
+  --font-body: 'DIN', 'D-DIN', system-ui, sans-serif;
+}
