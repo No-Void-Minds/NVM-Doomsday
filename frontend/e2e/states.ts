@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type { APIRequestContext, Page } from '@playwright/test'
 
 import type { TestDb } from './db'
@@ -92,6 +94,20 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await submitAccount(page, 'budi_size')
     await sizeChartButton(page).click()
     await expect(sizeChartDialog(page).getByRole('row')).toHaveCount(6)
+  },
+  // Lihat kartu dari perangkat lain, dengan pesan gagal di bawah kolom email.
+  'lihat-kartu': async ({ page, db, request }) => {
+    // Unik per lebar, karena batas percobaan per nama akun berlaku untuk seluruh proses backend E2E.
+    // Panjang (47 karakter) supaya baris nama akun terkunci diuji di 320px.
+    const vip = `vipku_nama_yang_cukup_panjang_layar_${randomUUID().slice(0, 8)}`
+    await db.addVip(vip)
+    await registerViaApi(request, [person('Vina', vip)])
+    await openInvite(page)
+    await submitAccount(page, vip)
+    await page.getByRole('button', { name: 'Lihat kartu saya' }).click()
+    await page.getByRole('textbox', { name: 'E-mail' }).fill('salah@email.com')
+    await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
+    await expect(page.getByText('Nama akun dan email tidak cocok')).toBeVisible()
   },
   'kartu-akses': async ({ page }) => {
     await openInvite(page)

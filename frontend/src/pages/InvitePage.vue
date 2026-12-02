@@ -125,6 +125,16 @@ const accessCard = useTemplateRef<InstanceType<typeof AccessCard>>('accessCard')
 // sampai tapi jawabannya hilang karena sinyal putus, kiriman ulang mendapat pendaftaran yang sama dari server.
 let attempt: { fingerprint: string; key: string } | null = null
 
+// Setelah mendaftar dan setelah kartu lama ditemukan lewat nama akun dan email: tampil, disimpan di
+// perangkat ini, dan fokus pindah ke judul kartu.
+async function showCard(r: RegistrationResult) {
+  result.value = r
+  restoredAt.value = null
+  storeCard(r)
+  await nextTick()
+  accessCard.value?.focus()
+}
+
 async function onRegister(draft: RegistrationDraft) {
   const fingerprint = JSON.stringify(draft)
   if (attempt === null || attempt.fingerprint !== fingerprint) {
@@ -138,13 +148,9 @@ async function onRegister(draft: RegistrationDraft) {
   submitting.value = false
 
   if (res.ok) {
-    result.value = res.data
-    restoredAt.value = null
-    storeCard(res.data)
     attempt = null
     refresh()
-    await nextTick()
-    accessCard.value?.focus()
+    await showCard(res.data)
     return
   }
 
@@ -311,6 +317,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
               :server-errors="serverErrors"
               :form-error="formError"
               @submit="onRegister"
+              @found="showCard"
             />
           </div>
         </template>

@@ -65,7 +65,7 @@ function textProblem(value: string, max: number, label: string): string | null {
   return null
 }
 
-function emailProblem(email: string): string | null {
+export function emailProblem(email: string): string | null {
   if (email === '') {
     return 'Email wajib diisi.'
   }

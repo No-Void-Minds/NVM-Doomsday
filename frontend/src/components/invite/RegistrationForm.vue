@@ -2,12 +2,20 @@
 import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 
 import { api } from '@/api/client'
-import { SIZES, type AttendeeInput, type EventInfo, type RegistrationType } from '@/api/types'
+import {
+  SIZES,
+  type AttendeeInput,
+  type EventInfo,
+  type RegistrationResult,
+  type RegistrationType,
+} from '@/api/types'
 import InviteField from '@/components/invite/InviteField.vue'
+import LockedAccount from '@/components/invite/LockedAccount.vue'
 import PillButton from '@/components/invite/PillButton.vue'
 import SizeChart from '@/components/invite/SizeChart.vue'
 import {
   cleanAttendee,
+  emailProblem,
   validateAccount,
   validateRegistration,
   type FieldErrors,
@@ -30,7 +38,11 @@ const props = withDefaults(
   }>(),
   { submitting: false, serverErrors: () => ({}), formError: null },
 )
-const emit = defineEmits<{ submit: [draft: RegistrationDraft] }>()
+// found: kartu yang sudah ada ditemukan lewat nama akun dan email, ditampilkan seperti setelah mendaftar.
+const emit = defineEmits<{
+  submit: [draft: RegistrationDraft]
+  found: [result: RegistrationResult]
+}>()
 
 interface PersonDraft {
   key: number
@@ -54,6 +66,14 @@ const accountInput = ref('')
 const accountError = ref<string | null>(null)
 const checking = ref(false)
 const accountField = useTemplateRef<InstanceType<typeof InviteField>>('accountField')
+
+// Lihat kartu saya: hanya ditawarkan saat nama akun sudah terdaftar.
+const taken = ref(false)
+const lookupOpen = ref(false)
+const lookupEmail = ref('')
+const lookupError = ref<string | null>(null)
+const lookingUp = ref(false)
+const lookupField = useTemplateRef<InstanceType<typeof InviteField>>('lookupField')
 
 const primary = reactive(emptyPerson())
 // Alamat dan size hanya milik pendaftar utama, untuk pengiriman merchandise.
@@ -87,6 +107,7 @@ async function checkAccount() {
   if (!res.ok) {
     const field = res.error.fields.find((f) => f.field === 'account_name')
     accountError.value = field?.message ?? res.error.message
+    taken.value = res.error.code === 'account_taken'
     // Kolom masih disabled sampai Vue memperbarui DOM, dan browser mengabaikan fokus ke kolom yang disabled.
     await nextTick()
     accountField.value?.focus()
@@ -101,12 +122,53 @@ async function checkAccount() {
 }
 
 // Kembali ke langkah nama akun. Data yang sudah diketik tetap disimpan, termasuk tamu.
-async function changeAccount(message: string | null = null) {
+async function changeAccount(message: string | null = null, isTaken = false) {
   type.value = null
+  lookupOpen.value = false
+  taken.value = isTaken
   accountError.value = message
   errors.value = {}
   await nextTick()
   accountField.value?.focus()
+}
+
+function onAccountInput() {
+  accountError.value = null
+  taken.value = false
+}
+
+async function openLookup() {
+  lookupOpen.value = true
+  lookupError.value = null
+  await nextTick()
+  lookupField.value?.focus()
+}
+
+async function findCard() {
+  const email = lookupEmail.value.trim().toLowerCase()
+  const problem = emailProblem(email)
+  if (problem) {
+    lookupError.value = problem
+    await nextTick()
+    lookupField.value?.focusError()
+    return
+  }
+
+  lookingUp.value = true
+  lookupError.value = null
+  const res = await api.lookupRegistration(accountInput.value.trim(), email)
+  lookingUp.value = false
+
+  if (res.ok) {
+    emit('found', res.data)
+    return
+  }
+  // 404 dan 429 punya pesan sendiri dari server. Error per kolom (misalnya format) diambil dari kolomnya.
+  const field = res.error.fields.find((f) => f.field === 'email' || f.field === 'account_name')
+  lookupError.value = field?.message ?? res.error.message
+  // Kolom masih disabled sampai Vue memperbarui DOM.
+  await nextTick()
+  lookupField.value?.focusError()
 }
 
 const addGuestButton = useTemplateRef<InstanceType<typeof PillButton>>('addGuest')
@@ -201,9 +263,9 @@ watch(
   () => props.serverErrors,
   (serverErrors) => {
     // Nama VIP keburu dipakai orang lain di antara cek dan kirim. Kolomnya ada di langkah pertama.
-    const taken = serverErrors['attendees[0].account_name']
-    if (taken) {
-      changeAccount(taken)
+    const takenMessage = serverErrors['attendees[0].account_name']
+    if (takenMessage) {
+      changeAccount(takenMessage, true)
       return
     }
     // Admin menonaktifkan nama ini di antara cek dan kirim, jadi server membacanya sebagai Regular.
@@ -250,50 +312,68 @@ function onSubmit() {
     </p>
 
     <form
-      v-if="type === null"
+      v-if="type === null && !lookupOpen"
       class="flex flex-col gap-5"
       novalidate
       @submit.prevent="checkAccount"
     >
-      <InviteField
-        ref="accountField"
-        v-model="accountInput"
-        label="Nama Akun"
-        hint="Tulis persis seperti nama akunmu. Tanda @ di depan boleh ditulis atau tidak"
-        autocomplete="off"
-        :maxlength="50"
-        placeholder="@username"
-        :error="accountError ?? undefined"
-        :disabled="checking"
-        @update:model-value="accountError = null"
-      />
+      <div class="flex flex-col gap-1">
+        <InviteField
+          ref="accountField"
+          v-model="accountInput"
+          label="Nama Akun"
+          hint="Tulis persis seperti nama akunmu. Tanda @ di depan boleh ditulis atau tidak"
+          autocomplete="off"
+          :maxlength="50"
+          placeholder="@username"
+          :error="accountError ?? undefined"
+          :disabled="checking"
+          @update:model-value="onAccountInput"
+        />
+        <!-- Nama akun sudah terdaftar: pemiliknya bisa membuka kartunya lagi, misalnya dari HP lain. -->
+        <button
+          v-if="taken"
+          type="button"
+          class="min-h-11 self-start text-sm font-medium text-fg underline underline-offset-4 hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+          @click="openLookup"
+        >
+          Lihat kartu saya
+        </button>
+      </div>
       <PillButton type="submit" class="self-end" :loading="checking">
         {{ checking ? 'Memeriksa...' : 'Lanjutkan Isi Data' }}
+      </PillButton>
+    </form>
+
+    <form
+      v-else-if="type === null"
+      class="flex flex-col gap-5"
+      novalidate
+      @submit.prevent="findCard"
+    >
+      <LockedAccount :name="accountInput.trim()" @change="changeAccount()" />
+      <InviteField
+        ref="lookupField"
+        v-model="lookupEmail"
+        label="E-mail"
+        type="email"
+        inputmode="email"
+        autocomplete="email"
+        :maxlength="254"
+        hint="Isi email yang kamu pakai waktu mendaftar."
+        :error="lookupError ?? undefined"
+        :disabled="lookingUp"
+        @update:model-value="lookupError = null"
+      />
+      <PillButton type="submit" class="self-end" :loading="lookingUp">
+        {{ lookingUp ? 'Mencari...' : 'Tampilkan Kartu' }}
       </PillButton>
     </form>
 
     <form v-else novalidate @submit.prevent="onSubmit">
       <!-- Satu fieldset disabled mengunci semua kolom dan tombol sekaligus selama pengiriman. -->
       <fieldset :disabled="submitting" class="flex min-w-0 flex-col gap-6">
-        <div class="flex flex-col gap-2">
-          <p class="text-sm font-medium text-fg">Nama Akun</p>
-          <!-- Tampak seperti kolom terkunci dengan tombol di dalamnya. Secara HTML tombolnya tetap terpisah. -->
-          <div
-            class="flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-full border border-fg/70 bg-fg/10 py-0.5 pr-1 pl-5"
-          >
-            <span class="min-w-0 truncate">{{ primary.account_name }}</span>
-            <button
-              type="button"
-              class="min-h-11 shrink-0 rounded-full px-4 text-sm font-bold text-fg underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-              @click="changeAccount()"
-            >
-              Ganti Nama Akun
-            </button>
-          </div>
-          <p class="text-[13px] text-invite-hint">
-            Tulis persis seperti nama akunmu. Tanda @ di depan boleh ditulis atau tidak
-          </p>
-        </div>
+        <LockedAccount :name="primary.account_name" @change="changeAccount()" />
 
         <p v-if="type === 'vip'" class="rounded-3xl border border-fg/40 px-5 py-3 text-sm">
           Nama akun ini ada di daftar VIP. Kamu boleh membawa sampai {{ maxGuests }} tamu.

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
 
 var codePattern = regexp.MustCompile(`^NVM-DD-[A-HJKMNP-Z2-9]{6}$`)
@@ -257,11 +259,11 @@ func TestRegistrasi_NamaVIPSekaliPakai(t *testing.T) {
 	}
 
 	e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "@UjiVIP"}), http.StatusConflict, CodeAccountTaken)
-	if fieldMessage(e, "account_name") != "Nama akun ini sudah terdaftar. Hubungi admin NVM." {
+	if fieldMessage(e, "account_name") != registration.MsgAccountTaken {
 		t.Errorf("cek kedua = %+v", e.Error)
 	}
 	e = expectError(t, a.register(newReg(p("lain", " ujivip"))), http.StatusConflict, CodeAccountTaken)
-	if fieldMessage(e, "attendees[0].account_name") != "Nama akun ini sudah terdaftar. Hubungi admin NVM." {
+	if fieldMessage(e, "attendees[0].account_name") != registration.MsgAccountTaken {
 		t.Errorf("daftar kedua = %+v", e.Error)
 	}
 

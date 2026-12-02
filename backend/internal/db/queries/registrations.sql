@@ -50,3 +50,20 @@ WHERE r.status = 'waitlisted'
 GROUP BY r.id, r.code, r.created_at
 ORDER BY r.created_at, r.id
 LIMIT 1;
+
+-- name: LookupRegistration :one
+-- Lihat kartu dari perangkat lain. Satu query yang sama untuk cocok dan tidak cocok, termasuk nama peserta
+-- dan nomor daftar tunggu, supaya waktu respons tidak membocorkan email mana yang terdaftar.
+-- Email aktif unik (attendees_email_active_key), jadi paling banyak satu baris. Nama akun dicocokkan di Go
+-- dengan NormalizeAccount, sama seperti saat mendaftar.
+SELECT
+    r.code,
+    r.type,
+    r.status,
+    p.account_name,
+    (SELECT array_agg(x.full_name ORDER BY x.position) FROM attendees x WHERE x.registration_id = r.id)::text[] AS names,
+    (SELECT count(*) FROM registrations w
+     WHERE w.status = 'waitlisted' AND (w.created_at, w.id) <= (r.created_at, r.id)) AS waitlist_position
+FROM attendees p
+JOIN registrations r ON r.id = p.registration_id
+WHERE p.email = @email AND p.position = 0 AND p.is_active AND r.status <> 'cancelled';

@@ -110,6 +110,11 @@ export const api = {
   checkAccount: (accountName: string) =>
     sendJSON<AccountCheckResult>('/api/account-check', { account_name: accountName }),
   register: (req: RegistrationRequest) => sendJSON<RegistrationResult>('/api/registrations', req),
+  lookupRegistration: (accountName: string, email: string) =>
+    sendJSON<RegistrationResult>('/api/registrations/lookup', {
+      account_name: accountName,
+      email,
+    }),
   adminLogin: (password: string) => sendJSON<void>('/api/admin/login', { password }),
   adminLogout: () => request<void>('/api/admin/logout', { method: 'POST' }),
   adminSession: () => request<void>('/api/admin/session'),

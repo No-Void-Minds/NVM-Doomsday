@@ -77,19 +77,23 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 			status = http.StatusOK
 		}
 
-		var pos *int64
-		if res.Status == sqlc.RegistrationStatusWaitlisted {
-			p := res.WaitlistPosition
-			pos = &p
-		}
+		c.JSON(status, toRegistrationResponse(res))
+	}
+}
 
-		c.JSON(status, registrationResponse{
-			Code:             res.Code,
-			Type:             string(res.Type),
-			Status:           string(res.Status),
-			WaitlistPosition: pos,
-			Attendees:        res.Names,
-		})
+// Dipakai juga oleh lookup, supaya kartu yang dibuka lagi persis sama dengan setelah mendaftar.
+func toRegistrationResponse(res registration.Result) registrationResponse {
+	var pos *int64
+	if res.Status == sqlc.RegistrationStatusWaitlisted {
+		p := res.WaitlistPosition
+		pos = &p
+	}
+	return registrationResponse{
+		Code:             res.Code,
+		Type:             string(res.Type),
+		Status:           string(res.Status),
+		WaitlistPosition: pos,
+		Attendees:        res.Names,
 	}
 }
 

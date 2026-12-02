@@ -30,7 +30,9 @@ const describedBy = computed(
 )
 
 const input = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>('input')
-defineExpose({ focus: () => input.value?.focus() })
+const errorEl = useTemplateRef<HTMLParagraphElement>('errorEl')
+// focusError: untuk kegagalan dari server, supaya pembaca layar langsung membacakan pesannya.
+defineExpose({ focus: () => input.value?.focus(), focusError: () => errorEl.value?.focus() })
 
 // Garis putih 70% di latar hijau gelap sekitar 5:1, di atas batas 3:1 untuk batas kolom.
 const fieldClass =
@@ -76,7 +78,13 @@ const fieldClass =
       :class="[fieldClass, error ? 'border-error' : 'border-fg/70']"
     />
     <p v-if="hint" :id="hintId" class="text-[13px] text-invite-hint">{{ hint }}</p>
-    <p v-if="error" :id="errorId" class="flex items-start gap-1.5 text-sm text-error">
+    <p
+      v-if="error"
+      :id="errorId"
+      ref="errorEl"
+      tabindex="-1"
+      class="flex items-start gap-1.5 text-sm text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+    >
       <svg class="mt-0.5 size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5" />
         <path d="M8 4.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />

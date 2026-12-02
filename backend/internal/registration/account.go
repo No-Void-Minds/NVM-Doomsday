@@ -14,8 +14,8 @@ import (
 // ErrAccountTaken: nama akun VIP sudah dipakai registrasi lain yang belum batal.
 var ErrAccountTaken = errors.New("nama akun VIP sudah dipakai")
 
-// Dipakai API dan nanti frontend. Kontak admin menyusul setelah NVM memutuskannya.
-const MsgAccountTaken = "Nama akun ini sudah terdaftar. Hubungi admin NVM."
+// Dipakai API dan frontend. Pemilik akun bisa melihat kartunya lagi lewat /api/registrations/lookup.
+const MsgAccountTaken = "Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar."
 
 // NormalizeAccount menghasilkan kunci pencocokan daftar VIP. Harus selaras dengan CHECK
 // vip_accounts.account_key di migrasi 0004 dan normalizeAccount di frontend.

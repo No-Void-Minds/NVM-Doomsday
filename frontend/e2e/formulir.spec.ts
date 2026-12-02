@@ -21,7 +21,8 @@ import {
 import { BASE_URL } from './env'
 
 const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
-const TAKEN = 'Nama akun ini sudah terdaftar. Hubungi admin NVM.'
+const TAKEN =
+  'Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar.'
 const NOT_VIP = 'Nama akun ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri.'
 const MSG_ADDRESS = 'Isi alamat lengkap untuk pengiriman merchandise.'
 const MSG_SIZE = 'Pilih size badan.'

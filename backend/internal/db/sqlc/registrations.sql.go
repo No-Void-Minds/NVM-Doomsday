@@ -209,6 +209,47 @@ func (q *Queries) ListAttendees(ctx context.Context, registrationID uuid.UUID) (
 	return items, nil
 }
 
+const lookupRegistration = `-- name: LookupRegistration :one
+SELECT
+    r.code,
+    r.type,
+    r.status,
+    p.account_name,
+    (SELECT array_agg(x.full_name ORDER BY x.position) FROM attendees x WHERE x.registration_id = r.id)::text[] AS names,
+    (SELECT count(*) FROM registrations w
+     WHERE w.status = 'waitlisted' AND (w.created_at, w.id) <= (r.created_at, r.id)) AS waitlist_position
+FROM attendees p
+JOIN registrations r ON r.id = p.registration_id
+WHERE p.email = $1 AND p.position = 0 AND p.is_active AND r.status <> 'cancelled'
+`
+
+type LookupRegistrationRow struct {
+	Code             string
+	Type             RegistrationType
+	Status           RegistrationStatus
+	AccountName      string
+	Names            []string
+	WaitlistPosition int64
+}
+
+// Lihat kartu dari perangkat lain. Satu query yang sama untuk cocok dan tidak cocok, termasuk nama peserta
+// dan nomor daftar tunggu, supaya waktu respons tidak membocorkan email mana yang terdaftar.
+// Email aktif unik (attendees_email_active_key), jadi paling banyak satu baris. Nama akun dicocokkan di Go
+// dengan NormalizeAccount, sama seperti saat mendaftar.
+func (q *Queries) LookupRegistration(ctx context.Context, email string) (LookupRegistrationRow, error) {
+	row := q.db.QueryRow(ctx, lookupRegistration, email)
+	var i LookupRegistrationRow
+	err := row.Scan(
+		&i.Code,
+		&i.Type,
+		&i.Status,
+		&i.AccountName,
+		&i.Names,
+		&i.WaitlistPosition,
+	)
+	return i, err
+}
+
 const updateAttendee = `-- name: UpdateAttendee :one
 UPDATE attendees
 SET full_name = $1, email = $2, account_name = $3,
