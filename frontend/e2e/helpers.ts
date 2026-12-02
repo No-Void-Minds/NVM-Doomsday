@@ -144,3 +144,6 @@ export const miniLetterButton = (page: Page) =>
   page.getByRole('button', { name: 'Read full letter' }).and(page.locator('[tabindex="-1"]'))
 export const acceptButton = (page: Page) => page.getByRole('button', { name: 'Accept' })
 export const letterDialog = (page: Page) => page.getByRole('dialog', { name: 'Full letter' })
+
+export const sizeChartButton = (page: Page) => page.getByRole('button', { name: 'Size chart' })
+export const sizeChartDialog = (page: Page) => page.getByRole('dialog', { name: 'Regular T-Shirt' })

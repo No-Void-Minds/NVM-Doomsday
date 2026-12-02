@@ -12,6 +12,8 @@ import {
   primaryGroup,
   registerSolo,
   registerViaApi,
+  sizeChartButton,
+  sizeChartDialog,
   submitAccount,
   submitRegistration,
   withShipping,
@@ -331,4 +333,59 @@ test('daftarkan orang lain memakai formulir baru', async ({ page }) => {
   await expect(accountField(page)).toBeFocused()
   await registerSolo(page, person('Sari'))
   await expect(page.getByText('Sari', { exact: true })).toBeVisible()
+})
+
+test('Size chart di Regular: dialog berisi 5 ukuran, Escape dan Tutup mengembalikan fokus', async ({
+  page,
+}) => {
+  await openInvite(page)
+  await submitAccount(page, 'budi_size')
+  await expect(sizeChartButton(page)).toHaveCount(1)
+  await expect(primaryGroup(page).getByRole('button', { name: 'Size chart' })).toBeVisible()
+
+  const dialog = sizeChartDialog(page)
+  await sizeChartButton(page).click()
+  await expect(dialog).toBeVisible()
+  await expect(
+    dialog.getByRole('table', { name: 'Panduan ukuran Regular T-Shirt dalam sentimeter' }),
+  ).toBeVisible()
+  // Baris isi saja: baris header tidak punya rowheader.
+  const body = dialog.getByRole('row').filter({ has: page.getByRole('rowheader') })
+  await expect(body).toHaveCount(5)
+  await expect(body.first()).toHaveText(/S\s*48\s*65\s*21\s*di bawah 160/)
+  await expect(body.last()).toHaveText(/XXL\s*60\s*77\s*25\s*di atas 190/)
+  await expect(dialog.getByRole('columnheader')).toHaveText([
+    'Ukuran',
+    'Lebar Badan',
+    'Panjang Badan',
+    'Panjang Lengan',
+    'Rekomendasi Tinggi',
+  ])
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(sizeChartButton(page)).toBeFocused()
+
+  // Dua tombol bernama Tutup: X di pojok dan teks di bawah.
+  for (const pick of ['first', 'last'] as const) {
+    await sizeChartButton(page).click()
+    await dialog.getByRole('button', { name: 'Tutup', exact: true })[pick]().click()
+    await expect(dialog).toBeHidden()
+    await expect(sizeChartButton(page)).toBeFocused()
+  }
+})
+
+test('Size chart di VIP hanya untuk pendaftar utama, tidak di tamu', async ({ page, db }) => {
+  await db.addVip('vipku')
+  await openInvite(page)
+  await submitAccount(page, 'vipku')
+  await addGuestButton(page).click()
+  await addGuestButton(page).click()
+  await expect(sizeChartButton(page)).toHaveCount(1)
+  await expect(primaryGroup(page).getByRole('button', { name: 'Size chart' })).toBeVisible()
+  for (const n of [1, 2]) {
+    await expect(guestGroup(page, n).getByRole('button', { name: 'Size chart' })).toHaveCount(0)
+  }
+  await primaryGroup(page).getByRole('button', { name: 'Size chart' }).click()
+  await expect(sizeChartDialog(page)).toBeVisible()
 })

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import AnimImage from '@/components/AnimImage.vue'
 import HeroVideo from '@/components/HeroVideo.vue'
+import PhotoCarousel from '@/components/PhotoCarousel.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import RetailReleases from '@/components/RetailReleases.vue'
 import RundownPanel from '@/components/RundownPanel.vue'
@@ -41,14 +42,15 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
     <div
       class="relative z-10 mx-auto -mt-28 flex max-w-[35rem] flex-col gap-5 px-6 text-[0.95rem] text-muted sm:-mt-40"
     >
-      <!-- Logo menumpuk di bagian bawah hero yang sudah memudar, rata kiri dengan teks pembuka. -->
-      <AnimImage
-        name="logo-avengers-doomsday"
+      <!-- Logo resmi berlisensi: tampil apa adanya, tanpa animasi, filter, atau bayangan. Keterbacaan di atas
+           video diurus gradasi gelap di bawah hero, bukan efek di logonya. -->
+      <img
+        src="/media/avengers-doomsday-logo.png"
         alt="Avengers: Doomsday"
-        :width="560"
-        :height="227"
-        eager
-        class="mb-2 w-[62%]"
+        width="935"
+        height="526"
+        fetchpriority="high"
+        class="mb-2 h-auto w-[62%]"
       />
       <p>
         The world is changing. The stakes have never been higher. And when everything comes down to
@@ -111,16 +113,9 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
       </ul>
     </section>
 
-    <div class="mx-auto mt-10 max-w-[35rem] px-4 min-[900px]:max-w-[52.5rem]">
-      <img
-        src="/media/banner.jpg"
-        alt="Model memakai jaket DOOM di tengah kota yang hancur"
-        width="1364"
-        height="512"
-        loading="lazy"
-        decoding="async"
-        class="w-full rounded-xl"
-      />
+    <!-- Selebar kolom teks, juga di desktop: foto 4:5 selebar grid produk terlalu tinggi untuk layar. -->
+    <div class="mx-auto mt-10 max-w-[35rem] px-4">
+      <PhotoCarousel />
     </div>
 
     <template v-if="catalog">

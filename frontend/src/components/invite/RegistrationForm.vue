@@ -5,6 +5,7 @@ import { api } from '@/api/client'
 import { SIZES, type AttendeeInput, type EventInfo, type RegistrationType } from '@/api/types'
 import InviteField from '@/components/invite/InviteField.vue'
 import PillButton from '@/components/invite/PillButton.vue'
+import SizeChart from '@/components/invite/SizeChart.vue'
 import {
   cleanAttendee,
   validateAccount,
@@ -331,13 +332,19 @@ function onSubmit() {
 
           <!-- Radio bawaan browser, supaya tombol panah langsung berpindah pilihan tanpa kode tambahan. -->
           <fieldset
-            class="flex min-w-0 flex-col gap-3"
+            class="min-w-0"
             :aria-describedby="errors['attendees[0].size'] ? sizeErrorId : undefined"
           >
-            <legend class="mb-3 text-sm font-medium">
-              Size Badan<span aria-hidden="true">*</span>
+            <!-- Legend dan tombol Size chart berdampingan lewat float. Tombol di luar legend supaya tidak ikut
+                 menjadi nama grup radio, dan baris radio mulai di bawah keduanya (clear) supaya area ketuknya
+                 tidak bertumpuk. Hanya pendaftar utama yang memilih size. -->
+            <legend class="float-left flex min-h-11 items-center text-sm font-medium">
+              <span>Size Badan<span aria-hidden="true">*</span></span>
             </legend>
-            <div class="flex flex-wrap gap-2">
+            <div class="float-right">
+              <SizeChart />
+            </div>
+            <div class="clear-both flex flex-wrap gap-2 pt-1">
               <label
                 v-for="s in SIZES"
                 :key="s"
@@ -356,7 +363,7 @@ function onSubmit() {
                 {{ s }}
               </label>
             </div>
-            <p v-if="errors['attendees[0].size']" :id="sizeErrorId" class="text-sm text-error">
+            <p v-if="errors['attendees[0].size']" :id="sizeErrorId" class="mt-3 text-sm text-error">
               {{ errors['attendees[0].size'] }}
             </p>
           </fieldset>

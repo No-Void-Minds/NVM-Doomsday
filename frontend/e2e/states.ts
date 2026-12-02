@@ -15,6 +15,8 @@ import {
   primaryGroup,
   registerSolo,
   registerViaApi,
+  sizeChartButton,
+  sizeChartDialog,
   submitAccount,
   withShipping,
 } from './helpers'
@@ -82,6 +84,14 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await fillPerson(primaryGroup(page), withShipping(person('Vina')))
     await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
     await expect(page.getByText(/Ada \d+ isian yang perlu dicek\./)).toBeVisible()
+  },
+  // Tabel size di 320px: harus muat, atau hanya tabelnya yang bergeser.
+  'size-chart': async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openInvite(page)
+    await submitAccount(page, 'budi_size')
+    await sizeChartButton(page).click()
+    await expect(sizeChartDialog(page).getByRole('row')).toHaveCount(6)
   },
   'kartu-akses': async ({ page }) => {
     await openInvite(page)

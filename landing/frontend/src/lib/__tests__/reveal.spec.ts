@@ -15,7 +15,7 @@ class FakeObserver {
   disconnect = disconnect
 }
 
-function mountWith(opts: { eager?: boolean; reducedMotion?: boolean } = {}) {
+function mountWith(opts: { reducedMotion?: boolean } = {}) {
   let state!: ReturnType<typeof useReveal>
   const Comp = defineComponent(() => {
     const el = ref<HTMLElement | null>(null)
@@ -48,20 +48,11 @@ describe('useReveal', () => {
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
-  it('eager: langsung WebP tanpa menunggu terlihat', () => {
-    vi.stubGlobal('IntersectionObserver', FakeObserver)
-    const { state } = mountWith({ eager: true })
-    expect(state.src.value).toBe('/media/anim/heading-rundown.webp')
-    expect(state.shown.value).toBe(true)
-  })
-
   it('gerak dikurangi: langsung PNG, terlihat, tanpa animasi', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver)
-    for (const eager of [false, true]) {
-      const { state } = mountWith({ eager, reducedMotion: true })
-      expect(state.src.value).toBe('/media/anim/heading-rundown.png')
-      expect(state.shown.value).toBe(true)
-    }
+    const { state } = mountWith({ reducedMotion: true })
+    expect(state.src.value).toBe('/media/anim/heading-rundown.png')
+    expect(state.shown.value).toBe(true)
   })
 
   it('tanpa IntersectionObserver: langsung WebP', () => {

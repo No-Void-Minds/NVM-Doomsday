@@ -156,3 +156,36 @@ Foto produk transparan:
 
 Hasil: `check.sh` lulus (letter Vitest 113 + 2 dilewati, landing Go semua lulus, landing Vitest 10).
 `test-landing-e2e.sh` 17 lulus, 3 dilewati (screenshot opt-in).
+
+## Tambahan 2 Desember 2026 (sore)
+
+Logo resmi:
+
+- Logo neon `media/anim/logo-avengers-doomsday.{webp,png}` dihapus. Logo resmi disalin apa adanya (byte sama) dari
+  letter ke `media/avengers-doomsday-logo.png`, dipasang sebagai `<img>` diam 935x526 dengan fetchpriority high,
+  tanpa filter atau efek. Opsi `eager` di `useReveal` dan `AnimImage` ikut dihapus karena tidak dipakai lagi.
+
+Carousel photoshoot (menggantikan banner, `media/banner.jpg` dihapus, og:image ke `photoshoot-01.webp`):
+
+- Logika indeks dan autoplay di `src/lib/carousel.ts` (Vitest dengan fake timers), komponen `PhotoCarousel.vue`.
+- Scroll-snap bawaan untuk geser, autoplay 5 detik, ditahan saat hover, fokus keyboard, sentuhan, di luar layar,
+  dan tab tidak aktif. Tombol jeda karena WCAG 2.2.2. Gerak dikurangi: tanpa autoplay dan tanpa tombol jeda.
+- Keputusan: 9 bulatan x 44px ditambah tombol jeda butuh 440px, kolom di 320px hanya 288px. Tinggi area ketuk
+  bulatan tetap 44px, lebarnya menyesuaikan (minimal 24px sesuai WCAG 2.5.8, sekitar 27px di 320px), dan 44px
+  penuh di layar yang cukup lebar. Test ukuran ketuk landing memakai batas lebar 24px khusus untuk bulatan ini.
+- Di desktop carousel selebar kolom banner lama (840px), jadi foto 4:5 setinggi sekitar 1050px.
+
+Letter, size chart: `SizeChart.vue` (tombol dan dialog), dipasang di `RegistrationForm.vue` di samping legend
+Size Badan lewat float, supaya area ketuknya tidak menimpa baris radio. Tabel di 320px digeser di dalam
+pembungkusnya sendiri. Kontras: teks hijau tua di #dedede 8.43, catatan miring #4a6760 di #dedede 4.59,
+baris belang 7.28, header #e8ebef di #1a1c20 di atas 15.
+
+Hasil: `check.sh` lulus (letter Vitest 113 + 2 dilewati, landing Vitest 18). `test-e2e.sh` 127 lulus.
+`test-landing-e2e.sh` 23 lulus, 3 dilewati (screenshot opt-in).
+
+Penyesuaian carousel: di bawah 440px bulatan hanya penanda (aria-hidden), navigasi lewat tombol "Foto sebelumnya"
+dan "Foto berikutnya" 44x44, dengan teks aria-live yang hanya berubah saat pengunjung sendiri memindah foto. Mulai
+440px bulatan kembali jadi tombol 44x44 dan panah disembunyikan (9 bulatan, jeda, dan dua panah butuh 528px). Baris
+kontrol selebar kolom termasuk gutter. Carousel di desktop maksimal 560px, di tengah. Pengecualian 24px untuk
+bulatan dihapus: semua kontrol 44x44 di semua lebar. Hasil: `check.sh` lulus, `test-landing-e2e.sh` 27 lulus,
+3 dilewati.

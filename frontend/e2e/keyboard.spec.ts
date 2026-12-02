@@ -63,7 +63,12 @@ test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({
   await expect(primary.getByRole('textbox', { name: 'Alamat Pengiriman' })).toBeFocused()
   await page.keyboard.type('Jl. Merdeka No. 1, Jakarta 10110')
 
-  // Grup radio: Tab masuk ke pilihan pertama, panah berpindah pilihan, Space memilih.
+  // Tombol Size chart ada sebelum radio, lalu grup radio: Tab masuk ke pilihan pertama, panah berpindah
+  // pilihan, Space memilih.
+  await page.keyboard.press('Tab')
+  const sizeChart = primary.getByRole('button', { name: 'Size chart' })
+  await expect(sizeChart).toBeFocused()
+  await expectFocusRing(sizeChart)
   await page.keyboard.press('Tab')
   const sizeS = primary.getByRole('radio', { name: 'S', exact: true })
   await expect(sizeS).toBeFocused()

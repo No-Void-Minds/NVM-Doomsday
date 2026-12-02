@@ -6,13 +6,13 @@ import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 export function useReveal(
   target: Ref<HTMLElement | null>,
   name: string,
-  opts: { eager?: boolean; reducedMotion?: boolean } = {},
+  opts: { reducedMotion?: boolean } = {},
 ) {
   const still = `/media/anim/${name}.png`
   const animated = `/media/anim/${name}.webp`
 
   const noObserver = typeof IntersectionObserver === 'undefined'
-  const immediate = opts.reducedMotion || opts.eager || noObserver
+  const immediate = opts.reducedMotion || noObserver
   const src = ref(opts.reducedMotion ? still : immediate ? animated : still)
   const shown = ref(immediate)
 
