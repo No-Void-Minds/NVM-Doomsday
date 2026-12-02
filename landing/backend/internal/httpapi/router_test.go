@@ -17,10 +17,10 @@ import (
 func testCatalog() catalog.Catalog {
 	return catalog.Catalog{
 		Products: []catalog.Product{
-			{Slug: "doom", Category: "retail", Name: "DOOM", Image: "/products/retail-doom.jpg", ShopeeURL: "https://shopee.co.id/doom"},
-			{Slug: "mask", Category: "retail", Name: "MASK", Image: "/products/retail-mask.jpg"},
+			{Slug: "doom", Category: "retail", Name: "DOOM", Image: "/products/retail-doom.webp", ShopeeURL: "https://shopee.co.id/doom"},
+			{Slug: "mask", Category: "retail", Name: "MASK", Image: "/products/retail-mask.webp"},
 			// Tidak mungkin lolos Parse, tapi dicek juga di handler.
-			{Slug: "jahat", Category: "retail", Name: "X", Image: "/products/x.jpg", ShopeeURL: "https://evil.com/x"},
+			{Slug: "jahat", Category: "retail", Name: "X", Image: "/products/x.webp", ShopeeURL: "https://evil.com/x"},
 		},
 		Rundown: []catalog.RundownItem{{Time: "19.00", Title: "Open gate"}},
 	}

@@ -23,7 +23,7 @@ Produk:
   "label": "LIMITED",
   "name": "Cut Off T-Shirt",
   "variant": "",
-  "image": "/products/limited-cut-off-tshirt.jpg",
+  "image": "/products/limited-cut-off-tshirt.webp",
   "shopee_url": "https://shopee.co.id/..."
 }
 ```
@@ -34,8 +34,8 @@ Produk:
 - Browser tidak pernah melihat link Shopee. Kartu menuju `/go/{slug}`, backend mencatat klik di log
   (waktu, slug, kategori, tanpa IP), lalu mengalihkan ke Shopee.
 - `category` hanya `limited` (grid hijau) atau `retail` (marquee abu-abu). Urutan di file adalah urutan tampil.
-- Gambar baru diletakkan di `frontend/public/products/` (544x544, latar sama dengan kartu), lalu `image`
-  diisi `/products/nama-file.jpg`. Gambar baru butuh build ulang frontend.
+- Gambar baru diletakkan di `frontend/public/products/` (625x625, latar transparan, webp; jpg dan png juga diterima), lalu `image`
+  diisi `/products/nama-file.webp`. Gambar baru butuh build ulang frontend.
 
 Rundown:
 

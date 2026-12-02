@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AnimImage from '@/components/AnimImage.vue'
 import type { RundownItem } from '@/lib/catalog'
 
 defineProps<{ items: RundownItem[] }>()
@@ -9,7 +10,15 @@ defineProps<{ items: RundownItem[] }>()
     aria-labelledby="rundown-title"
     class="rounded-[2rem] border border-edge bg-panel px-6 pt-5 pb-8"
   >
-    <h2 id="rundown-title" class="text-center text-lg font-medium tracking-wide">RUNDOWN</h2>
+    <h2 id="rundown-title" class="flex justify-center">
+      <AnimImage
+        name="heading-rundown"
+        alt="Rundown"
+        :width="500"
+        :height="60"
+        class="w-[200px] lg:w-[250px]"
+      />
+    </h2>
     <ol v-if="items.length" class="mt-6 flex flex-col">
       <li
         v-for="(item, i) in items"

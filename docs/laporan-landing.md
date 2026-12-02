@@ -19,7 +19,7 @@ Tanggal: 1 Desember 2026. Tidak ada commit, push, reset, atau checkout.
 
 ## 2. Struktur folder landing
 
-```
+```text
 landing/
   README.md                 cara isi katalog, jalan lokal, test, deploy
   backend/
@@ -62,18 +62,18 @@ Tidak ada port (8081, 5174, 8082, 5175) yang terpakai saat test, jadi tidak ada 
 | void | #0f1315 | latar halaman |
 | fg | #f4f4f2 | teks utama |
 | muted | #c4cac9 | teks pembuka, varian, Coming soon, judul rundown |
-| limited | #475548 | kartu limited (diambil dari piksel tepi bawah foto) |
-| retail | #3b3c3e | kartu dan pita retail (diambil dari piksel foto) |
-| panel | #383b3d | panel rundown |
+| limited-top, limited | #485849 ke #415143 | gradasi kartu limited (piksel referensi opt1 dan opt2) |
+| retail-top, retail | #3b3e3f ke #343738 | gradasi kartu retail (piksel referensi opt2) |
+| panel | #383b3d | panel rundown dan pita marquee (referensi #373a3c) |
 | edge | #8d978f | garis tepi kartu, panel, tombol |
 | skeleton | #24292b | kerangka saat memuat |
 
 | Pasangan | Rasio |
 | --- | --- |
-| fg di void / limited / retail / panel | 16.96 / 7.17 / 10.03 / 10.25 |
-| muted di void / limited / retail / panel | 11.24 / 4.75 / 6.0 / 6.1 |
+| fg di void / limited (bagian terang) / retail (bagian terang) / panel | 16.96 / 6.89 / 9.80 / 10.25 |
+| muted di void / limited (bagian terang) / retail (bagian terang) / panel | 11.24 / 4.57 / 6.49 / 6.1 |
 | edge di void (batas kartu dan tombol terhadap halaman) | 6.19 |
-| edge di retail / panel | 3.66 / 3.74 |
+| edge di retail (bagian terang) / panel | 3.57 / 3.74 |
 
 axe tidak menemukan pelanggaran di 320, 375, 768, 1024, dan 1440 px, baik tampilan marquee maupun grid.
 
@@ -85,8 +85,6 @@ axe tidak menemukan pelanggaran di 320, 375, 768, 1024, dan 1440 px, baik tampil
   Shopee" dan "Doom Charcoal - OVZ di Shopee", bukan hanya "{nama} di Shopee". Dengan aria-label "{nama} di
   Shopee", axe melaporkan `label-content-name-mismatch` (teks yang terlihat harus bagian dari nama).
 - Panah keluar di pojok kartu berlink dan tulisan "Coming soon" tidak ada di desain; ditambahkan sesuai brief.
-- Foto produk punya vignette (bagian atas sedikit lebih terang dari tepi bawah). Warna kartu disamakan dengan
-  tepi bawah, jadi sambungan foto dan teks hampir tidak terlihat, tapi tepi atas foto masih sedikit beda.
 - Panel rundown kosong di desain tinggi. Di sini pendek dengan "SOON", sesuai brief.
 - Kartu di dalam marquee tanpa bingkai sendiri (mengikuti opt1); di grid memakai bingkai (mengikuti opt2).
 - Desktop: hero maksimal 960 px dengan sisi memudar, kolom teks dan rundown 560 px, grid produk 840 px
@@ -131,3 +129,30 @@ cd landing/frontend && npm ci && npm run dev        # http://127.0.0.1:5175
 ```
 
 Detail lengkap di `landing/README.md`.
+
+## Tambahan 2 Desember 2026
+
+Animasi desainer (`public/media/anim/`):
+
+- Composable `src/lib/reveal.ts` (`useReveal`) dipakai lewat komponen kecil `AnimImage.vue` untuk kelima animasi.
+  Sebelum terlihat: PNG dengan opacity 0 dan width/height tetap. Saat pertama terlihat: WebP dan opacity 1,
+  sekali saja. Gerak dikurangi: PNG langsung. Tanpa IntersectionObserver: WebP langsung.
+- Judul section sekarang h2 berisi gambar: "Our Limited Release", "Our Retail Release", "Rundown", lebar 200 px
+  di HP dan 250 px mulai lg.
+- Logo Avengers (eager, fetchpriority high) menumpuk di bagian bawah hero, rata kiri dengan teks, 62% lebar
+  kolom. Tidak ada referensi baru untuk logo ini, jadi posisinya tafsiran saya dari brief.
+- Footer memakai `logo-nvm`. `public/brand/nvm-logo.png` dihapus karena tidak dipakai lagi, dan `brand` dibuang
+  dari location cache di nginx.conf.
+- Spec screenshot menggulir ke tiap animasi dan menunggu 5 detik sebelum memotret. Jeda tetap hanya ada di spec
+  opt-in ini, tidak di test.
+
+Foto produk transparan:
+
+- 13 file .jpg di `public/products/` dihapus. Katalog dan fixture memakai .webp (625x625).
+- Validasi katalog menerima .jpg, .png, .webp (huruf kecil). Test baru `TestParse_EkstensiGambar` juga memastikan
+  .WEBP, .webp.exe, .gif, path dengan `..`, dan path tanpa garis miring awal ditolak.
+- Kartu memakai gradasi atas ke bawah dari piksel referensi. Pita marquee memakai warna panel.
+- `<img>` produk: width/height 625, decoding async, loading eager untuk dua kartu limited pertama, lazy sisanya.
+
+Hasil: `check.sh` lulus (letter Vitest 113 + 2 dilewati, landing Go semua lulus, landing Vitest 10).
+`test-landing-e2e.sh` 17 lulus, 3 dilewati (screenshot opt-in).

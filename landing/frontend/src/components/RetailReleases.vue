@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import AnimImage from '@/components/AnimImage.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import type { Product } from '@/lib/catalog'
 import { usePrefersReducedMotion } from '@/lib/motion'
@@ -15,7 +16,15 @@ const touching = ref(false)
 
 <template>
   <section aria-labelledby="retail-title">
-    <h2 id="retail-title" class="sr-only">Retail Release</h2>
+    <h2 id="retail-title" class="mb-8 flex justify-center px-4">
+      <AnimImage
+        name="heading-retail-release"
+        alt="Our Retail Release"
+        :width="500"
+        :height="60"
+        class="w-[200px] lg:w-[250px]"
+      />
+    </h2>
 
     <div id="retail-list">
       <Transition
@@ -46,7 +55,7 @@ const touching = ref(false)
           v-else-if="reduced"
           key="row"
           data-view="row"
-          class="flex snap-x snap-mandatory gap-3 overflow-x-auto border-y border-edge bg-retail px-4 py-4"
+          class="flex snap-x snap-mandatory gap-3 overflow-x-auto border-y border-edge bg-panel px-4 py-4"
         >
           <li v-for="p in products" :key="p.slug" class="w-40 shrink-0 snap-start">
             <ProductCard :product="p" flat />
@@ -59,7 +68,7 @@ const touching = ref(false)
           v-else
           key="marquee"
           data-view="marquee"
-          class="marquee overflow-hidden border-y border-edge bg-retail py-4"
+          class="marquee overflow-hidden border-y border-edge bg-panel py-4"
           :data-paused="touching || undefined"
           @touchstart.passive="touching = true"
           @touchend="touching = false"

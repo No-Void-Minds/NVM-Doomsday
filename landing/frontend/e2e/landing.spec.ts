@@ -20,7 +20,7 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(
     page.getByRole('img', { name: 'Model memakai jaket DOOM di tengah kota yang hancur' }),
   ).toBeVisible()
-  const rundown = page.getByRole('region', { name: 'RUNDOWN' })
+  const rundown = page.getByRole('region', { name: 'Rundown' })
   await expect(rundown.getByRole('listitem')).toHaveText([
     /18\.30\s*Open gate & card exchange/,
     /19\.00\s*Screening Avengers: Doomsday/,
@@ -155,3 +155,64 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     await check()
   })
 }
+
+test.describe('animasi desainer', () => {
+  test('judul section dan logo punya nama aksesibel', async ({ page }) => {
+    await ready(page)
+    for (const name of ['Our Limited Release', 'Our Retail Release', 'Rundown']) {
+      await expect(page.getByRole('heading', { level: 2, name, exact: true })).toHaveCount(1)
+    }
+    await expect(page.getByRole('img', { name: 'Avengers: Doomsday', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('contentinfo').getByRole('img', { name: 'No Void Minds' }),
+    ).toHaveAttribute('src', /logo-nvm\./)
+  })
+
+  test('WebP baru dipasang saat elemen masuk layar, logo hero langsung', async ({ page }) => {
+    await ready(page)
+    await expect(page.locator('[data-anim="logo-avengers-doomsday"]')).toHaveAttribute(
+      'src',
+      '/media/anim/logo-avengers-doomsday.webp',
+    )
+    await expect(page.locator('[data-anim="logo-avengers-doomsday"]')).toHaveAttribute(
+      'fetchpriority',
+      'high',
+    )
+    const retail = page.locator('[data-anim="heading-retail-release"]')
+    // Ruangnya sudah ada sebelum terlihat: PNG dengan ukuran tetap, transparan.
+    await expect(retail).toHaveAttribute('src', '/media/anim/heading-retail-release.png')
+    await expect(retail).toHaveCSS('opacity', '0')
+    await retail.scrollIntoViewIfNeeded()
+    await expect(retail).toHaveAttribute('src', '/media/anim/heading-retail-release.webp')
+    await expect(retail).toHaveCSS('opacity', '1')
+    // Tidak diulang saat di-scroll kembali.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await retail.scrollIntoViewIfNeeded()
+    await expect(retail).toHaveAttribute('src', '/media/anim/heading-retail-release.webp')
+  })
+
+  test('gerak dikurangi: semua memakai PNG dan langsung terlihat', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await ready(page)
+    const anims = page.locator('[data-anim]')
+    await expect(anims).toHaveCount(5)
+    for (const img of await anims.all()) {
+      await expect(img).toHaveAttribute('src', /\.png$/)
+      await expect(img).toHaveCSS('opacity', '1')
+    }
+  })
+})
+
+test('foto produk webp 625x625, hanya dua kartu pertama tidak ditunda', async ({ page }) => {
+  await ready(page)
+  const imgs = page.locator('#produk li img')
+  await expect(imgs).toHaveCount(6)
+  for (const [i, img] of (await imgs.all()).entries()) {
+    await expect(img).toHaveAttribute('src', /^\/products\/limited-[a-z-]+\.webp$/)
+    await expect(img).toHaveAttribute('width', '625')
+    await expect(img).toHaveAttribute('height', '625')
+    await expect(img).toHaveAttribute('decoding', 'async')
+    await expect(img).toHaveAttribute('loading', i < 2 ? 'eager' : 'lazy')
+  }
+  await expect(page.locator('#retail-list img').first()).toHaveAttribute('loading', 'lazy')
+})

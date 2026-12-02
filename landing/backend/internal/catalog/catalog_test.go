@@ -39,8 +39,8 @@ func TestValidShopeeURL(t *testing.T) {
 
 const valid = `{
   "products": [
-    {"slug": "doom", "category": "retail", "label": "", "name": "DOOM", "variant": "Charcoal - OVZ", "image": "/products/retail-doom.jpg", "shopee_url": ""},
-    {"slug": "cut-off-tshirt", "category": "limited", "label": "LIMITED", "name": "Cut Off T-Shirt", "variant": "", "image": "/products/limited-cut-off-tshirt.jpg", "shopee_url": "https://shopee.co.id/a"}
+    {"slug": "doom", "category": "retail", "label": "", "name": "DOOM", "variant": "Charcoal - OVZ", "image": "/products/retail-doom.webp", "shopee_url": ""},
+    {"slug": "cut-off-tshirt", "category": "limited", "label": "LIMITED", "name": "Cut Off T-Shirt", "variant": "", "image": "/products/limited-cut-off-tshirt.webp", "shopee_url": "https://shopee.co.id/a"}
   ]
 }`
 
@@ -64,7 +64,7 @@ func TestParse_KesalahanDenganBaris(t *testing.T) {
 	cases := []struct{ name, from, to, want string }{
 		{"slug besar", `"slug": "doom"`, `"slug": "Doom"`, `baris 3: slug "Doom"`},
 		{"kategori", `"category": "retail"`, `"category": "promo"`, `baris 3: category "promo"`},
-		{"gambar", `"/products/retail-doom.jpg"`, `"/img/x.gif"`, `baris 3: image "/img/x.gif"`},
+		{"gambar", `"/products/retail-doom.webp"`, `"/img/x.gif"`, `baris 3: image "/img/x.gif"`},
 		{"link bukan shopee", `"https://shopee.co.id/a"`, `"https://evil.com/a"`, `baris 4: shopee_url "https://evil.com/a"`},
 		{"slug ganda", `"slug": "cut-off-tshirt"`, `"slug": "doom"`, `baris 4: slug "doom" sudah dipakai produk ke-1`},
 		{"nama kosong", `"name": "DOOM"`, `"name": " "`, "baris 3: name wajib diisi"},
@@ -79,9 +79,22 @@ func TestParse_KesalahanDenganBaris(t *testing.T) {
 	}
 }
 
+func TestParse_EkstensiGambar(t *testing.T) {
+	for _, img := range []string{"/products/retail-doom.webp", "/products/retail-doom.jpg", "/products/retail-doom.png"} {
+		if _, err := Parse([]byte(strings.Replace(valid, "/products/retail-doom.webp", img, 1))); err != nil {
+			t.Errorf("%s ditolak: %v", img, err)
+		}
+	}
+	for _, img := range []string{"/products/retail-doom.WEBP", "/products/retail-doom.webp.exe", "/products/retail-doom.gif", "/products/../x.webp", "products/retail-doom.webp"} {
+		if _, err := Parse([]byte(strings.Replace(valid, "/products/retail-doom.webp", img, 1))); err == nil {
+			t.Errorf("%s diterima", img)
+		}
+	}
+}
+
 func TestParse_JSONRusak(t *testing.T) {
 	cases := map[string]string{
-		"koma hilang":       strings.Replace(valid, `"image": "/products/retail-doom.jpg",`, `"image": "/products/retail-doom.jpg"`, 1),
+		"koma hilang":       strings.Replace(valid, `"image": "/products/retail-doom.webp",`, `"image": "/products/retail-doom.webp"`, 1),
 		"field salah ketik": strings.Replace(valid, `"shopee_url": ""`, `"shope_url": ""`, 1),
 		"tipe salah":        strings.Replace(valid, `"name": "DOOM"`, `"name": 1`, 1),
 		"kosong":            `{"products": []}`,

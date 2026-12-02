@@ -6,7 +6,7 @@
       "label": "LIMITED",
       "name": "Cut Off T-Shirt",
       "variant": "",
-      "image": "/products/limited-cut-off-tshirt.jpg",
+      "image": "/products/limited-cut-off-tshirt.webp",
       "shopee_url": ""
     },
     {
@@ -15,7 +15,7 @@
       "label": "LIMITED",
       "name": "Half Zipped Sweatshirt",
       "variant": "",
-      "image": "/products/limited-half-zipped-sweatshirt.jpg",
+      "image": "/products/limited-half-zipped-sweatshirt.webp",
       "shopee_url": ""
     },
     {
@@ -24,7 +24,7 @@
       "label": "LIMITED",
       "name": "Double Zip Cropped Jacket",
       "variant": "",
-      "image": "/products/limited-double-zip-cropped-jacket.jpg",
+      "image": "/products/limited-double-zip-cropped-jacket.webp",
       "shopee_url": ""
     },
     {
@@ -33,7 +33,7 @@
       "label": "LIMITED",
       "name": "Oversized T-Shirt",
       "variant": "",
-      "image": "/products/limited-oversized-tshirt.jpg",
+      "image": "/products/limited-oversized-tshirt.webp",
       "shopee_url": ""
     },
     {
@@ -42,7 +42,7 @@
       "label": "LIMITED",
       "name": "Double Zipped Jacket",
       "variant": "",
-      "image": "/products/limited-double-zipped-jacket.jpg",
+      "image": "/products/limited-double-zipped-jacket.webp",
       "shopee_url": ""
     },
     {
@@ -51,7 +51,7 @@
       "label": "LIMITED",
       "name": "Oversized Polo Shirt",
       "variant": "",
-      "image": "/products/limited-oversized-polo-shirt.jpg",
+      "image": "/products/limited-oversized-polo-shirt.webp",
       "shopee_url": ""
     },
     {
@@ -60,7 +60,7 @@
       "label": "",
       "name": "Doom",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-doom.jpg",
+      "image": "/products/retail-doom.webp",
       "shopee_url": ""
     },
     {
@@ -69,7 +69,7 @@
       "label": "",
       "name": "Witch",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-witch.jpg",
+      "image": "/products/retail-witch.webp",
       "shopee_url": ""
     },
     {
@@ -78,7 +78,7 @@
       "label": "",
       "name": "Dr. Doom",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-dr-doom.jpg",
+      "image": "/products/retail-dr-doom.webp",
       "shopee_url": ""
     },
     {
@@ -87,7 +87,7 @@
       "label": "",
       "name": "Mask",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-mask.jpg",
+      "image": "/products/retail-mask.webp",
       "shopee_url": ""
     },
     {
@@ -96,7 +96,7 @@
       "label": "",
       "name": "Latveria",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-latveria.jpg",
+      "image": "/products/retail-latveria.webp",
       "shopee_url": ""
     },
     {
@@ -105,7 +105,7 @@
       "label": "",
       "name": "Supreme",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-supreme.jpg",
+      "image": "/products/retail-supreme.webp",
       "shopee_url": ""
     },
     {
@@ -114,7 +114,7 @@
       "label": "",
       "name": "Doomsday",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-doomsday.jpg",
+      "image": "/products/retail-doomsday.webp",
       "shopee_url": ""
     }
   ],

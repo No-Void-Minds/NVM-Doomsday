@@ -12,7 +12,7 @@ const product = (over: Partial<Product> = {}): Product => ({
   label: '',
   name: 'Doom',
   variant: 'Charcoal - OVZ',
-  image: '/products/retail-doom.jpg',
+  image: '/products/retail-doom.webp',
   has_link: true,
   ...over,
 })

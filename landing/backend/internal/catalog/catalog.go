@@ -50,7 +50,7 @@ var allowedHosts = map[string]bool{
 
 var (
 	slugPattern  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	imagePattern = regexp.MustCompile(`^/products/[a-z0-9]+(-[a-z0-9]+)*\.(jpg|png)$`)
+	imagePattern = regexp.MustCompile(`^/products/[a-z0-9]+(-[a-z0-9]+)*\.(jpg|png|webp)$`)
 )
 
 // ValidShopeeURL: kosong (belum ada link) atau https ke host Shopee yang diizinkan.
@@ -121,7 +121,7 @@ func Parse(data []byte) (Catalog, error) {
 			add(productLines, i, "name wajib diisi")
 		}
 		if !imagePattern.MatchString(p.Image) {
-			add(productLines, i, "image %q harus berawalan /products/ dan berakhiran .jpg atau .png", p.Image)
+			add(productLines, i, "image %q harus berawalan /products/ dan berakhiran .jpg, .png, atau .webp", p.Image)
 		}
 		if !ValidShopeeURL(p.ShopeeURL) {
 			add(productLines, i, "shopee_url %q harus kosong atau https ke shopee.co.id, s.shopee.co.id, atau id.shp.ee", p.ShopeeURL)

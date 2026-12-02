@@ -2,7 +2,8 @@
 import type { Product } from '@/lib/catalog'
 
 // flat: tanpa bingkai dan latar sendiri, untuk kartu di dalam pita marquee yang sudah berlatar.
-defineProps<{ product: Product; flat?: boolean }>()
+// priority: kartu yang terlihat di layar pertama, gambarnya tidak ditunda.
+defineProps<{ product: Product; flat?: boolean; priority?: boolean }>()
 </script>
 
 <template>
@@ -17,7 +18,11 @@ defineProps<{ product: Product; flat?: boolean }>()
     class="relative flex h-full flex-col overflow-hidden rounded-[1.25rem] text-center"
     :class="[
       !flat && 'border border-edge',
-      !flat && (product.category === 'limited' ? 'bg-limited' : 'bg-retail'),
+      !flat && 'bg-linear-to-b',
+      !flat &&
+        (product.category === 'limited'
+          ? 'from-limited-top to-limited'
+          : 'from-retail-top to-retail'),
       product.has_link &&
         'transition-transform duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-offset-4',
     ]"
@@ -25,9 +30,9 @@ defineProps<{ product: Product; flat?: boolean }>()
     <img
       :src="product.image"
       alt=""
-      width="544"
-      height="544"
-      loading="lazy"
+      width="625"
+      height="625"
+      :loading="priority ? 'eager' : 'lazy'"
       decoding="async"
       class="aspect-square w-full object-cover"
     />

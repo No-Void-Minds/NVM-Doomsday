@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import AnimImage from '@/components/AnimImage.vue'
 import HeroVideo from '@/components/HeroVideo.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import RetailReleases from '@/components/RetailReleases.vue'
@@ -38,8 +39,17 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
     <HeroVideo />
 
     <div
-      class="relative z-10 mx-auto -mt-16 flex max-w-[35rem] flex-col gap-5 px-6 text-[0.95rem] text-muted sm:-mt-24"
+      class="relative z-10 mx-auto -mt-28 flex max-w-[35rem] flex-col gap-5 px-6 text-[0.95rem] text-muted sm:-mt-40"
     >
+      <!-- Logo menumpuk di bagian bawah hero yang sudah memudar, rata kiri dengan teks pembuka. -->
+      <AnimImage
+        name="logo-avengers-doomsday"
+        alt="Avengers: Doomsday"
+        :width="560"
+        :height="227"
+        eager
+        class="mb-2 w-[62%]"
+      />
       <p>
         The world is changing. The stakes have never been higher. And when everything comes down to
         one final stand, legends will rise.
@@ -56,7 +66,15 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
     </div>
 
     <section id="produk" aria-labelledby="limited-title" class="mt-16 scroll-mt-6 px-4">
-      <h2 id="limited-title" class="sr-only">Limited Release</h2>
+      <h2 id="limited-title" class="mb-8 flex justify-center">
+        <AnimImage
+          name="heading-limited-release"
+          alt="Our Limited Release"
+          :width="500"
+          :height="60"
+          class="w-[200px] lg:w-[250px]"
+        />
+      </h2>
 
       <!-- Kerangka seukuran kartu supaya halaman tidak melompat saat katalog datang. -->
       <ul
@@ -87,8 +105,8 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
         v-else
         class="mx-auto grid max-w-[35rem] grid-cols-2 gap-4 min-[900px]:max-w-[52.5rem] min-[900px]:grid-cols-3"
       >
-        <li v-for="p in limited" :key="p.slug">
-          <ProductCard :product="p" />
+        <li v-for="(p, i) in limited" :key="p.slug">
+          <ProductCard :product="p" :priority="i < 2" />
         </li>
       </ul>
     </section>
@@ -117,6 +135,6 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
   </main>
 
   <footer class="flex justify-center px-4 pt-20 pb-12">
-    <img src="/brand/nvm-logo.png" alt="No Void Minds" width="4084" height="1512" class="w-14" />
+    <AnimImage name="logo-nvm" alt="No Void Minds" :width="360" :height="143" class="w-20" />
   </footer>
 </template>
