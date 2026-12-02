@@ -97,14 +97,14 @@ cd landing/frontend && SCREENSHOTS=1 npx playwright test screenshots
 
 ```bash
 cd landing/deploy
-cp .env.example .env            # APP_ENV=production, TRUSTED_PROXIES=172.30.94.0/24
+cp .env.example .env            # APP_ENV=production, TRUSTED_PROXIES=172.30.95.0/24
 # salin font DIN ke ../frontend/public/fonts/din/ sebelum build
 docker compose up -d --build
 ```
 
 - Frontend (Nginx) hanya di `127.0.0.1:${LANDING_PORT:-8091}`. Akses publik lewat Cloudflare Tunnel yang
   mengarah ke port itu.
-- Network sendiri `172.30.94.0/24` dengan gateway `172.30.94.1`. Nginx hanya mempercayai `CF-Connecting-IP`
+- Network sendiri `172.30.95.0/24` dengan gateway `172.30.95.1`. Nginx hanya mempercayai `CF-Connecting-IP`
   dari gateway itu, dan backend hanya mempercayai `X-Forwarded-For` dari subnet itu. Kalau subnet diganti,
   ubah juga `set_real_ip_from` di `frontend/nginx.conf` dan `TRUSTED_PROXIES`.
 - Log klik: `docker compose logs landing-backend | grep "klik produk"`.
