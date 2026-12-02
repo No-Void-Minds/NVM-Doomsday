@@ -226,7 +226,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
   <main v-else class="min-h-dvh bg-linear-to-b from-invite-night from-40% to-invite-forest pb-16">
     <!-- Pengecualian aturan animasi berulang: ini visual utama acara, gerakannya pelan tanpa kedip,
          tanpa suara, dan diganti gambar diam saat gerak dikurangi. -->
-    <div class="relative h-[58vh] overflow-hidden lg:max-h-[420px]" aria-hidden="true">
+    <div class="hero-fade relative h-[58vh] overflow-hidden lg:max-h-[420px]" aria-hidden="true">
       <video
         v-if="!reducedMotion"
         autoplay
@@ -236,7 +236,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
         preload="metadata"
         poster="/doomsday/invite/hero-poster.jpg"
         tabindex="-1"
-        class="size-full object-cover object-top lg:object-[50%_30%]"
+        class="block size-full object-cover object-top lg:object-[50%_30%]"
       >
         <source src="/doomsday/invite/hero.webm" type="video/webm" />
         <source src="/doomsday/invite/hero.mp4" type="video/mp4" />
@@ -245,15 +245,13 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
         v-else
         src="/doomsday/invite/hero-poster.jpg"
         alt=""
-        class="size-full object-cover object-top lg:object-[50%_30%]"
-      />
-      <!-- Bagian bawah hero memudar ke latar, supaya judul di atasnya tetap terbaca. -->
-      <div
-        class="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-b from-invite-night/0 to-invite-night"
+        class="block size-full object-cover object-top lg:object-[50%_30%]"
       />
     </div>
 
-    <div class="relative mx-auto -mt-28 flex w-full max-w-[35rem] flex-col gap-10 px-6">
+    <!-- Menumpuk 64px di bagian hero yang sudah hampir transparan: tidak ada celah subpiksel di bawah hero,
+         dan judul di atas video tetap di atas 4.5:1 terhadap frame paling terang (diukur dengan Playwright). -->
+    <div class="relative mx-auto -mt-16 flex w-full max-w-[35rem] flex-col gap-10 px-6">
       <template v-if="result">
         <AccessCard
           ref="accessCard"

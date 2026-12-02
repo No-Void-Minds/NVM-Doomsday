@@ -43,7 +43,7 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
       class="relative z-10 mx-auto -mt-28 flex max-w-[35rem] flex-col gap-5 px-6 text-[0.95rem] text-muted sm:-mt-40"
     >
       <!-- Logo resmi berlisensi: tampil apa adanya, tanpa animasi, filter, atau bayangan. Keterbacaan di atas
-           video diurus gradasi gelap di bawah hero, bukan efek di logonya. -->
+           video diurus pudar transparan di bawah hero (mask), bukan efek di logonya. -->
       <img
         src="/media/avengers-doomsday-logo.png"
         alt="Avengers: Doomsday"

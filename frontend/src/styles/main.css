@@ -50,3 +50,11 @@
     }
   }
 }
+
+/* Hero memudar ke transparan, bukan ke warna solid: latar halaman di bawahnya bergradasi ke hijau, dan warna
+   video hasil kompresi tidak pernah persis sama dengan warna latar, jadi lapisan warna selalu menyisakan tepi.
+   Dipakai juga oleh poster diam saat gerak dikurangi. */
+.hero-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}

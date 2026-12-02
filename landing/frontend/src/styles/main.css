@@ -46,3 +46,25 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Hero memudar ke transparan, bukan ke warna solid: warna video hasil kompresi tidak pernah persis sama dengan
+   warna latar, jadi lapisan warna selalu menyisakan tepi. Dipakai juga oleh poster diam saat gerak dikurangi. */
+.hero-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}
+
+/* Di desktop video lebih sempit dari layar, jadi sisi kiri dan kanan ikut memudar. Dua lapisan mask
+   digabung (intersect) supaya tepi bawah dan sisi sama-sama transparan. */
+@media (min-width: 64rem) {
+  .hero-fade {
+    -webkit-mask-image:
+      linear-gradient(to bottom, #000 55%, transparent 100%),
+      linear-gradient(to right, transparent, #000 6rem, #000 calc(100% - 6rem), transparent);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, #000 55%, transparent 100%),
+      linear-gradient(to right, transparent, #000 6rem, #000 calc(100% - 6rem), transparent);
+    mask-composite: intersect;
+  }
+}
