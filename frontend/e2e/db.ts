@@ -33,7 +33,7 @@ export class TestDb {
       VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 3, true)
       ON CONFLICT (id) DO UPDATE SET
         title = EXCLUDED.title, film_title = EXCLUDED.film_title,
-        cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, exchange_at = NULL, exchange_until = NULL, map_url = NULL,
+        cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, exchange_at = NULL, exchange_until = NULL, show_until = NULL, map_url = NULL,
         max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
         updated_at = now()`)
     // Tanpa batch yang terbuka, amplop tanpa kode tersegel (expired). Batch uji yang selalu terbuka membuat
@@ -56,6 +56,7 @@ export class TestDb {
     exchange_at?: string | null
     exchange_until?: string | null
     show_at?: string | null
+    show_until?: string | null
     gather_at?: string | null
   }): Promise<void> {
     const entries = Object.entries(fields)

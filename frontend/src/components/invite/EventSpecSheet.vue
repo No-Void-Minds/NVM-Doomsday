@@ -2,41 +2,49 @@
 import { computed } from 'vue'
 
 import type { EventInfo } from '@/api/types'
-import { formatDateWIB, formatExchangeWIB, formatTimeWIB } from '@/lib/datetime'
+import { formatDateWIB, formatExchangeWIB, formatTimeRangeWIB } from '@/lib/datetime'
 
 const props = defineProps<{ event: EventInfo }>()
 
-// Null berarti belum diisi admin dan ditampilkan sebagai "SOON".
+// Null berarti belum diisi admin dan ditampilkan sebagai "SOON". Studio tetap ada di data dan CLI, tapi tidak
+// ditampilkan di kartu.
 const rows = computed(() => [
-  { label: 'Bioskop', value: props.event.cinema_name },
+  { label: 'Lokasi', value: props.event.cinema_name },
   { label: 'Alamat', value: props.event.address, map: props.event.map_url },
-  { label: 'Studio', value: props.event.studio },
   { label: 'Tanggal', value: formatDateWIB(props.event.show_at) },
-  { label: 'Jam Tayang', value: formatTimeWIB(props.event.show_at) },
+  { label: 'Waktu', value: formatTimeRangeWIB(props.event.show_at, props.event.show_until) },
   {
-    label: 'Jadwal Tukar Kartu',
+    label: 'Jadwal Tukar Tiket',
     value: formatExchangeWIB(props.event.exchange_at, props.event.exchange_until),
   },
 ])
 </script>
 
 <template>
+  <!-- overflow-hidden memotong isi di sudut melengkung. Garis baris diberi jarak dari tepi (mx), jadi tidak
+       menabrak lengkungan. -->
   <article
-    class="mx-auto w-full max-w-[24.5rem] bg-letter-paper px-5 pt-6 pb-8 text-invite-forest shadow-paper sm:px-7"
+    class="mx-auto w-full max-w-[24.5rem] overflow-hidden rounded-card bg-letter-paper px-5 pt-6 pb-8 text-invite-forest shadow-paper sm:rounded-card-lg sm:px-7"
   >
     <h2>
-      <span class="block text-xl font-normal">Watch Party:</span>
       <img
         src="/doomsday/invite/avengers-doomsday-logo.png"
         alt="Avengers: Doomsday"
         width="935"
         height="526"
-        class="mx-auto mt-4 w-[78%]"
+        class="mx-auto w-[78%]"
       />
+      <!-- Teks paling mencolok di kartu: kapital, DIN 700, lebih besar dari label baris. -->
+      <span
+        lang="en"
+        class="mt-4 block text-center text-xl leading-tight font-bold tracking-wide uppercase sm:text-[1.375rem]"
+      >
+        Watch Party &amp; Fashion Showcase
+      </span>
     </h2>
 
     <!-- Tiap baris bergaris atas dan bawah dengan jarak kecil, jadi pemisahnya terlihat ganda seperti desain. -->
-    <dl class="mt-8 flex flex-col gap-2.5">
+    <dl class="mx-1 mt-7 flex flex-col gap-2.5">
       <div
         v-for="row in rows"
         :key="row.label"

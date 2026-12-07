@@ -11,7 +11,7 @@ import (
 )
 
 const getEvent = `-- name: GetEvent :one
-SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until FROM event_config WHERE id = 1
+SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until FROM event_config WHERE id = 1
 `
 
 func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
@@ -33,6 +33,7 @@ func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
 		&i.Address,
 		&i.ExchangeAt,
 		&i.ExchangeUntil,
+		&i.ShowUntil,
 	)
 	return i, err
 }
@@ -67,12 +68,13 @@ UPDATE event_config SET
     show_at = $8,
     exchange_at = $9,
     exchange_until = $10,
-    map_url = $11,
-    max_guests_vip = $12,
-    is_open = $13,
+    show_until = $11,
+    map_url = $12,
+    max_guests_vip = $13,
+    is_open = $14,
     updated_at = now()
 WHERE id = 1
-RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until
+RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until
 `
 
 type UpdateEventParams struct {
@@ -86,6 +88,7 @@ type UpdateEventParams struct {
 	ShowAt        *time.Time
 	ExchangeAt    *time.Time
 	ExchangeUntil *time.Time
+	ShowUntil     *time.Time
 	MapUrl        *string
 	MaxGuestsVip  int16
 	IsOpen        bool
@@ -103,6 +106,7 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		arg.ShowAt,
 		arg.ExchangeAt,
 		arg.ExchangeUntil,
+		arg.ShowUntil,
 		arg.MapUrl,
 		arg.MaxGuestsVip,
 		arg.IsOpen,
@@ -124,6 +128,7 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		&i.Address,
 		&i.ExchangeAt,
 		&i.ExchangeUntil,
+		&i.ShowUntil,
 	)
 	return i, err
 }

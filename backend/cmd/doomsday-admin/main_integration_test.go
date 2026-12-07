@@ -516,6 +516,44 @@ func TestCLI_EventExchangeUntil(t *testing.T) {
 	}
 }
 
+func TestCLI_EventShowUntil(t *testing.T) {
+	e := setupCLI(t)
+
+	// Akhir tanpa mulai ditolak tabel.
+	_, err := runCLI(t, "event", "set", "show_until", "2026-12-16 23:00")
+	wantErr(t, err, "nilai ditolak aturan tabel")
+
+	if _, err := runCLI(t, "event", "set", "show_at", "2026-12-16 18:00"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runCLI(t, "event", "set", "show_until", "2026-12-16 18:00")
+	wantErr(t, err, "nilai ditolak aturan tabel")
+
+	out, err := runCLI(t, "event", "set", "show_until", "2026-12-16 23:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "show_until: (kosong) -> 2026-12-16 23:00 WIB")
+	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE show_until = '2026-12-16 16:00Z'`); n != 1 {
+		t.Error("show_until tidak tersimpan dalam WIB")
+	}
+	out, _ = runCLI(t, "event", "show")
+	mustContain(t, out, "show_until 2026-12-16 23:00 WIB")
+
+	// show_at tidak bisa dikosongkan selama show_until terisi, dan pesannya menyebut urutannya.
+	_, err = runCLI(t, "event", "set", "show_at", "-")
+	wantErr(t, err, "kosongkan dulu dengan: event set show_until -")
+
+	out, err = runCLI(t, "event", "set", "show_until", "-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "show_until: 2026-12-16 23:00 WIB -> (kosong)")
+	if _, err := runCLI(t, "event", "set", "show_at", "-"); err != nil {
+		t.Errorf("mengosongkan show_at setelah show_until: %v", err)
+	}
+}
+
 func TestCLI_Batch(t *testing.T) {
 	e := setupCLI(t)
 	out, err := runCLI(t, "batch", "add", "  Gelombang 2  ")

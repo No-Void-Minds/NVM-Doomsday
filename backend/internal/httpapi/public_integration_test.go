@@ -219,7 +219,7 @@ func TestRegistrasi_BatasTamuVIP(t *testing.T) {
 	a.env.Exec(t, `UPDATE event_config SET max_guests_vip = 2`)
 
 	e := expectError(t, a.register(newReg(p("a0", "vipa"), p("a1", "x"), p("a2", "x"), p("a3", "x"))), http.StatusUnprocessableEntity, CodeValidation)
-	if fieldMessage(e, "attendees") != "Maksimal 2 tamu." {
+	if fieldMessage(e, "attendees") != "Kamu boleh membawa sampai 2 tamu." {
 		t.Errorf("fields = %+v", e.Error.Fields)
 	}
 	if res := a.mustRegister(p("b0", "vipb"), p("b1", "x"), p("b2", "x")); res.Type != "vip" {

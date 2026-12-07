@@ -131,3 +131,56 @@ export function toWIBInputs(iso: string | null): { date: string; time: string } 
 export function fromWIBInputs(date: string, time: string): string | null {
   return date && time ? `${date}T${time}:00+07:00` : null
 }
+
+// Waktu acara: "18.00 - 23.00 WIB", atau "18.00 WIB" kalau akhir belum diisi. Akhir lewat tengah malam tetap
+// ditulis jamnya saja ("18.00 - 01.00 WIB"), cukup jelas untuk acara malam. Null kalau mulai kosong.
+export function formatTimeRangeWIB(
+  startIso: string | null,
+  untilIso: string | null,
+): string | null {
+  const start = parse(startIso)
+  if (!start) {
+    return null
+  }
+  const until = parse(untilIso)
+  return until
+    ? `${timeFormat.format(start)} - ${timeFormat.format(until)} WIB`
+    : `${timeFormat.format(start)} WIB`
+}
+
+// Kartu akses dan rundown: "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB". Null kalau mulai kosong.
+export function formatScheduleWIB(startIso: string | null, untilIso: string | null): string | null {
+  const range = formatTimeRangeWIB(startIso, untilIso)
+  return range ? `${formatDateWIB(startIso)}, ${range}` : null
+}
+
+const dayName = new Intl.DateTimeFormat('id-ID', { timeZone: TIME_ZONE, weekday: 'long' })
+const dayMonth = new Intl.DateTimeFormat('id-ID', {
+  timeZone: TIME_ZONE,
+  day: 'numeric',
+  month: 'long',
+})
+const monthYear = new Intl.DateTimeFormat('id-ID', {
+  timeZone: TIME_ZONE,
+  month: 'long',
+  year: 'numeric',
+})
+
+// Rentang tanggal batch di rundown. Bulan dan tahun sama: "Senin - Selasa, 7 - 8 Desember 2026", seperti
+// rundown landing. Hari sama: satu tanggal. Selain itu kedua tanggal ditulis lengkap.
+export function formatDateSpanWIB(startIso: string, endIso: string): string | null {
+  const start = parse(startIso)
+  const end = parse(endIso)
+  if (!start || !end) {
+    return null
+  }
+  const [a, b] = [dateFormat.format(start), dateFormat.format(end)]
+  if (a === b) {
+    return a
+  }
+  if (monthYear.format(start) !== monthYear.format(end)) {
+    return `${a} - ${b}`
+  }
+  const day = (d: Date) => dayMonth.formatToParts(d).find((p) => p.type === 'day')?.value
+  return `${dayName.format(start)} - ${dayName.format(end)}, ${day(start)} - ${day(end)} ${monthYear.format(end)}`
+}

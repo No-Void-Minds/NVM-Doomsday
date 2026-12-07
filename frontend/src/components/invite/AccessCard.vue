@@ -6,12 +6,13 @@ import type { RegistrationResult } from '@/api/types'
 import LetterHeader from '@/components/invite/LetterHeader.vue'
 import PillButton from '@/components/invite/PillButton.vue'
 import { copyText } from '@/lib/clipboard'
-import { formatDateWIB, formatTimeWIB } from '@/lib/datetime'
+import { formatDateWIB, formatScheduleWIB } from '@/lib/datetime'
 import { typeLabel } from '@/lib/registrationType'
 
 const props = defineProps<{
   result: RegistrationResult
   showAt: string | null
+  showUntil?: string | null
   // Terisi bila kartu dipulihkan dari perangkat, bukan hasil pendaftaran barusan.
   savedAt?: string | null
 }>()
@@ -23,11 +24,8 @@ const capture = useTemplateRef<HTMLDivElement>('capture')
 // Dipanggil halaman setelah pendaftaran berhasil, supaya halaman bergulir ke kartu dan pembaca layar membacakannya.
 defineExpose({ focus: () => heading.value?.focus() })
 
-const schedule = computed(() => {
-  const date = formatDateWIB(props.showAt)
-  const time = formatTimeWIB(props.showAt)
-  return date && time ? `${date}, ${time}` : null
-})
+// "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB". Null jadi SOON.
+const schedule = computed(() => formatScheduleWIB(props.showAt, props.showUntil ?? null))
 
 const saving = ref(false)
 const previewUrl = ref<string | null>(null)
@@ -124,7 +122,9 @@ async function copyCode() {
     <!-- Wadah ini yang digambar jadi PNG. Padding memberi ruang segel yang keluar dari tepi kartu. -->
     <div ref="capture" class="mx-auto w-full max-w-sm px-5 pt-2 pb-8">
       <!-- Alamat dan size sengaja tidak ada di kartu, karena kartu ini sering dibagikan ke grup. -->
-      <article class="relative bg-letter-paper px-4 pt-5 pb-6 text-ink shadow-paper">
+      <article
+        class="relative rounded-card bg-letter-paper px-4 pt-5 pb-6 text-ink shadow-paper sm:rounded-card-lg"
+      >
         <LetterHeader :show-at="showAt" subtitle="KODE REGISTRASI" compact />
 
         <p lang="en" class="mt-6 text-sm">Your Registration Code</p>
@@ -157,7 +157,7 @@ async function copyCode() {
             class="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 border-y border-invite-forest py-2.5"
           >
             <dt class="font-bold text-invite-forest">Acara</dt>
-            <dd lang="en" class="text-card-value">Doomsday Watch Party</dd>
+            <dd lang="en" class="text-card-value">Watch Party &amp; Fashion Showcase</dd>
           </div>
           <div
             class="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 border-y border-invite-forest py-2.5"
@@ -223,3 +223,11 @@ async function copyCode() {
     </div>
   </section>
 </template>
+
+<style scoped>
+/* Judul kartu hanya target fokus program setelah mendaftar (tabindex -1), bukan kontrol. WCAG 2.4.7 berlaku
+   untuk komponen yang bisa dioperasikan, jadi garis fokusnya dihilangkan. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+</style>

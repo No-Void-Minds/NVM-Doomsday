@@ -43,11 +43,22 @@ defineExpose({ focus: () => root.value?.focus() })
 
     <div class="mt-8 flex flex-col gap-3 text-[15px] leading-snug sm:text-base">
       <p class="font-bold">{{ salutation }}</p>
-      <p>
-        Agent, we've received intel on an incoming threat. All available personnel are being
-        summoned for a special screening.
-      </p>
-      <p>Your mission is simple: show up, take your position, and witness the event.</p>
+      <div>
+        <p>
+          Agent, we've received intel on an incoming threat. All available personnel are being
+          summoned for a special screening.
+        </p>
+        <p lang="id" class="translation">
+          Agen, kami menerima informasi tentang ancaman yang mendekat. Seluruh personel yang
+          tersedia dipanggil untuk pemutaran khusus.
+        </p>
+      </div>
+      <div>
+        <p>Your mission is simple: show up, take your position, and witness the event.</p>
+        <p lang="id" class="translation">
+          Misimu sederhana: datang, ambil posisimu, dan saksikan acaranya.
+        </p>
+      </div>
 
       <h1
         :id="titleId"
@@ -71,9 +82,12 @@ defineExpose({ focus: () => root.value?.focus() })
       </h1>
 
       <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <p>
-          Your presence is <strong><em>required</em></strong>
-        </p>
+        <div>
+          <p>
+            Your presence is <strong><em>required</em></strong>
+          </p>
+          <p lang="id" class="translation">Kehadiranmu sangat dibutuhkan.</p>
+        </div>
         <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. -->
         <p
           class="ml-auto -rotate-[4deg] border-4 border-double border-classified px-2 py-0.5 text-lg tracking-wide text-classified"
@@ -87,6 +101,21 @@ defineExpose({ focus: () => root.value?.focus() })
 </template>
 
 <style scoped>
+/* Terjemahan tepat di bawah paragraf Inggris: miring, sedikit lebih kecil, dan redup lewat warna (6,09:1 di
+   kertas), bukan opacity, supaya kontrasnya pasti. */
+.translation {
+  margin-top: 0.25rem;
+  font-size: 0.875em;
+  font-style: italic;
+  color: var(--color-letter-translation);
+}
+
+/* Article ini hanya target fokus program (tabindex -1), bukan kontrol. WCAG 2.4.7 berlaku untuk komponen
+   yang bisa dioperasikan, jadi garis fokusnya dihilangkan supaya tidak muncul kotak di sekeliling surat. */
+article:focus {
+  outline: none;
+}
+
 /* Dari Figma: tiap huruf mulai pudar dan kabur 5px di atas, lalu jatuh ke tempatnya. */
 .letter-drop {
   animation: letter-drop 400ms ease-out both;

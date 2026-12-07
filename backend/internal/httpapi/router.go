@@ -50,6 +50,7 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	api := r.Group("/api")
 	api.GET("/health", healthHandler(deps))
 	api.GET("/event", eventHandler(deps))
+	api.GET("/rundown", rundownHandler(deps))
 	api.POST("/registrations", rateLimit(newIPLimiter(6*time.Second, 10)), registerHandler(deps))
 	api.POST("/account-check", rateLimit(newIPLimiter(3*time.Second, 20)), accountCheckHandler(deps))
 	// Batas yang sama dengan account-check, dengan penghitung sendiri.

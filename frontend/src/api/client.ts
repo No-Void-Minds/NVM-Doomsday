@@ -13,6 +13,7 @@ import type {
   InviteBatch,
   InviteTier,
   InviteStatus,
+  RundownBatch,
   BatchInput,
 } from './types'
 
@@ -111,6 +112,7 @@ function isFieldError(v: unknown): v is FieldError {
 
 export const api = {
   getEvent: () => request<EventInfo>('/api/event'),
+  rundown: () => request<{ batches: RundownBatch[] }>('/api/rundown'),
   inviteStatus: (linkCode: string | null) =>
     request<InviteStatus>(
       linkCode ? `/api/invite-status?b=${encodeURIComponent(linkCode)}` : '/api/invite-status',

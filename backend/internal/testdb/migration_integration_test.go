@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const latestVersion = 12
+const latestVersion = 13
 
 // restoreLatest: apa pun hasil test migrasi, database uji dikembalikan ke versi terbaru untuk test berikutnya.
 // Versi yang dirty dipaksa mundur satu dulu, sama seperti langkah pemulihan di komentar migrasi.
@@ -270,5 +270,26 @@ func TestMigrasi0012_BatchTidakPerNama(t *testing.T) {
 	}
 	if n := env.QueryInt(t, `SELECT count(*) FROM invited_accounts i JOIN invite_batches b ON b.id = i.batch_id WHERE b.name = 'Batch 1'`); n != 2 {
 		t.Errorf("%d nama di Batch 1 baru, mau 2", n)
+	}
+}
+
+// 0013 menambah show_until dengan CHECK, down menghapus kolomnya tanpa menyentuh data acara lain.
+func TestMigrasi0013_ShowUntil(t *testing.T) {
+	env := Setup(t)
+	env.Reset(t)
+	restoreLatest(t, env)
+
+	env.Exec(t, `UPDATE event_config SET show_at = '2026-12-16 18:00+07', show_until = '2026-12-16 23:00+07'`)
+	if err := env.ExecErr(`UPDATE event_config SET show_at = NULL`); err == nil {
+		t.Error("show_until tanpa show_at diterima")
+	}
+	if err := env.Migrate("goto", "12"); err != nil {
+		t.Fatal(err)
+	}
+	if n := env.QueryInt(t, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'event_config' AND column_name = 'show_until'`); n != 0 {
+		t.Error("show_until masih ada setelah down")
+	}
+	if n := env.QueryInt(t, `SELECT count(*) FROM event_config WHERE show_at = '2026-12-16 18:00+07'`); n != 1 {
+		t.Error("show_at hilang setelah down")
 	}
 }

@@ -107,7 +107,7 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 	if guests > int(ev.MaxGuestsVip) {
 		return Result{}, &ValidationError{Fields: []FieldError{{
 			Field:   "attendees",
-			Message: fmt.Sprintf("Maksimal %d tamu.", ev.MaxGuestsVip),
+			Message: GuestLimitText(int(ev.MaxGuestsVip)),
 		}}}
 	}
 
@@ -247,4 +247,12 @@ func sizeParam(s string) sqlc.NullClothingSize {
 func isUniqueViolation(err error, constraint string) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == constraint
+}
+
+// GuestLimitText: kalimat batas tamu VIP, sama dengan formulir. "sampai" hanya kalau tamunya lebih dari satu.
+func GuestLimitText(n int) string {
+	if n == 1 {
+		return "Kamu boleh membawa 1 tamu."
+	}
+	return fmt.Sprintf("Kamu boleh membawa sampai %d tamu.", n)
 }

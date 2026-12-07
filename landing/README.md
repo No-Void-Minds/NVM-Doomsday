@@ -10,7 +10,7 @@ landing/
   deploy/     docker-compose.yml dan contoh .env untuk VM
 ```
 
-## Isi katalog: link Shopee dan rundown
+## Isi katalog: link Shopee atau TikTok Shop, dan rundown
 
 Semua isi yang berubah ada di [backend/data/catalog.json](backend/data/catalog.json).
 
@@ -31,8 +31,20 @@ Produk:
 - `shopee_url` kosong (`""`) berarti kartu tampil dengan tulisan "Coming soon" dan tidak bisa diklik.
 - Isi `shopee_url` dengan link https ke `shopee.co.id`, `s.shopee.co.id`, atau `id.shp.ee`. Domain lain
   ditolak, supaya `/go/{slug}` tidak bisa dipakai untuk mengalihkan ke situs lain.
-- Browser tidak pernah melihat link Shopee. Kartu menuju `/go/{slug}`, backend mencatat klik di log
-  (waktu, slug, kategori, tanpa IP), lalu mengalihkan ke Shopee.
+- Link TikTok Shop juga diisi di `shopee_url` (nama field lama dipertahankan supaya katalog lama tetap
+  terbaca). Host yang diterima: `shop.tiktok.com`, `www.tiktok.com`, `vt.tiktok.com`, `vm.tiktok.com`, wajib https.
+  Contoh:
+
+  ```json
+  "shopee_url": "https://vt.tiktok.com/ZSxxxxxx/",
+  "platform": "tiktok"
+  ```
+
+- `platform` opsional, `shopee` atau `tiktok`. Kalau kosong atau tidak ditulis, diisi dari host link. Kalau
+  ditulis, harus cocok dengan host link, misalnya `tiktok` dengan link `shopee.co.id` ditolak. Nilai ini
+  menentukan nama kartu untuk pembaca layar: "LIMITED Cut Off T-Shirt di Shopee" atau "... di TikTok Shop".
+- Browser tidak pernah melihat link toko. Kartu menuju `/go/{slug}`, backend mencatat klik di log
+  (waktu, slug, kategori, tanpa IP), lalu mengalihkan ke Shopee atau TikTok Shop.
 - `category` hanya `limited` (grid hijau) atau `retail` (marquee abu-abu). Urutan di file adalah urutan tampil.
 - Gambar baru diletakkan di `frontend/public/products/` (625x625, latar transparan, webp; jpg dan png juga diterima), lalu `image`
   diisi `/products/nama-file.webp`. Gambar baru butuh build ulang frontend.
@@ -41,10 +53,13 @@ Rundown:
 
 ```json
 "rundown": [
-  { "time": "18.30", "title": "Open gate" },
-  { "time": "19.00", "title": "Screening" }
+  { "time": "Senin - Selasa, 7 - 8 Desember 2026", "title": "Konfirmasi undangan Batch 1" },
+  { "time": "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB", "title": "Watch Party & Fashion Showcase" }
 ]
 ```
+
+Panel Rundown tampil tepat setelah teks pembuka, di atas Limited Release. `time` boleh teks bebas dan
+ditampilkan di atas `title`.
 
 Rundown kosong (`[]`) tampil sebagai "SOON".
 
@@ -52,7 +67,7 @@ Server menolak start kalau isi file tidak valid, dan menyebut nomor baris serta 
 
 ```
 katalog tidak valid:
-  baris 12: shopee_url "https://tokopedia.com/x" harus kosong atau https ke shopee.co.id, s.shopee.co.id, atau id.shp.ee
+  baris 12: shopee_url "https://tokopedia.com/x" harus kosong atau https ke shopee.co.id, s.shopee.co.id, id.shp.ee, shop.tiktok.com, www.tiktok.com, vt.tiktok.com, atau vm.tiktok.com
 ```
 
 Setelah mengubah katalog di server: `docker compose restart landing-backend` (file dibaca saat start, dipasang

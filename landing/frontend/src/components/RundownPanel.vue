@@ -8,7 +8,7 @@ defineProps<{ items: RundownItem[] }>()
 <template>
   <section
     aria-labelledby="rundown-title"
-    class="rounded-[2rem] border border-edge bg-panel px-6 pt-5 pb-8"
+    class="rounded-[1.25rem] border border-edge bg-linear-to-b from-retail-top to-retail px-6 pt-5 pb-6"
   >
     <h2 id="rundown-title" class="flex justify-center">
       <AnimImage
@@ -23,10 +23,11 @@ defineProps<{ items: RundownItem[] }>()
       <li
         v-for="(item, i) in items"
         :key="i"
-        class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 border-t border-edge/60 py-3.5 first:border-t-0"
+        class="flex flex-col gap-1 border-t border-edge/60 py-3.5 first:border-t-0"
       >
-        <span class="font-medium tabular-nums">{{ item.time }}</span>
-        <span class="break-words text-muted">{{ item.title }}</span>
+        <!-- Waktu berupa rentang tanggal yang panjang, jadi ditaruh di atas judul, bukan kolom sempit. -->
+        <span class="text-sm break-words text-muted tabular-nums">{{ item.time }}</span>
+        <span class="font-bold break-words text-fg">{{ item.title }}</span>
       </li>
     </ol>
     <!-- Belum ada jadwal: panel dibuat pendek, jangan menyisakan kotak kosong setinggi daftar. -->

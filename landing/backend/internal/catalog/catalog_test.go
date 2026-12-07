@@ -6,13 +6,17 @@ import (
 	"testing"
 )
 
-func TestValidShopeeURL(t *testing.T) {
+func TestValidLinkURL(t *testing.T) {
 	ok := []string{
 		"",
 		"https://shopee.co.id/nvm-doom-i.1.2",
 		"https://s.shopee.co.id/abc",
 		"https://id.shp.ee/xyz",
 		"https://SHOPEE.co.id/x",
+		"https://shop.tiktok.com/view/product/1",
+		"https://www.tiktok.com/@nvm/product/1",
+		"https://vt.tiktok.com/ZSabc/",
+		"https://vm.tiktok.com/ZMabc/",
 	}
 	bad := []string{
 		"http://shopee.co.id/x",
@@ -24,14 +28,18 @@ func TestValidShopeeURL(t *testing.T) {
 		"//shopee.co.id/x",
 		"https://shopee.com/x",
 		"https:shopee.co.id",
+		"http://shop.tiktok.com/x",
+		"https://tiktok.com/x",
+		"https://shop.tiktok.com.evil.com/x",
+		"https://tiktok-shop.com/x",
 	}
 	for _, u := range ok {
-		if !ValidShopeeURL(u) {
+		if !ValidLinkURL(u) {
 			t.Errorf("%q ditolak", u)
 		}
 	}
 	for _, u := range bad {
-		if ValidShopeeURL(u) {
+		if ValidLinkURL(u) {
 			t.Errorf("%q diterima", u)
 		}
 	}
@@ -125,5 +133,31 @@ func TestLoad_FileData(t *testing.T) {
 	}
 	if _, err := Load("tidak-ada.json"); err == nil {
 		t.Error("file hilang diterima")
+	}
+}
+
+// platform opsional: kosong diisi dari host, diisi harus cocok dengan host, nilai lain ditolak.
+func TestParse_Platform(t *testing.T) {
+	item := func(url, platform string) string {
+		return `{"products": [{"slug": "doom", "category": "retail", "label": "", "name": "DOOM", "variant": "", "image": "/products/retail-doom.webp", "shopee_url": "` + url + `", "platform": "` + platform + `"}]}`
+	}
+	c, err := Parse([]byte(item("https://vt.tiktok.com/ZSabc/", "")))
+	if err != nil || c.Products[0].Platform != PlatformTikTok {
+		t.Errorf("platform dari host = %+v %v", c.Products, err)
+	}
+	if _, err := Parse([]byte(item("https://shop.tiktok.com/view/product/1", "tiktok"))); err != nil {
+		t.Errorf("tiktok cocok ditolak: %v", err)
+	}
+	if _, err := Parse([]byte(item("", "tiktok"))); err != nil {
+		t.Errorf("platform tanpa link ditolak: %v", err)
+	}
+	for _, bad := range [][3]string{
+		{"https://shopee.co.id/a", "tiktok", "tidak cocok dengan host"},
+		{"https://shop.tiktok.com/a", "lazada", "harus shopee atau tiktok"},
+		{"https://tokopedia.com/a", "", "harus kosong atau https"},
+	} {
+		if _, err := Parse([]byte(item(bad[0], bad[1]))); err == nil || !strings.Contains(err.Error(), bad[2]) {
+			t.Errorf("%v: %v", bad, err)
+		}
 	}
 }

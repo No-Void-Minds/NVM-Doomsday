@@ -118,5 +118,10 @@
       "shopee_url": ""
     }
   ],
-  "rundown": []
+  "rundown": [
+    { "time": "Senin - Selasa, 7 - 8 Desember 2026", "title": "Konfirmasi undangan Batch 1" },
+    { "time": "Rabu - Kamis, 9 - 10 Desember 2026", "title": "Konfirmasi undangan Batch 2" },
+    { "time": "Rabu, 16 Desember 2026, 15.00 - 18.00 WIB", "title": "Tukar tiket dan ambil sample" },
+    { "time": "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB", "title": "Watch Party & Fashion Showcase" }
+  ]
 }

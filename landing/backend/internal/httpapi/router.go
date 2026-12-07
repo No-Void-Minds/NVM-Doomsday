@@ -29,6 +29,8 @@ type productResponse struct {
 	// Link Shopee sendiri tidak dikirim. Browser selalu lewat /go/{slug}, supaya klik tercatat dan link bisa
 	// diganti di server tanpa build ulang frontend.
 	HasLink bool `json:"has_link"`
+	// shopee atau tiktok, untuk nama aksesibel kartu. Kosong kalau belum ada link.
+	Platform string `json:"platform"`
 }
 
 type catalogResponse struct {
@@ -70,7 +72,7 @@ func toResponse(cat catalog.Catalog) catalogResponse {
 	for i, p := range cat.Products {
 		out.Products[i] = productResponse{
 			Slug: p.Slug, Category: p.Category, Label: p.Label, Name: p.Name, Variant: p.Variant, Image: p.Image,
-			HasLink: p.ShopeeURL != "",
+			HasLink: p.ShopeeURL != "", Platform: p.Platform,
 		}
 	}
 	return out
@@ -83,7 +85,7 @@ func goHandler(cat catalog.Catalog, log *slog.Logger) gin.HandlerFunc {
 		p, ok := cat.Find(c.Param("slug"))
 		// Allowlist dicek lagi di sini walau sudah dicek saat file dibaca: pengalih terbuka terlalu mahal
 		// kalau sampai lolos.
-		if !ok || p.ShopeeURL == "" || !catalog.ValidShopeeURL(p.ShopeeURL) {
+		if !ok || p.ShopeeURL == "" || !catalog.ValidLinkURL(p.ShopeeURL) {
 			c.Redirect(http.StatusFound, fallbackPath)
 			return
 		}

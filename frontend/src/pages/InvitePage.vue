@@ -18,6 +18,7 @@ import type { RegistrationDraft } from '@/components/invite/RegistrationForm.vue
 import type { FieldErrors } from '@/lib/validation'
 import { newIdempotencyKey } from '@/lib/uuid'
 import AccessCard from '@/components/invite/AccessCard.vue'
+import RundownSheet from '@/components/invite/RundownSheet.vue'
 
 const OPENED_KEY = 'doomsday_opened'
 
@@ -216,7 +217,7 @@ async function onOpen() {
   // Pengguna keyboard dan pembaca layar langsung berada di awal isi undangan, bukan di awal halaman.
   heading.value?.focus()
 }
-// Affiliator sering membuka link, pindah ke aplikasi lain, lalu kembali. Sisa kursi diambil ulang
+// Pendaftar sering membuka link, pindah ke aplikasi lain, lalu kembali. Sisa kursi diambil ulang
 // diam-diam saat tab kembali terlihat, supaya angkanya tidak basi.
 function onVisibilityChange() {
   if (document.visibilityState === 'visible') {
@@ -273,6 +274,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
           ref="accessCard"
           :result="result"
           :show-at="eventState.kind === 'ready' ? eventState.event.show_at : null"
+          :show-until="eventState.kind === 'ready' ? eventState.event.show_until : null"
           :saved-at="restoredAt"
         />
         <button
@@ -290,8 +292,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
             You're <em>Invited</em>
           </h1>
           <p class="mt-2">
-            No Void Minds mengajak affiliator dan teman-teman nonton
-            <strong><em>AVENGERS: DOOMSDAY</em></strong> bareng di satu studio.
+            Kamu diundang nonton bersama No Void Minds di pemutaran
+            <strong><em>AVENGERS: DOOMSDAY</em></strong
+            >.
           </p>
         </div>
 
@@ -312,6 +315,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
 
         <template v-else>
           <EventSpecSheet :event="eventState.event" />
+          <RundownSheet :event="eventState.event" />
 
           <div
             v-if="!showForm || (pageState && !lookupOnly)"
@@ -344,6 +348,13 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
 </template>
 
 <style scoped>
+/* Judul ini hanya target fokus program setelah Accept (tabindex -1), bukan kontrol. WCAG 2.4.7 berlaku untuk
+   komponen yang bisa dioperasikan, jadi garis fokusnya dihilangkan: di sebagian HP garis itu muncul sebagai
+   kotak di sekeliling "You're Invited". Tombol dan link tetap memakai :focus-visible dari main.css. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 /* Formulir muncul pelan setelah Konfirmasi Kehadiran diklik. Gerak dikurangi memendekkannya lewat main.css. */
 .form-in {
   animation: form-in 250ms ease-out;

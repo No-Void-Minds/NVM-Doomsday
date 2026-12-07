@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatExchangeWIB,
+  formatDateSpanWIB,
+  formatScheduleWIB,
+  formatTimeRangeWIB,
   formatSlashDateWIB,
   formatDeadlineWIB,
   fromWIBInputs,
@@ -78,5 +81,35 @@ describe('isian jadwal batch dalam WIB', () => {
     expect(toWIBInputs(null)).toEqual({ date: '', time: '' })
     expect(fromWIBInputs('2026-12-10', '')).toBeNull()
     expect(fromWIBInputs('', '09:00')).toBeNull()
+  })
+})
+
+describe('jadwal acara dan rundown', () => {
+  // 11.00 UTC = 18.00 WIB, 16.00 UTC = 23.00 WIB.
+  const start = '2026-12-16T11:00:00Z'
+  const until = '2026-12-16T16:00:00Z'
+
+  it('rentang jam, hanya mulai, dan kosong', () => {
+    expect(formatTimeRangeWIB(start, until)).toBe('18.00 - 23.00 WIB')
+    expect(formatTimeRangeWIB(start, null)).toBe('18.00 WIB')
+    expect(formatTimeRangeWIB(null, until)).toBeNull()
+  })
+
+  it('tanggal dengan rentang jam', () => {
+    expect(formatScheduleWIB(start, until)).toBe('Rabu, 16 Desember 2026, 18.00 - 23.00 WIB')
+    expect(formatScheduleWIB(null, null)).toBeNull()
+  })
+
+  it('rentang tanggal batch', () => {
+    // 7 Desember 00.00 WIB sampai 8 Desember 23.59 WIB.
+    expect(formatDateSpanWIB('2026-12-06T17:00:00Z', '2026-12-08T16:59:00Z')).toBe(
+      'Senin - Selasa, 7 - 8 Desember 2026',
+    )
+    expect(formatDateSpanWIB('2026-12-07T02:00:00Z', '2026-12-07T10:00:00Z')).toBe(
+      'Senin, 7 Desember 2026',
+    )
+    expect(formatDateSpanWIB('2026-11-30T02:00:00Z', '2026-12-01T10:00:00Z')).toBe(
+      'Senin, 30 November 2026 - Selasa, 1 Desember 2026',
+    )
   })
 })

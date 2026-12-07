@@ -23,9 +23,19 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(carousel(page)).toBeVisible()
   const rundown = page.getByRole('region', { name: 'Rundown' })
   await expect(rundown.getByRole('listitem')).toHaveText([
-    /18\.30\s*Open gate & card exchange/,
-    /19\.00\s*Screening Avengers: Doomsday/,
+    /Senin - Selasa, 7 - 8 Desember 2026\s*Konfirmasi undangan Batch 1/,
+    /Rabu - Kamis, 9 - 10 Desember 2026\s*Konfirmasi undangan Batch 2/,
+    /Rabu, 16 Desember 2026, 15\.00 - 18\.00 WIB\s*Tukar tiket dan ambil sample/,
+    /Rabu, 16 Desember 2026, 18\.00 - 23\.00 WIB\s*Watch Party & Fashion Showcase/,
   ])
+  // Rundown tepat setelah teks pembuka, di atas Limited Release.
+  const limited = page.getByRole('heading', { name: 'Our Limited Release' })
+  const intro = page.getByText('THE FUTURE IS IN YOUR HANDS.')
+  const [introBox, rundownBox, limitedBox] = await Promise.all(
+    [intro, rundown, limited].map((l) => l.boundingBox()),
+  )
+  expect(introBox!.y).toBeLessThan(rundownBox!.y)
+  expect(rundownBox!.y + rundownBox!.height).toBeLessThanOrEqual(limitedBox!.y)
   // Hanya salinan pertama marquee yang terbaca, salinan kedua aria-hidden.
   await expect(
     page.getByRole('region', { name: 'Retail Release' }).getByRole('listitem'),
@@ -47,6 +57,14 @@ test('kartu dengan link membuka /go/{slug} di tab baru', async ({ page, context 
   )
   const [popup] = await Promise.all([context.waitForEvent('page'), card.click()])
   await popup.waitForURL('https://shopee.co.id/nvm-cut-off-tshirt-i.1.1')
+})
+
+test('kartu TikTok Shop mengarah ke /go/{slug} dengan nama "di TikTok Shop"', async ({ page }) => {
+  await ready(page)
+  await page.getByRole('button', { name: /View all/ }).click()
+  const card = page.getByRole('link', { name: 'Witch Charcoal - OVZ di TikTok Shop' })
+  await expect(card).toHaveAttribute('href', '/go/witch')
+  await expect(card).toHaveAttribute('target', '_blank')
 })
 
 test('kartu tanpa link bukan link dan bertuliskan Coming soon', async ({ page }) => {
@@ -118,8 +136,12 @@ test('/go: link valid 302 ke Shopee, lainnya 302 ke /#produk', async ({ request 
   let res = await go('doom')
   expect(res.status()).toBe(302)
   expect(res.headers()['location']).toBe('https://shopee.co.id/nvm-doom-i.1.2')
+  // Link TikTok Shop juga lewat /go.
+  res = await go('witch')
+  expect(res.status()).toBe(302)
+  expect(res.headers()['location']).toBe('https://vt.tiktok.com/ZSnvmwitch/')
   // Slug tak dikenal dan produk yang belum punya link.
-  for (const slug of ['tidak-ada', 'witch']) {
+  for (const slug of ['tidak-ada', 'mask']) {
     res = await go(slug)
     expect(res.status()).toBe(302)
     expect(res.headers()['location']).toBe('/#produk')

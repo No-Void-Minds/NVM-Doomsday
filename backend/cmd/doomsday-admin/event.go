@@ -71,6 +71,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		Studio:        ev.Studio,
 		GatherAt:      ev.GatherAt,
 		ShowAt:        ev.ShowAt,
+		ShowUntil:     ev.ShowUntil,
 		ExchangeAt:    ev.ExchangeAt,
 		ExchangeUntil: ev.ExchangeUntil,
 		MapUrl:        ev.MapUrl,
@@ -96,6 +97,12 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 		p.GatherAt, err = optionalTime(value)
 	case "show_at":
 		p.ShowAt, err = optionalTime(value)
+		// Sama dengan exchange_at: CHECK tabel juga menolaknya, tapi pesannya umum.
+		if err == nil && p.ShowAt == nil && p.ShowUntil != nil {
+			err = errors.New("show_until masih terisi, kosongkan dulu dengan: event set show_until -")
+		}
+	case "show_until":
+		p.ShowUntil, err = optionalTime(value)
 	case "exchange_at":
 		p.ExchangeAt, err = optionalTime(value)
 		// CHECK tabel juga menolaknya, tapi pesannya umum. Di sini admin langsung tahu urutannya.
@@ -122,7 +129,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	updated, err := q.UpdateEvent(ctx, p)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23514" {
-		return errors.New("nilai ditolak aturan tabel, misalnya jam kumpul atau tukar kartu setelah jam tayang, atau akhir tukar kartu tidak setelah mulainya")
+		return errors.New("nilai ditolak aturan tabel, misalnya jam kumpul atau tukar kartu setelah jam tayang, atau akhir tukar kartu atau akhir acara tidak setelah mulainya")
 	}
 	if err != nil {
 		return fmt.Errorf("simpan event: %w", err)
@@ -144,6 +151,7 @@ func eventFields(ev sqlc.EventConfig) []field {
 		{"studio", showText(ev.Studio)},
 		{"gather_at", showTime(ev.GatherAt)},
 		{"show_at", showTime(ev.ShowAt)},
+		{"show_until", showTime(ev.ShowUntil)},
 		{"exchange_at", showTime(ev.ExchangeAt)},
 		{"exchange_until", showTime(ev.ExchangeUntil)},
 		{"map_url", showText(ev.MapUrl)},

@@ -8,14 +8,16 @@ import (
 )
 
 type eventResponse struct {
-	Title         string     `json:"title"`
-	FilmTitle     string     `json:"film_title"`
-	CinemaName    *string    `json:"cinema_name"`
-	Address       *string    `json:"address"`
-	City          *string    `json:"city"`
-	Studio        *string    `json:"studio"`
-	GatherAt      *time.Time `json:"gather_at"`
-	ShowAt        *time.Time `json:"show_at"`
+	Title      string     `json:"title"`
+	FilmTitle  string     `json:"film_title"`
+	CinemaName *string    `json:"cinema_name"`
+	Address    *string    `json:"address"`
+	City       *string    `json:"city"`
+	Studio     *string    `json:"studio"`
+	GatherAt   *time.Time `json:"gather_at"`
+	ShowAt     *time.Time `json:"show_at"`
+	// Akhir acara. Null berarti hanya jam mulai yang diketahui.
+	ShowUntil     *time.Time `json:"show_until"`
 	ExchangeAt    *time.Time `json:"exchange_at"`
 	ExchangeUntil *time.Time `json:"exchange_until"`
 	MapURL        *string    `json:"map_url"`
@@ -44,6 +46,7 @@ func eventHandler(deps Deps) gin.HandlerFunc {
 			Studio:        ev.Studio,
 			GatherAt:      utc(ev.GatherAt),
 			ShowAt:        utc(ev.ShowAt),
+			ShowUntil:     utc(ev.ShowUntil),
 			ExchangeAt:    utc(ev.ExchangeAt),
 			ExchangeUntil: utc(ev.ExchangeUntil),
 			MapURL:        ev.MapUrl,

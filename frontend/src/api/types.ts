@@ -10,6 +10,8 @@ export interface EventInfo {
   // ISO 8601 dalam UTC. Ditampilkan sebagai WIB oleh frontend.
   gather_at: string | null
   show_at: string | null
+  // Akhir acara. Null berarti hanya jam mulai yang diketahui.
+  show_until: string | null
   // Jadwal tukar kartu akses jadi tiket bioskop.
   exchange_at: string | null
   // Akhir penukaran. Null berarti hanya jam mulai yang diketahui.
@@ -85,6 +87,14 @@ export interface InviteStatus {
   state: InviteState
   opens_at: string | null
   closes_at: string | null
+}
+
+// Jadwal batch publik untuk bagian Rundown, tanpa link_code dan jumlah registrasi.
+export interface RundownBatch {
+  name: string
+  opens_at: string
+  closes_at: string
+  state: BatchState
 }
 
 export interface InviteBatch {

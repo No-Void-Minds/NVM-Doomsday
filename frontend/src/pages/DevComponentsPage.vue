@@ -39,6 +39,7 @@ const filledSample = computed<EventInfo | null>(() =>
         studio: 'Studio contoh',
         gather_at: '2026-12-18T11:15:00Z',
         show_at: '2026-12-18T12:00:00Z',
+        show_until: '2026-12-18T16:00:00Z',
         exchange_at: '2026-12-18T10:00:00Z',
         exchange_until: '2026-12-18T11:00:00Z',
         map_url: 'https://maps.google.com',
@@ -53,7 +54,7 @@ const faq: AccordionItem[] = [
   {
     question: 'Siapa yang boleh daftar?',
     answer:
-      'Affiliator dan tamu yang nama akunnya sudah ada di daftar undangan No Void Minds. Kalau nama akunmu belum terdaftar, hubungi admin NVM.',
+      'Kamu yang nama akunnya sudah ada di daftar undangan No Void Minds. Kalau nama akunmu belum terdaftar, hubungi admin NVM.',
   },
   {
     question: 'Ada biayanya?',

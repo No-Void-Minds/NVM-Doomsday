@@ -23,7 +23,10 @@ type Product struct {
 	Variant string `json:"variant"`
 	Image   string `json:"image"`
 	// Kosong berarti belum ada link. Tidak pernah dikirim ke browser; browser hanya melihat /go/{slug}.
+	// Nama field tetap shopee_url supaya katalog lama tetap terbaca, walau isinya boleh link TikTok Shop.
 	ShopeeURL string `json:"shopee_url"`
+	// shopee atau tiktok. Opsional: kalau kosong diisi dari host link, kalau diisi harus cocok dengan host.
+	Platform string `json:"platform,omitempty"`
 }
 
 type RundownItem struct {
@@ -41,11 +44,21 @@ const (
 	CategoryRetail  = "retail"
 )
 
-// Hanya domain Shopee resmi, supaya /go tidak bisa dipakai sebagai pengalih ke situs lain.
-var allowedHosts = map[string]bool{
-	"shopee.co.id":   true,
-	"s.shopee.co.id": true,
-	"id.shp.ee":      true,
+const (
+	PlatformShopee = "shopee"
+	PlatformTikTok = "tiktok"
+)
+
+// Hanya domain Shopee dan TikTok Shop resmi, supaya /go tidak bisa dipakai sebagai pengalih ke situs lain.
+// Nilainya platform pemilik host.
+var allowedHosts = map[string]string{
+	"shopee.co.id":    PlatformShopee,
+	"s.shopee.co.id":  PlatformShopee,
+	"id.shp.ee":       PlatformShopee,
+	"shop.tiktok.com": PlatformTikTok,
+	"www.tiktok.com":  PlatformTikTok,
+	"vt.tiktok.com":   PlatformTikTok,
+	"vm.tiktok.com":   PlatformTikTok,
 }
 
 var (
@@ -53,20 +66,27 @@ var (
 	imagePattern = regexp.MustCompile(`^/products/[a-z0-9]+(-[a-z0-9]+)*\.(jpg|png|webp)$`)
 )
 
-// ValidShopeeURL: kosong (belum ada link) atau https ke host Shopee yang diizinkan.
-func ValidShopeeURL(raw string) bool {
+// ValidLinkURL: kosong (belum ada link) atau https ke host Shopee atau TikTok Shop yang diizinkan.
+func ValidLinkURL(raw string) bool {
+	_, ok := LinkPlatform(raw)
+	return ok
+}
+
+// LinkPlatform: platform pemilik host link, "" untuk link kosong. ok false kalau link tidak diizinkan.
+func LinkPlatform(raw string) (platform string, ok bool) {
 	if raw == "" {
-		return true
+		return "", true
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" {
-		return false
+		return "", false
 	}
-	// Port tidak diizinkan sama sekali, karena link Shopee asli tidak pernah memakainya.
+	// Port tidak diizinkan sama sekali, karena link toko asli tidak pernah memakainya.
 	if u.Port() != "" {
-		return false
+		return "", false
 	}
-	return allowedHosts[strings.ToLower(u.Hostname())]
+	platform, ok = allowedHosts[strings.ToLower(u.Hostname())]
+	return platform, ok
 }
 
 // Load membaca file katalog dan menolak isi yang tidak valid.
@@ -105,7 +125,8 @@ func Parse(data []byte) (Catalog, error) {
 		problems = append(problems, "products kosong")
 	}
 	seen := make(map[string]int, len(c.Products))
-	for i, p := range c.Products {
+	for i := range c.Products {
+		p := &c.Products[i]
 		switch {
 		case !slugPattern.MatchString(p.Slug):
 			add(productLines, i, "slug %q harus kebab-case huruf kecil, contoh cut-off-t-shirt", p.Slug)
@@ -123,8 +144,16 @@ func Parse(data []byte) (Catalog, error) {
 		if !imagePattern.MatchString(p.Image) {
 			add(productLines, i, "image %q harus berawalan /products/ dan berakhiran .jpg, .png, atau .webp", p.Image)
 		}
-		if !ValidShopeeURL(p.ShopeeURL) {
-			add(productLines, i, "shopee_url %q harus kosong atau https ke shopee.co.id, s.shopee.co.id, atau id.shp.ee", p.ShopeeURL)
+		host, ok := LinkPlatform(p.ShopeeURL)
+		switch {
+		case !ok:
+			add(productLines, i, "shopee_url %q harus kosong atau https ke shopee.co.id, s.shopee.co.id, id.shp.ee, shop.tiktok.com, www.tiktok.com, vt.tiktok.com, atau vm.tiktok.com", p.ShopeeURL)
+		case p.Platform != "" && p.Platform != PlatformShopee && p.Platform != PlatformTikTok:
+			add(productLines, i, "platform %q harus shopee atau tiktok", p.Platform)
+		case p.Platform != "" && host != "" && p.Platform != host:
+			add(productLines, i, "platform %q tidak cocok dengan host link %q", p.Platform, p.ShopeeURL)
+		case p.Platform == "":
+			p.Platform = host
 		}
 	}
 	for i, r := range c.Rundown {

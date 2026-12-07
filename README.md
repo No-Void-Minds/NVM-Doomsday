@@ -1,6 +1,6 @@
 # NVM Doomsday
 
-Halaman undangan nonton bareng Avengers: Doomsday untuk affiliator No Void Minds. Pengunjung mengisi nama akun, lalu sistem mencocokkannya dengan daftar undangan yang dikelola admin. Nama di daftar Regular dapat formulir Regular, nama di daftar VIP dapat formulir VIP (boleh membawa sampai 3 tamu). Nama di luar kedua daftar tidak bisa mendaftar. Setelah terdaftar, pengunjung menerima kode dan kartu akses yang bisa disimpan sebagai gambar.
+Halaman undangan nonton bareng Avengers: Doomsday untuk undangan No Void Minds. Pengunjung mengisi nama akun, lalu sistem mencocokkannya dengan daftar undangan yang dikelola admin. Nama di daftar Regular dapat formulir Regular, nama di daftar VIP dapat formulir VIP (boleh membawa tamu sesuai `max_guests_vip`, 1 sampai 3). Nama di luar kedua daftar tidak bisa mendaftar. Setelah terdaftar, pengunjung menerima kode dan kartu akses yang bisa disimpan sebagai gambar.
 
 Situs: https://letter.novoidminds.com
 
@@ -31,9 +31,10 @@ Field acara (`event_config`, diubah lewat `doomsday-admin event set <field> <nil
 | Field | Isi |
 |---|---|
 | `title`, `film_title` | Judul acara dan film, wajib |
-| `cinema_name`, `address`, `city`, `studio`, `map_url` | Lokasi. Kosong tampil "SOON" |
-| `gather_at`, `show_at` | Jam kumpul dan jam tayang. Jam kumpul tidak boleh setelah jam tayang, dan tidak tampil di kartu acara |
-| `exchange_at`, `exchange_until` | Mulai dan akhir jadwal tukar kartu. Mulai tidak boleh setelah jam tayang, akhir harus setelah mulai dan tidak boleh ada tanpa mulai. Untuk mengosongkan, kosongkan `exchange_until` dulu |
+| `cinema_name`, `address`, `city`, `studio`, `map_url` | Lokasi. Kosong tampil "SOON". `studio` dan `city` tidak tampil di kartu acara |
+| `gather_at`, `show_at` | Jam kumpul dan jam mulai acara. Jam kumpul tidak boleh setelah jam mulai, dan tidak tampil di halaman |
+| `show_until` | Akhir acara. Kartu acara menampilkan Waktu "18.00 - 23.00 WIB", kartu akses dan rundown ikut. Harus setelah `show_at` dan tidak boleh ada tanpa `show_at`. Untuk mengosongkan `show_at`, kosongkan `show_until` dulu |
+| `exchange_at`, `exchange_until` | Mulai dan akhir jadwal tukar tiket. Dipakai juga di FAQ "Jam berapa harus datang?" dan rundown. Mulai tidak boleh setelah jam tayang, akhir harus setelah mulai dan tidak boleh ada tanpa mulai. Untuk mengosongkan, kosongkan `exchange_until` dulu |
 | `max_guests_vip`, `is_open` | Batas tamu VIP (1 sampai 3), pendaftaran dibuka |
 
 Tidak ada field kapasitas: batas kursi dihapus di migrasi 0009.
@@ -87,6 +88,10 @@ Amplop memanggil `GET /api/invite-status?b=KODE` (no-store, rate limit per IP) d
 | `closed` | `is_open` false, mengalahkan semua state lain | Tersegel, cap CLOSED, tombol lihat kartu |
 
 Tanpa kode, atau kode tidak dikenal: `closed` kalau `is_open` false, `open` kalau ada batch yang sedang terbuka, `not_open` kalau ada batch yang akan buka (yang paling dekat), selain itu `expired` (batch yang paling akhir tutup, atau tanpa tanggal kalau belum ada batch berjadwal). Kalau status gagal dimuat, amplop dianggap terbuka, karena formulir tetap diperiksa server. Kartu yang tersimpan di perangkat selalu tampil, apa pun state-nya. Status dicek ulang saat amplop diketuk. Tombol "Sudah konfirmasi? Lihat kartu saya" membuka pencarian kartu dengan nama akun dan email tanpa cek nama akun.
+
+### Rundown di halaman undangan
+
+Bagian Rundown di bawah kartu acara dibentuk otomatis: setiap batch berjadwal lengkap ("Konfirmasi undangan {batch}, sampai {jam tutup}"), tukar tiket, dan acara, diurutkan waktu. Batch yang sudah lewat bertanda "Selesai", yang sedang buka bertanda "Sedang buka". Baris tanpa data tidak tampil, dan kalau semuanya kosong bagian Rundown tidak tampil. Data batch dari `GET /api/rundown` (`Cache-Control: public, max-age=60`): `{ batches: [{ name, opens_at, closes_at, state }] }`, tanpa `link_code` dan tanpa jumlah registrasi.
 
 Migrasi 0009 sengaja gagal kalau masih ada registrasi tanpa nama undangan (data uji dari sebelum daftar Regular ada), dan seluruh migrasi dibatalkan. Bersihkan data itu, lalu jalankan `migrate force 8` dan `migrate up` lagi.
 

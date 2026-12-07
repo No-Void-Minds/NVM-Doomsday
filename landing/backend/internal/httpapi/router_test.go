@@ -17,8 +17,9 @@ import (
 func testCatalog() catalog.Catalog {
 	return catalog.Catalog{
 		Products: []catalog.Product{
-			{Slug: "doom", Category: "retail", Name: "DOOM", Image: "/products/retail-doom.webp", ShopeeURL: "https://shopee.co.id/doom"},
+			{Slug: "doom", Category: "retail", Name: "DOOM", Image: "/products/retail-doom.webp", ShopeeURL: "https://shopee.co.id/doom", Platform: "shopee"},
 			{Slug: "mask", Category: "retail", Name: "MASK", Image: "/products/retail-mask.webp"},
+			{Slug: "witch", Category: "retail", Name: "WITCH", Image: "/products/retail-witch.webp", ShopeeURL: "https://vt.tiktok.com/ZSabc/", Platform: "tiktok"},
 			// Tidak mungkin lolos Parse, tapi dicek juga di handler.
 			{Slug: "jahat", Category: "retail", Name: "X", Image: "/products/x.webp", ShopeeURL: "https://evil.com/x"},
 		},
@@ -62,8 +63,8 @@ func TestCatalog_TanpaLinkShopee(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "public, max-age=60" {
 		t.Fatalf("catalog = %d, Cache-Control %q", w.Code, w.Header().Get("Cache-Control"))
 	}
-	if strings.Contains(w.Body.String(), "shopee") {
-		t.Errorf("link Shopee bocor ke browser: %s", w.Body)
+	if strings.Contains(w.Body.String(), "shopee.co.id") || strings.Contains(w.Body.String(), "tiktok.com") {
+		t.Errorf("link toko bocor ke browser: %s", w.Body)
 	}
 	var body struct {
 		Products []map[string]any `json:"products"`
@@ -74,6 +75,9 @@ func TestCatalog_TanpaLinkShopee(t *testing.T) {
 	}
 	if body.Products[0]["has_link"] != true || body.Products[1]["has_link"] != false {
 		t.Errorf("has_link = %v / %v", body.Products[0]["has_link"], body.Products[1]["has_link"])
+	}
+	if body.Products[0]["platform"] != "shopee" || body.Products[2]["platform"] != "tiktok" {
+		t.Errorf("platform = %v / %v", body.Products[0]["platform"], body.Products[2]["platform"])
 	}
 	if len(body.Rundown) != 1 || body.Rundown[0]["title"] != "Open gate" {
 		t.Errorf("rundown = %v", body.Rundown)

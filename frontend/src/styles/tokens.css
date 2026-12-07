@@ -33,6 +33,9 @@
   /* Satu radius untuk semua elemen, meniru kertas dan kartu fisik yang sudutnya hampir tajam. */
   --radius-*: initial;
   --radius-paper: 2px;
+  /* Kartu acara, rundown, dan kartu akses di halaman undangan: sudut melengkung, 20px di HP dan 24px di layar lebar. */
+  --radius-card: 20px;
+  --radius-card-lg: 24px;
 
   /* Bayangan hanya untuk benda kertas, supaya terpisah dari latar void. */
   --shadow-*: initial;
@@ -59,4 +62,6 @@
   --color-card-value: #4a6760;
   /* "SOON" di desain #919191 hanya 2,3:1. Nilai ini 4,6:1, tetap terbaca lebih redup dari nilai yang terisi. */
   --color-card-soon: #616161;
+  /* Terjemahan surat: lebih redup dari tinta (#1a1c20) tapi tetap di atas 4.5:1 di kertas #dedede. */
+  --color-letter-translation: #4f4f4f;
 }

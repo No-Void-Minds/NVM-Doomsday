@@ -57,8 +57,13 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
   },
   undangan: async ({ page, db }) => {
     // Alamat panjang tanpa banyak spasi menguji pembungkusan di 320px.
+    // Rundown terisi: batch selesai, batch uji sedang buka, tukar tiket, dan acara.
+    await db.addBatch('Batch 1', "'2000-01-03 00:00+07'", "'2000-01-04 23:59+07'")
     await db.setEvent({
       show_at: '2026-12-18 19:00+07',
+      show_until: '2026-12-18 23:00+07',
+      exchange_at: '2026-12-18 15:00+07',
+      exchange_until: '2026-12-18 18:00+07',
       gather_at: '2026-12-18 18:15+07',
       address:
         'Jl.JenderalSudirmanKavling52-53,SenayanCityLantai6,KebayoranBaru,JakartaSelatan12190',
@@ -77,6 +82,14 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await submitAccount(page, 'budi_regular')
     await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
     await expect(page.getByText(/Ada \d isian yang perlu dicek\./)).toBeVisible()
+  },
+  'formulir-vip-1-tamu': async ({ page, db }) => {
+    await db.setEvent({ max_guests_vip: 1 })
+    await db.addVip('vipsatu')
+    await openInvite(page)
+    await submitAccount(page, 'vipsatu')
+    await page.getByRole('button', { name: 'Tambah Tamu' }).click()
+    await expect(page.getByText('Sudah maksimal 1 tamu.')).toBeVisible()
   },
   'formulir-vip-3-tamu': async ({ page, db }) => {
     await db.addVip('vipku')
@@ -119,7 +132,8 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
     await expect(page.getByText('Nama akun dan email tidak cocok')).toBeVisible()
   },
-  'kartu-akses': async ({ page }) => {
+  'kartu-akses': async ({ page, db }) => {
+    await db.setEvent({ show_at: '2026-12-16 18:00+07', show_until: '2026-12-16 23:00+07' })
     await openInvite(page)
     await registerSolo(page, person('Budi Santoso'))
     await expect(page.getByText('CONFIRMED', { exact: true })).toBeVisible()

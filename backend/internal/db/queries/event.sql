@@ -18,6 +18,7 @@ UPDATE event_config SET
     show_at = @show_at,
     exchange_at = @exchange_at,
     exchange_until = @exchange_until,
+    show_until = @show_until,
     map_url = @map_url,
     max_guests_vip = @max_guests_vip,
     is_open = @is_open,

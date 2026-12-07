@@ -88,7 +88,7 @@ Perintah:
   vip list|add|off|on ...   alias lama, sama dengan invite ... --tier vip
 
 Field event: title, film_title, cinema_name, address, city, studio, gather_at, show_at,
-             exchange_at, exchange_until, map_url, max_guests_vip, is_open
+             show_until, exchange_at, exchange_until, map_url, max_guests_vip, is_open
 Format jam: "YYYY-MM-DD HH:MM" dalam WIB, contoh: event set show_at "2026-12-18 19:00"`)
 }
 

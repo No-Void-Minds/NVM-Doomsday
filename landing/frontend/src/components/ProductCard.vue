@@ -7,7 +7,7 @@ defineProps<{ product: Product; flat?: boolean; priority?: boolean }>()
 </script>
 
 <template>
-  <!-- Kartu dengan link seluruhnya bisa diketuk. Nama aksesibelnya teks kartu ditambah "di Shopee" (sr-only),
+  <!-- Kartu dengan link seluruhnya bisa diketuk. Nama aksesibelnya teks kartu ditambah "di Shopee" atau "di TikTok Shop" (sr-only),
        bukan aria-label, supaya teks yang terlihat tetap bagian dari nama untuk pengguna kontrol suara. -->
   <component
     :is="product.has_link ? 'a' : 'div'"
@@ -42,7 +42,9 @@ defineProps<{ product: Product; flat?: boolean; priority?: boolean }>()
         product.name
       }}</span>
       <span v-if="product.variant" class="text-sm text-muted">{{ product.variant }}</span>
-      <span v-if="product.has_link" class="sr-only">di Shopee</span>
+      <span v-if="product.has_link" class="sr-only">{{
+        product.platform === 'tiktok' ? 'di TikTok Shop' : 'di Shopee'
+      }}</span>
       <span v-if="!product.has_link" class="mt-1.5 text-xs tracking-wide text-muted uppercase"
         >Coming soon</span
       >

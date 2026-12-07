@@ -93,6 +93,12 @@ const errors = ref<FieldErrors>({})
 
 const maxGuests = computed(() => props.event.max_guests_vip)
 const canAddGuest = computed(() => guests.value.length < maxGuests.value)
+// Sama dengan GuestLimitText di backend: "sampai" hanya kalau tamunya lebih dari satu.
+const guestLimit = computed(() =>
+  maxGuests.value === 1
+    ? 'Kamu boleh membawa 1 tamu.'
+    : `Kamu boleh membawa sampai ${maxGuests.value} tamu.`,
+)
 
 defineExpose({ focus: () => accountField.value?.focus() })
 
@@ -412,10 +418,15 @@ function onSubmit() {
         <LockedAccount :name="primary.account_name" @change="changeAccount()" />
 
         <p v-if="type === 'vip'" class="rounded-3xl border border-fg/40 px-5 py-3 text-sm">
-          Nama akun ini ada di daftar VIP. Kamu boleh membawa sampai {{ maxGuests }} tamu.
+          Nama akun ini ada di daftar VIP. {{ guestLimit }}
         </p>
 
         <p v-if="deadline" class="text-sm">Konfirmasi sebelum {{ deadline }}.</p>
+
+        <!-- Di atas Data Kamu supaya terbaca sebelum mengisi. Redup tapi 4.55:1 di ujung gradasi. -->
+        <p v-if="type === 'solo'" class="text-[13px] text-invite-hint">
+          *Undangan Regular berlaku untuk 1 orang (1 kursi) dan tidak bisa membawa tamu.
+        </p>
 
         <fieldset class="flex min-w-0 flex-col gap-5">
           <legend class="mb-5 text-xl">Data Kamu</legend>
@@ -483,8 +494,7 @@ function onSubmit() {
             Tamu ({{ guests.length }} dari {{ maxGuests }})
           </h3>
           <p class="text-[13px] text-invite-hint">
-            Kamu boleh membawa sampai {{ maxGuests }} tamu. Tamu cukup mengisi nama, email, dan nama
-            akun.
+            {{ guestLimit }} Tamu cukup mengisi nama, email, dan nama akun.
           </p>
           <p v-if="errors.attendees" class="text-sm text-error">{{ errors.attendees }}</p>
 

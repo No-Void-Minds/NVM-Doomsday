@@ -255,6 +255,7 @@ type EventConfig struct {
 	Address       *string
 	ExchangeAt    *time.Time
 	ExchangeUntil *time.Time
+	ShowUntil     *time.Time
 }
 
 type InviteBatch struct {

@@ -28,6 +28,13 @@ describe('ProductCard', () => {
     expect(a.text()).not.toContain('Coming soon')
   })
 
+  it('link TikTok Shop: nama menyebut TikTok Shop', () => {
+    const a = mount(ProductCard, {
+      props: { product: product({ label: 'LIMITED', platform: 'tiktok' }) },
+    }).get('a')
+    expect(a.text()).toBe('LIMITEDDoomCharcoal - OVZdi TikTok Shop')
+  })
+
   it('tanpa link: bukan link dan menampilkan Coming soon', () => {
     const w = mount(ProductCard, {
       props: { product: product({ has_link: false, label: 'LIMITED', category: 'limited' }) },
