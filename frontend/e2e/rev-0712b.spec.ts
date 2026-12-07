@@ -47,12 +47,12 @@ test.describe('rundown', () => {
     })
     await openInvite(page)
     await expect(rundown(page).getByRole('listitem')).toHaveText([
-      /^15\.00 WIB\s*Ticket Exchange\s*Exchange your ticket and claim your special Doomsday Collection package\.$/,
-      /^16\.00 WIB\s*Fashion Showcase\s*Enjoy the Fashion Showcase\.$/,
-      /^18\.00 WIB\s*Avengers: Doomsday\s*Witness Avengers: Doomsday\.$/,
+      /^15\.00 WIB\s*Tukar tiket dan dapatkan special package Doomsday Collection$/,
+      /^16\.00 WIB\s*Enjoy the Fashion Showcase$/,
+      /^18\.00 WIB\s*Witness Avengers: Doomsday$/,
     ])
     // Sorotan hijau di acara utama.
-    await expect(rundown(page).getByText('Avengers: Doomsday', { exact: true })).toHaveCSS(
+    await expect(rundown(page).getByText('Witness Avengers: Doomsday', { exact: true })).toHaveCSS(
       'color',
       'rgb(58, 157, 67)',
     )
@@ -79,8 +79,8 @@ test.describe('rundown', () => {
     await db.setEvent({ show_at: '2026-12-16 18:00+07' })
     await openInvite(page)
     await expect(rundown(page).getByRole('listitem')).toHaveText([
-      /^16\.00 WIB\s*Fashion Showcase/,
-      /^18\.00 WIB\s*Avengers: Doomsday/,
+      /^16\.00 WIB\s*Enjoy the Fashion Showcase$/,
+      /^18\.00 WIB\s*Witness Avengers: Doomsday$/,
     ])
     await db.setEvent({ show_at: null })
     await page.reload()

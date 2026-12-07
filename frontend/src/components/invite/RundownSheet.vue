@@ -43,8 +43,6 @@ const rows = computed(() => {
         >
           {{ row.title }}
         </p>
-        <!-- Kalimat lengkap, jadi tetap huruf biasa. Kolom kedua di layar lebar, di bawah judul. -->
-        <p class="text-sm text-invite-hint sm:col-start-2">{{ row.description }}</p>
       </li>
     </ol>
   </section>
