@@ -40,7 +40,7 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
     <HeroVideo />
 
     <div
-      class="relative z-10 mx-auto -mt-28 flex max-w-[35rem] flex-col gap-5 px-6 text-[0.95rem] text-muted sm:-mt-40"
+      class="relative z-10 mx-auto -mt-28 flex max-w-[35rem] flex-col items-center gap-5 px-6 text-center text-[0.95rem] text-muted sm:-mt-40"
     >
       <!-- Logo resmi berlisensi: tampil apa adanya, tanpa animasi, filter, atau bayangan. Keterbacaan di atas
            video diurus pudar transparan di bawah hero (mask), bukan efek di logonya. -->
@@ -52,19 +52,24 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
         fetchpriority="high"
         class="mb-2 h-auto w-[62%]"
       />
-      <p>
+      <!-- Paragraf di bawah lebih dari 3 baris, jadi tetap huruf biasa. Lebar 45ch supaya barisnya pendek. -->
+      <p class="max-w-[45ch]">
         The world is changing. The stakes have never been higher. And when everything comes down to
         one final stand, legends will rise.
       </p>
-      <p>
+      <p class="max-w-[45ch]">
         Step into the world of <strong class="font-bold text-fg">AVENGERS: DOOMSDAY</strong>, an
         officially licensed collection inspired by one of Marvel's most anticipated chapters.
       </p>
-      <p>
+      <p class="max-w-[45ch]">
         Made for those who stand with Earth's Mightiest Heroes, and for those who know that every
         legend has a story worth keeping.
       </p>
-      <p class="font-bold text-fg">THE FUTURE IS IN YOUR HANDS.</p>
+      <p
+        class="caps-lg mt-6 max-w-[16ch] text-[1.75rem] leading-tight font-bold text-accent sm:text-[2.25rem]"
+      >
+        THE FUTURE IS IN YOUR HANDS.
+      </p>
     </div>
 
     <section id="produk" aria-labelledby="limited-title" class="mt-16 scroll-mt-6 px-4">

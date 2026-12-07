@@ -13,6 +13,8 @@
   --color-panel: #383b3d;
   --color-edge: #8d978f;
   --color-skeleton: #24292b;
+  /* Satu sorotan hijau per blok. 12.15:1 di void, 7.02:1 di retail-top, 7.81:1 di retail. */
+  --color-accent: #9be37a;
 
   --font-body: 'DIN', 'D-DIN', system-ui, sans-serif;
 }

@@ -21,6 +21,28 @@
   }
 }
 
+/* Gaya poster: kapital lewat CSS supaya teks sumber tetap. Di bawah 400px jarak huruf dikurangi supaya
+   kata panjang tidak mendorong baris keluar layar. */
+.caps {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.caps-lg {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 399.98px) {
+  .caps {
+    letter-spacing: 0.08em;
+  }
+
+  .caps-lg {
+    letter-spacing: 0.03em;
+  }
+}
+
 /* Marquee retail: dua salinan daftar berdampingan, digeser setengah lebar trek supaya sambungannya mulus. */
 @keyframes marquee {
   from {
