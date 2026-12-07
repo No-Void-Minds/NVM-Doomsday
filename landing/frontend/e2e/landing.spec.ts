@@ -202,6 +202,22 @@ for (const width of [320, 375, 768, 1024, 1440]) {
           .filter((r) => r.w < 44 || r.h < 44),
       )
       expect(small).toEqual([])
+      // Teks hijau di panel Rundown hanya 3.13:1, jadi harus teks besar WCAG: 24px, atau 18.66px tebal.
+      const accent = await page
+        .getByRole('region', { name: 'Rundown' })
+        .locator('span')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => getComputedStyle(el).color === 'rgb(58, 157, 67)')
+            .map((el) => ({
+              size: parseFloat(getComputedStyle(el).fontSize),
+              weight: Number(getComputedStyle(el).fontWeight),
+            })),
+        )
+      expect(accent.length).toBeGreaterThan(0)
+      for (const { size, weight } of accent) {
+        expect(size >= 24 || (size >= 18.66 && weight >= 700)).toBe(true)
+      }
     }
     await check()
     await viewMore(page).click()

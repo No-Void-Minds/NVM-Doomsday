@@ -26,6 +26,7 @@ defineProps<{ items: RundownItem[] }>()
         <span class="caps text-sm font-medium text-balance break-words text-muted tabular-nums">{{
           item.time
         }}</span>
+        <!-- Hijau di panel ini hanya lolos kontras untuk teks besar: 24px tebal di HP, jangan diperkecil. -->
         <span
           class="font-bold break-words"
           :class="
