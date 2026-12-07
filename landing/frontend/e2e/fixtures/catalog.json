@@ -247,12 +247,19 @@
   ],
   "rundown": [
     {
-      "time": "Rabu, 16 Desember 2026, 15.00 - 18.00 WIB",
-      "title": "Tukar tiket dan ambil sample"
+      "time": "15.00 WIB",
+      "title": "Ticket Exchange",
+      "description": "Exchange your ticket and claim your special Doomsday Collection package."
     },
     {
-      "time": "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB",
-      "title": "Watch Party & Fashion Showcase"
+      "time": "16.00 WIB",
+      "title": "Fashion Showcase",
+      "description": "Enjoy the Fashion Showcase."
+    },
+    {
+      "time": "18.00 WIB",
+      "title": "Avengers: Doomsday",
+      "description": "Witness Avengers: Doomsday."
     }
   ]
 }

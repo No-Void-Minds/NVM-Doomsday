@@ -14,6 +14,7 @@ export interface Product {
 export interface RundownItem {
   time: string
   title: string
+  description?: string
 }
 
 export interface Catalog {

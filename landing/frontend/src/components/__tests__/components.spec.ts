@@ -52,17 +52,17 @@ describe('RundownPanel', () => {
     expect(w.find('ol').exists()).toBe(false)
   })
 
-  it('terisi: jam dan judul berurutan', () => {
+  it('terisi: jam, judul, dan keterangan opsional berurutan', () => {
     const w = mount(RundownPanel, {
       props: {
         items: [
-          { time: '18.30', title: 'Open gate' },
+          { time: '18.30', title: 'Open gate', description: 'Gate opens.' },
           { time: '19.00', title: 'Screening' },
         ],
       },
     })
     const rows = w.findAll('li').map((li) => li.text())
-    expect(rows).toEqual(['18.30Open gate', '19.00Screening'])
+    expect(rows).toEqual(['18.30Open gateGate opens.', '19.00Screening'])
     expect(w.text()).not.toContain('SOON')
   })
 })

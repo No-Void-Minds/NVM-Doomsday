@@ -23,9 +23,14 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(carousel(page)).toBeVisible()
   const rundown = page.getByRole('region', { name: 'Rundown' })
   await expect(rundown.getByRole('listitem')).toHaveText([
-    /Rabu, 16 Desember 2026, 15\.00 - 18\.00 WIB\s*Tukar tiket dan ambil sample/,
-    /Rabu, 16 Desember 2026, 18\.00 - 23\.00 WIB\s*Watch Party & Fashion Showcase/,
+    /^15\.00 WIB\s*Ticket Exchange\s*Exchange your ticket and claim your special Doomsday Collection package\.$/,
+    /^16\.00 WIB\s*Fashion Showcase\s*Enjoy the Fashion Showcase\.$/,
+    /^18\.00 WIB\s*Avengers: Doomsday\s*Witness Avengers: Doomsday\.$/,
   ])
+  await expect(rundown.getByText('Avengers: Doomsday', { exact: true })).toHaveCSS(
+    'color',
+    'rgb(58, 157, 67)',
+  )
   // Posisi semula: setelah carousel photoshoot, sebelum Retail Release.
   const [carouselBox, rundownBox, retailBox] = await Promise.all(
     [carousel(page), rundown, page.getByRole('heading', { name: 'Our Retail Release' })].map((l) =>
