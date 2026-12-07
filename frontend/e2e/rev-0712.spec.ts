@@ -27,9 +27,12 @@ test('surat: terjemahan Indonesia di bawah tiap paragraf, lang="id", di surat ke
   await page.goto('/?to=Budi')
   await envelopeButton(page).click()
   await expect(readLetterButton(page)).toBeFocused()
-  // Surat kecil ada di dalam amplop (inert), jadi dicek lewat DOM, bukan peran aksesibel.
+  // Surat kecil (inert) ringkas: terjemahan ada di DOM tapi display none. Surat lengkap di dialog.
   for (const text of TRANSLATIONS) {
-    await expect(page.locator('[inert] p[lang="id"]', { hasText: text })).toHaveCount(1)
+    await expect(page.locator('[inert] p[lang="id"]', { hasText: text })).toHaveCSS(
+      'display',
+      'none',
+    )
   }
   await readLetterButton(page).click()
   const dialog = letterDialog(page)

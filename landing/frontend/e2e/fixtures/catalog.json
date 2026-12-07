@@ -4,7 +4,7 @@
       "slug": "cut-off-tshirt",
       "category": "limited",
       "label": "LIMITED",
-      "name": "Cut Off T-Shirt",
+      "name": "Cut-Off T-Shirt",
       "variant": "",
       "image": "/products/limited-cut-off-tshirt.webp",
       "shopee_url": "https://shopee.co.id/nvm-cut-off-tshirt-i.1.1"
@@ -19,15 +19,6 @@
       "shopee_url": ""
     },
     {
-      "slug": "double-zip-cropped-jacket",
-      "category": "limited",
-      "label": "LIMITED",
-      "name": "Double Zip Cropped Jacket",
-      "variant": "",
-      "image": "/products/limited-double-zip-cropped-jacket.webp",
-      "shopee_url": ""
-    },
-    {
       "slug": "oversized-tshirt",
       "category": "limited",
       "label": "LIMITED",
@@ -37,21 +28,30 @@
       "shopee_url": "https://s.shopee.co.id/abc123"
     },
     {
-      "slug": "double-zipped-jacket",
-      "category": "limited",
-      "label": "LIMITED",
-      "name": "Double Zipped Jacket",
-      "variant": "",
-      "image": "/products/limited-double-zipped-jacket.webp",
-      "shopee_url": ""
-    },
-    {
       "slug": "oversized-polo-shirt",
       "category": "limited",
       "label": "LIMITED",
       "name": "Oversized Polo Shirt",
       "variant": "",
       "image": "/products/limited-oversized-polo-shirt.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "work-baggy-sweatpants",
+      "category": "limited",
+      "label": "LIMITED",
+      "name": "Work Baggy Sweatpants",
+      "variant": "",
+      "image": "/products/limited-work-baggy-sweatpants.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "long-sleeve-tshirt",
+      "category": "limited",
+      "label": "LIMITED",
+      "name": "Long Sleeve T-Shirt",
+      "variant": "",
+      "image": "/products/limited-long-sleeve-tshirt.webp",
       "shopee_url": ""
     },
     {
@@ -116,6 +116,132 @@
       "name": "Doomsday",
       "variant": "Charcoal - OVZ",
       "image": "/products/retail-doomsday.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "doctor-doom",
+      "category": "retail",
+      "label": "",
+      "name": "Doctor Doom",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-doctor-doom.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "gambit",
+      "category": "retail",
+      "label": "",
+      "name": "Gambit",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-gambit.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "magneto",
+      "category": "retail",
+      "label": "",
+      "name": "Magneto",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-magneto.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "namor",
+      "category": "retail",
+      "label": "",
+      "name": "Namor",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-namor.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "nightcrawler",
+      "category": "retail",
+      "label": "",
+      "name": "Nightcrawler",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-nightcrawler.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "professor-x",
+      "category": "retail",
+      "label": "",
+      "name": "Professor X",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-professor-x.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "thor",
+      "category": "retail",
+      "label": "",
+      "name": "Thor",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-thor.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "archvillain",
+      "category": "retail",
+      "label": "",
+      "name": "Archvillain",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-archvillain.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "black-panther",
+      "category": "retail",
+      "label": "",
+      "name": "Black Panther",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-black-panther.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "comics",
+      "category": "retail",
+      "label": "",
+      "name": "Comics",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-comics.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "doom-s",
+      "category": "retail",
+      "label": "",
+      "name": "Doom's",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-doom-s.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "iron-man",
+      "category": "retail",
+      "label": "",
+      "name": "Iron Man",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-iron-man.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "iron-mask",
+      "category": "retail",
+      "label": "",
+      "name": "Iron Mask",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-iron-mask.webp",
+      "shopee_url": ""
+    },
+    {
+      "slug": "spider-man",
+      "category": "retail",
+      "label": "",
+      "name": "Spider-Man",
+      "variant": "Charcoal - OVZ",
+      "image": "/products/retail-spider-man.webp",
       "shopee_url": ""
     }
   ],

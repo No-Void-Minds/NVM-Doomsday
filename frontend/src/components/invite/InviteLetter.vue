@@ -14,8 +14,10 @@ const props = withDefaults(
     stampMode?: 'hidden' | 'animate' | 'static'
     // Batas berlaku undangan yang sedang dibuka (closes_at saat open). Null: barisnya tidak tampil.
     validUntil?: string | null
+    // Salinan kecil di dalam amplop: ringkas, cap di atas, supaya tidak tertutup kantong depan.
+    mini?: boolean
   }>(),
-  { stampMode: 'hidden', validUntil: null },
+  { stampMode: 'hidden', validUntil: null, mini: false },
 )
 
 const TITLE = 'AVENGERS: DOOMSDAY'
@@ -42,8 +44,21 @@ defineExpose({ focus: () => root.value?.focus() })
     tabindex="-1"
     :aria-labelledby="titleId"
     class="w-full bg-letter-paper px-5 pt-6 pb-8 text-left text-ink shadow-paper sm:px-8 sm:pt-8"
+    :class="{ mini }"
   >
     <LetterHeader :show-at="showAt" :subtitle="`INVITATION - ${fullDate}`" />
+
+    <!-- Surat mini: cap pindah ke kanan atas tepat di bawah kop, menumpuk miring di atas paragraf pertama.
+         Di sana selalu di atas garis V kantong depan, berapa pun lebar HP. Wadah setinggi 0 supaya tata letak
+         teks tidak bergeser. -->
+    <div v-if="mini" class="relative h-0">
+      <p
+        class="absolute top-4 right-1 -rotate-[10deg] border-[5px] border-double border-classified px-3 py-1 text-[28px] leading-tight tracking-wide text-classified"
+        :class="{ 'opacity-0': stampMode === 'hidden', 'stamp-in': stampMode === 'animate' }"
+      >
+        CONFIDENTIAL
+      </p>
+    </div>
 
     <div class="mt-8 flex flex-col gap-3 text-[15px] leading-snug sm:text-base">
       <p class="font-bold">{{ salutation }}</p>
@@ -92,12 +107,13 @@ defineExpose({ focus: () => root.value?.focus() })
           </p>
           <p lang="id" class="translation">Kehadiranmu sangat dibutuhkan.</p>
           <template v-if="validEn && validId">
-            <p class="mt-2">This invitation is valid until {{ validEn }}.</p>
+            <p class="valid mt-2">This invitation is valid until {{ validEn }}.</p>
             <p lang="id" class="translation">Undangan ini berlaku sampai {{ validId }}.</p>
           </template>
         </div>
-        <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. -->
+        <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. Di surat mini cap ada di atas. -->
         <p
+          v-if="!mini"
           class="ml-auto -rotate-[4deg] border-4 border-double border-classified px-2 py-0.5 text-lg tracking-wide text-classified"
           :class="{ 'opacity-0': stampMode === 'hidden', 'stamp-in': stampMode === 'animate' }"
         >
@@ -116,6 +132,13 @@ defineExpose({ focus: () => root.value?.focus() })
   font-size: 0.875em;
   font-style: italic;
   color: var(--color-letter-translation);
+}
+
+/* Surat mini hanya ringkasan di dalam amplop: terjemahan dan masa berlaku dikeluarkan dari tata letak
+   (display none), supaya surat tidak memanjang ke balik kantong. Surat lengkap di dialog tetap utuh. */
+.mini .translation,
+.mini .valid {
+  display: none;
 }
 
 /* Article ini hanya target fokus program (tabindex -1), bukan kontrol. WCAG 2.4.7 berlaku untuk komponen

@@ -99,8 +99,8 @@ test.describe('masa berlaku undangan', () => {
     await page.goto('/')
     await envelopeButton(page).click()
     await expect(readLetterButton(page)).toBeFocused()
-    await expect(page.locator('[inert] p', { hasText: EN })).toHaveCount(1)
-    await expect(page.locator('[inert] p[lang="id"]', { hasText: ID })).toHaveCount(1)
+    await expect(page.locator('[inert] p', { hasText: EN })).toHaveCSS('display', 'none')
+    await expect(page.locator('[inert] p[lang="id"]', { hasText: ID })).toHaveCSS('display', 'none')
 
     await readLetterButton(page).click()
     const dialog = letterDialog(page)

@@ -343,6 +343,7 @@ function accept() {
                     :title-mode="phase !== 'done' ? 'hidden' : animated ? 'animate' : 'static'"
                     :stamp-mode="stamp"
                     :valid-until="validUntil"
+                    mini
                   />
                 </div>
               </div>

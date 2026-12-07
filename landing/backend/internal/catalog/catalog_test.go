@@ -126,10 +126,16 @@ func TestLoad_FileData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 6 limited dan 21 retail, sesuai katalog Desember 2026.
+	count := map[string]int{}
 	for _, p := range c.Products {
+		count[p.Category]++
 		if _, err := os.Stat("../../../frontend/public" + p.Image); err != nil {
 			t.Errorf("gambar %s tidak ada", p.Image)
 		}
+	}
+	if count[CategoryLimited] != 6 || count[CategoryRetail] != 21 {
+		t.Errorf("jumlah produk = %v, mau 6 limited dan 21 retail", count)
 	}
 	if _, err := Load("tidak-ada.json"); err == nil {
 		t.Error("file hilang diterima")

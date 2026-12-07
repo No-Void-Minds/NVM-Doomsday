@@ -8,7 +8,7 @@ const viewMore = (page: Page) => page.getByRole('button', { name: /View all|Show
 
 async function ready(page: Page) {
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'LIMITED Cut Off T-Shirt di Shopee' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'LIMITED Cut-Off T-Shirt di Shopee' })).toBeVisible()
 }
 
 test('semua bagian tampil', async ({ page }) => {
@@ -37,7 +37,23 @@ test('semua bagian tampil', async ({ page }) => {
   // Hanya salinan pertama marquee yang terbaca, salinan kedua aria-hidden.
   await expect(
     page.getByRole('region', { name: 'Retail Release' }).getByRole('listitem'),
-  ).toHaveCount(7)
+  ).toHaveCount(21)
+  // Urutan tampil limited dan retail mengikuti katalog.
+  await expect(page.locator('#produk [data-category="limited"]')).toContainText([
+    'Cut-Off T-Shirt',
+    'Half Zipped Sweatshirt',
+    'Oversized T-Shirt',
+    'Oversized Polo Shirt',
+    'Work Baggy Sweatpants',
+    'Long Sleeve T-Shirt',
+  ])
+  const retailNames = page.locator('[data-view="marquee"] ul:not([aria-hidden]) li')
+  await expect(retailNames.first()).toContainText('Doom')
+  await expect(retailNames.nth(7)).toContainText('Doctor Doom')
+  await expect(retailNames.last()).toContainText('Spider-Man')
+  await expect(page.locator('main')).not.toContainText(/batch|Double Zip/i)
+  // Durasi satu putaran ikut jumlah kartu: 21 x 40/7 detik, kecepatan per kartu sama seperti 7 kartu.
+  await expect(page.locator('.marquee-track')).toHaveCSS('animation-duration', '120s')
   await expect(
     page.getByRole('contentinfo').getByRole('img', { name: 'No Void Minds' }),
   ).toBeVisible()
@@ -45,7 +61,7 @@ test('semua bagian tampil', async ({ page }) => {
 
 test('kartu dengan link membuka /go/{slug} di tab baru', async ({ page, context }) => {
   await ready(page)
-  const card = page.getByRole('link', { name: 'LIMITED Cut Off T-Shirt di Shopee' })
+  const card = page.getByRole('link', { name: 'LIMITED Cut-Off T-Shirt di Shopee' })
   await expect(card).toHaveAttribute('href', '/go/cut-off-tshirt')
   await expect(card).toHaveAttribute('target', '_blank')
   await expect(card).toHaveAttribute('rel', 'noopener')
@@ -80,7 +96,7 @@ test('View all dan Show less: aria-expanded berubah, fokus tetap di tombol', asy
   await expect(button).toHaveText('Show less')
   await expect(button).toHaveAttribute('aria-expanded', 'true')
   await expect(button).toBeFocused()
-  await expect(page.locator('[data-view="grid"] li')).toHaveCount(7)
+  await expect(page.locator('[data-view="grid"] li')).toHaveCount(21)
   await expect(page.locator('[data-view="marquee"]')).toHaveCount(0)
 
   await page.keyboard.press('Space')
@@ -88,6 +104,22 @@ test('View all dan Show less: aria-expanded berubah, fokus tetap di tombol', asy
   await expect(button).toHaveAttribute('aria-expanded', 'false')
   await expect(button).toBeFocused()
   await expect(page.locator('[data-view="marquee"]')).toBeVisible()
+})
+
+test('View all di 320px: 21 kartu dua kolom, kartu terakhir di tengah, tanpa overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await ready(page)
+  await viewMore(page).click()
+  const items = page.locator('[data-view="grid"] li')
+  await expect(items).toHaveCount(21)
+  const grid = await page.locator('[data-view="grid"]').boundingBox()
+  const last = await items.last().boundingBox()
+  expect(Math.abs(last!.x + last!.width / 2 - (grid!.x + grid!.width / 2))).toBeLessThan(2)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0)
 })
 
 test('marquee berhenti saat ada fokus keyboard di dalamnya', async ({ page }) => {
@@ -111,7 +143,7 @@ test('gerak dikurangi: gambar diam, tanpa marquee bergerak', async ({ page }) =>
   await expect(page.locator('main img[src="/media/hero-poster.jpg"]')).toBeVisible()
   await expect(page.locator('.marquee-track')).toHaveCount(0)
   const row = page.locator('[data-view="row"]')
-  await expect(row.getByRole('listitem')).toHaveCount(7)
+  await expect(row.getByRole('listitem')).toHaveCount(21)
   expect(await row.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto')
 })
 
@@ -125,7 +157,7 @@ test('katalog gagal dimuat, Try again memuat ulang', async ({ page }) => {
   await expect(alert).toContainText('load the collection')
   fail = false
   await alert.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('link', { name: 'LIMITED Cut Off T-Shirt di Shopee' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'LIMITED Cut-Off T-Shirt di Shopee' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -231,7 +263,9 @@ test.describe('animasi desainer', () => {
   })
 })
 
-test('foto produk webp 625x625, hanya dua kartu pertama tidak ditunda', async ({ page }) => {
+test('foto produk webp 625x625, hanya dua kartu limited dan empat kartu retail pertama tidak ditunda', async ({
+  page,
+}) => {
   await ready(page)
   const imgs = page.locator('#produk li img')
   await expect(imgs).toHaveCount(6)
@@ -242,7 +276,15 @@ test('foto produk webp 625x625, hanya dua kartu pertama tidak ditunda', async ({
     await expect(img).toHaveAttribute('decoding', 'async')
     await expect(img).toHaveAttribute('loading', i < 2 ? 'eager' : 'lazy')
   }
-  await expect(page.locator('#retail-list img').first()).toHaveAttribute('loading', 'lazy')
+  // Retail: 4 kartu pertama langsung, sisanya dan seluruh salinan marquee ditunda.
+  const retail = page.locator('[data-view="marquee"] ul:not([aria-hidden]) img')
+  await expect(retail).toHaveCount(21)
+  for (const [i, img] of (await retail.all()).entries()) {
+    await expect(img).toHaveAttribute('loading', i < 4 ? 'eager' : 'lazy')
+  }
+  for (const img of await page.locator('[data-view="marquee"] ul[aria-hidden] img').all()) {
+    await expect(img).toHaveAttribute('loading', 'lazy')
+  }
 })
 
 test.describe('carousel photoshoot', () => {

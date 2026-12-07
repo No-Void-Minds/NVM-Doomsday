@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import AnimImage from '@/components/AnimImage.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import type { Product } from '@/lib/catalog'
 import { usePrefersReducedMotion } from '@/lib/motion'
 
-defineProps<{ products: Product[] }>()
+const props = defineProps<{ products: Product[] }>()
+
+// 40 detik untuk 7 kartu dulu. Durasi ikut jumlah kartu, supaya kecepatan per kartu tetap sama.
+const SECONDS_PER_CARD = 40 / 7
+const marqueeStyle = computed(() => ({
+  animationDuration: `${(props.products.length * SECONDS_PER_CARD).toFixed(1)}s`,
+}))
+// Hanya 4 kartu pertama dimuat langsung, sisanya ditunda sampai mendekati layar.
+const EAGER = 4
 
 const reduced = usePrefersReducedMotion()
 const expanded = ref(false)
@@ -42,11 +50,11 @@ const touching = ref(false)
         >
           <!-- Flex, bukan grid, supaya kartu terakhir yang ganjil otomatis berada di tengah. -->
           <li
-            v-for="p in products"
+            v-for="(p, i) in products"
             :key="p.slug"
             class="w-[calc(50%-0.5rem)] min-[900px]:w-[calc(33.333%-0.667rem)]"
           >
-            <ProductCard :product="p" />
+            <ProductCard :product="p" :priority="i < EAGER" />
           </li>
         </ul>
 
@@ -57,8 +65,8 @@ const touching = ref(false)
           data-view="row"
           class="flex snap-x snap-mandatory gap-3 overflow-x-auto border-y border-edge bg-panel px-4 py-4"
         >
-          <li v-for="p in products" :key="p.slug" class="w-40 shrink-0 snap-start">
-            <ProductCard :product="p" flat />
+          <li v-for="(p, i) in products" :key="p.slug" class="w-40 shrink-0 snap-start">
+            <ProductCard :product="p" flat :priority="i < EAGER" />
           </li>
         </ul>
 
@@ -74,10 +82,10 @@ const touching = ref(false)
           @touchend="touching = false"
           @touchcancel="touching = false"
         >
-          <div class="marquee-track flex w-max">
+          <div class="marquee-track flex w-max" :style="marqueeStyle">
             <ul class="flex min-w-screen justify-around gap-3 px-1.5">
-              <li v-for="p in products" :key="p.slug" class="w-40 shrink-0 lg:w-48">
-                <ProductCard :product="p" flat />
+              <li v-for="(p, i) in products" :key="p.slug" class="w-40 shrink-0 lg:w-48">
+                <ProductCard :product="p" flat :priority="i < EAGER" />
               </li>
             </ul>
             <!-- Salinan hanya untuk sambungan visual: disembunyikan dari pembaca layar dan tidak bisa difokus. -->
