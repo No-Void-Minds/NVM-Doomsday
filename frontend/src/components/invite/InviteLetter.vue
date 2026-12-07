@@ -48,21 +48,9 @@ defineExpose({ focus: () => root.value?.focus() })
   >
     <LetterHeader :show-at="showAt" :subtitle="`INVITATION - ${fullDate}`" />
 
-    <!-- Surat mini: cap pindah ke kanan atas tepat di bawah kop, menumpuk miring di atas paragraf pertama.
-         Di sana selalu di atas garis V kantong depan, berapa pun lebar HP. Wadah setinggi 0 supaya tata letak
-         teks tidak bergeser. -->
-    <div v-if="mini" class="relative h-0">
-      <p
-        class="absolute top-4 right-1 -rotate-[10deg] border-[5px] border-double border-classified px-3 py-1 text-[28px] leading-tight tracking-wide text-classified"
-        :class="{ 'opacity-0': stampMode === 'hidden', 'stamp-in': stampMode === 'animate' }"
-      >
-        CONFIDENTIAL
-      </p>
-    </div>
-
     <div class="mt-8 flex flex-col gap-3 text-[15px] leading-snug sm:text-base">
       <p class="font-bold">{{ salutation }}</p>
-      <div>
+      <div class="mini-hide">
         <p>
           Agent, we've received intel on an incoming threat. All available personnel are being
           summoned for a special screening.
@@ -100,7 +88,17 @@ defineExpose({ focus: () => root.value?.focus() })
         </span>
       </h1>
 
-      <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <!-- Surat mini: cap di bawah judul, di dalam alur tata letak (tidak menimpa teks), di tengah supaya
+           berada di atas ujung V kantong depan, area surat yang paling tinggi terlihat. -->
+      <p
+        v-if="mini"
+        class="mt-2 -rotate-[8deg] self-center border-[5px] border-double border-classified px-3 py-1 text-[32px] leading-tight tracking-wide text-classified"
+        :class="{ 'opacity-0': stampMode === 'hidden', 'stamp-in': stampMode === 'animate' }"
+      >
+        CONFIDENTIAL
+      </p>
+
+      <div class="mini-hide flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div>
           <p>
             Your presence is <strong><em>required</em></strong>
@@ -111,7 +109,7 @@ defineExpose({ focus: () => root.value?.focus() })
             <p lang="id" class="translation">Undangan ini berlaku sampai {{ validId }}.</p>
           </template>
         </div>
-        <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. Di surat mini cap ada di atas. -->
+        <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. Di surat mini cap ada di bawah judul. -->
         <p
           v-if="!mini"
           class="ml-auto -rotate-[4deg] border-4 border-double border-classified px-2 py-0.5 text-lg tracking-wide text-classified"
@@ -134,8 +132,10 @@ defineExpose({ focus: () => root.value?.focus() })
   color: var(--color-letter-translation);
 }
 
-/* Surat mini hanya ringkasan di dalam amplop: terjemahan dan masa berlaku dikeluarkan dari tata letak
-   (display none), supaya surat tidak memanjang ke balik kantong. Surat lengkap di dialog tetap utuh. */
+/* Surat mini hanya ringkasan di dalam amplop: salam, misi, dan judul. Paragraf pertama, "Your presence is
+   required", terjemahan, dan masa berlaku dikeluarkan dari tata letak (display none), supaya cap muat di atas
+   kantong. Surat lengkap di dialog tetap utuh. */
+.mini .mini-hide,
 .mini .translation,
 .mini .valid {
   display: none;
