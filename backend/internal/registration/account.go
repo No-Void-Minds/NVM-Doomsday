@@ -29,13 +29,14 @@ const MsgAccountTaken = "Nama akun ini sudah terdaftar. Kalau ini nama akunmu, l
 
 // NormalizeAccount menghasilkan kunci pencocokan daftar undangan dari nama tampilan TikTok ("AREZ  store°"):
 // huruf kotak dan bulat hitam dipetakan ke A sampai Z, lalu Unicode NFKC (huruf gaya seperti 𝓐 dan huruf lebar
-// seperti Ａ jadi huruf biasa), huruf kecil, dan semua yang bukan huruf atau angka dibuang (spasi, _, ., °,
-// emoji, simbol, juga @ dari masa @username). Harus selaras dengan migrasi 0016 dan normalizeAccount di frontend.
+// seperti Ａ jadi huruf biasa), huruf kecil, lalu hanya huruf, angka, titik, dan garis bawah yang disisakan.
+// Titik dan garis bawah bagian dari @username TikTok ("fredi.praseptio" dan "fredi_praseptio" akun berbeda).
+// Spasi, @, °, emoji, dan simbol lain dibuang. Harus selaras dengan migrasi 0016 dan normalizeAccount di frontend.
 func NormalizeAccount(s string) string {
 	s = strings.Map(enclosedToASCII, CleanAccount(s))
 	s = strings.ToLower(norm.NFKC.String(s))
 	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) || r == '.' || r == '_' {
 			return r
 		}
 		return -1
@@ -58,7 +59,7 @@ var profileLink = regexp.MustCompile(`(?i)^(?:https?://)?(?:www\.|m\.)?tiktok\.c
 
 // CleanAccount merapikan isian sebelum disimpan dan dinormalisasi: spasi di tepi dipangkas, dan link profil
 // TikTok diambil bagian @username-nya saja. "@" di depan tetap disimpan supaya nama tampil seperti diketik,
-// tapi tidak ikut kunci karena NormalizeAccount hanya menyisakan huruf dan angka.
+// tapi tidak ikut kunci karena NormalizeAccount hanya menyisakan huruf, angka, titik, dan garis bawah.
 func CleanAccount(s string) string {
 	s = strings.TrimSpace(s)
 	if m := profileLink.FindStringSubmatch(s); m != nil {

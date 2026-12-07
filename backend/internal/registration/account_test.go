@@ -35,9 +35,10 @@ func TestNormalizeAccount_KasusBersama(t *testing.T) {
 }
 
 // Setiap nama yang lolos ValidateAccount disimpan sebagai account_key. CHECK migrasi 0016 hanya menerima kunci
-// huruf kecil tanpa spasi dan simbol, jadi kunci yang melanggarnya membuat tambah nama undangan gagal di database.
+// huruf kecil tanpa spasi dan simbol selain titik dan garis bawah, jadi kunci yang melanggarnya membuat tambah nama
+// undangan gagal di database.
 func TestNormalizeAccount_KunciMemenuhiCheckDatabase(t *testing.T) {
-	inputs := []string{"budi", " @Budi ", "@ @ budi", "budi@toko", "NVM  Pixar", "AREZ_store°", "Toko 99 🔥"}
+	inputs := []string{"budi", " @Budi ", "@ @ budi", "budi@toko", "NVM  Pixar", "AREZ_store°", "Toko 99 🔥", "fredi.praseptio", "frandeh_"}
 	for _, in := range inputs {
 		name, errs := ValidateAccount(in)
 		if len(errs) > 0 {
@@ -48,8 +49,10 @@ func TestNormalizeAccount_KunciMemenuhiCheckDatabase(t *testing.T) {
 		switch {
 		case key == "":
 			t.Errorf("%q: kunci kosong padahal lolos validasi", in)
-		case strings.ContainsFunc(key, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }):
-			t.Errorf("%q: kunci %q berisi selain huruf dan angka", in, key)
+		case strings.ContainsFunc(key, func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsNumber(r) && r != '.' && r != '_'
+		}):
+			t.Errorf("%q: kunci %q berisi selain huruf, angka, titik, dan garis bawah", in, key)
 		case key != strings.ToLower(key):
 			t.Errorf("%q: kunci %q belum huruf kecil", in, key)
 		}

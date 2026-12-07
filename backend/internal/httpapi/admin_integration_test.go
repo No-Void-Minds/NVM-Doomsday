@@ -304,7 +304,7 @@ func TestAdminInvites_BarisAnehTidakMenggagalkanTempelan(t *testing.T) {
 	}
 }
 
-// Nama tampilan TikTok: tampil seperti diketik tim, dicocokkan lewat kunci huruf dan angka saja.
+// Nama tampilan TikTok: tampil seperti diketik tim, dicocokkan lewat kunci huruf, angka, titik, dan garis bawah.
 func TestAdminInvites_NamaTampilan(t *testing.T) {
 	a := newAPI(t)
 	a.login()
@@ -337,10 +337,10 @@ func TestAdminInvites_KunciBentrok(t *testing.T) {
 	a := newAPI(t)
 	a.login()
 	a.invite("vip", "AREZ  store°")
-	rep := a.invite("regular", "arez_store", "Toko 1", "TOKO_1")
+	rep := a.invite("regular", "@arez store", "Toko 1", "Toko1 🔥")
 	if len(rep.Rejected) != 2 ||
-		rep.Rejected[0].AccountName != "arez_store" || !strings.Contains(rep.Rejected[0].Message, `"AREZ  store°"`) ||
-		rep.Rejected[1].AccountName != "TOKO_1" || !strings.Contains(rep.Rejected[1].Message, `"Toko 1"`) ||
+		rep.Rejected[0].AccountName != "@arez store" || !strings.Contains(rep.Rejected[0].Message, `"AREZ  store°"`) ||
+		rep.Rejected[1].AccountName != "Toko1 🔥" || !strings.Contains(rep.Rejected[1].Message, `"Toko 1"`) ||
 		strings.Join(rep.Added, ",") != "Toko 1" {
 		t.Errorf("laporan = %+v", rep)
 	}
@@ -349,7 +349,7 @@ func TestAdminInvites_KunciBentrok(t *testing.T) {
 	}
 	// Semua bentuk penulisan cocok dengan nama yang sama saat cek nama akun.
 	a.ensureTestBatch()
-	for _, typed := range []string{"arez store", "AREZ_store", "𝓐𝓡𝓔𝓩 store", "🅰🆁🅴🆉 store", "ＡＲＥＺ store"} {
+	for _, typed := range []string{"arez store", "@AREZstore", "𝓐𝓡𝓔𝓩 store", "🅰🆁🅴🆉 store", "ＡＲＥＺ store"} {
 		w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": typed})
 		if w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != "vip" {
 			t.Errorf("%q: account-check = %d %s", typed, w.Code, w.Body)

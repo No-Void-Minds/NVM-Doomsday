@@ -62,7 +62,7 @@ export function emailProblem(email: string): string | null {
 }
 
 // Sama dengan NormalizeAccount di backend (internal/registration/account.go): huruf kotak dan bulat hitam ke
-// A sampai Z (NFKC tidak menguraikannya), NFKC, huruf kecil, lalu hanya huruf dan angka. Di frontend hanya untuk
+// A sampai Z (NFKC tidak menguraikannya), NFKC, huruf kecil, lalu hanya huruf, angka, titik, dan garis bawah. Di frontend hanya untuk
 // pencarian dan cek kosong, kunci yang menentukan cocok tidaknya dihitung backend.
 const ENCLOSED = /[\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}]/gu
 
@@ -83,7 +83,7 @@ export function normalizeAccount(value: string): string {
     })
     .normalize('NFKC')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, '')
+    .replace(/[^\p{L}\p{N}._]/gu, '')
 }
 
 export const MSG_ACCOUNT_NO_KEY =

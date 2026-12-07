@@ -226,7 +226,7 @@ func isCheckViolation(err error) bool {
 }
 
 // sameName: nama yang sama selain huruf besar dan spasi, misalnya "SATU" dan "satu". Kunci yang sama dari nama
-// berbeda ("AREZ store" dan "arez_store") dianggap bentrok, bukan nama yang sudah ada.
+// berbeda ("AREZ store" dan "@arez store") dianggap bentrok, bukan nama yang sudah ada.
 func sameName(a, b string) bool {
 	return strings.EqualFold(strings.Join(strings.Fields(a), " "), strings.Join(strings.Fields(b), " "))
 }
