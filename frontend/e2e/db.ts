@@ -86,21 +86,21 @@ export class TestDb {
 
   // Kunci dibentuk seperti NormalizeAccount untuk nama ASCII biasa yang dipakai di test. Nama yang sudah ada
   // di daftar mana pun tidak diubah (ON CONFLICT DO NOTHING), sama seperti helper integration test backend.
-  async inviteTo(batch: string, tier: 'regular' | 'vip', ...names: string[]): Promise<void> {
+  // Tanpa batch uji: untuk test yang mengatur jadwal batch sendiri.
+  async addNames(tier: 'regular' | 'vip', ...names: string[]): Promise<void> {
     for (const name of names) {
       await this.query(
-        `INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
-         VALUES ($1, $2, $3, (SELECT id FROM invite_batches WHERE lower(name) = lower($4)))
+        `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING`,
-        [name, accountKey(name), tier, batch],
+        [name, accountKey(name), tier],
       )
     }
   }
 
-  // Tanpa batch disebut, nama masuk batch uji yang selalu terbuka.
+  // Batch uji yang selalu terbuka ikut dibuat kalau belum ada, supaya nama itu langsung bisa mendaftar.
   async invite(tier: 'regular' | 'vip', ...names: string[]): Promise<void> {
     await this.addBatch(TEST_BATCH, "now() - interval '1 day'", "now() + interval '30 days'")
-    await this.inviteTo(TEST_BATCH, tier, ...names)
+    await this.addNames(tier, ...names)
   }
 
   addVip(...names: string[]): Promise<void> {

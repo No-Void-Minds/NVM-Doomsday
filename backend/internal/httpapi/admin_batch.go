@@ -20,7 +20,6 @@ type batchResponse struct {
 	ClosesAt *time.Time `json:"closes_at"`
 	// not_open, open, atau closed. Dihitung server dengan aturan yang sama dengan pendaftaran.
 	State               string `json:"state"`
-	ActiveNames         int64  `json:"active_names"`
 	ActiveRegistrations int64  `json:"active_registrations"`
 	ConfirmedAttendees  int64  `json:"confirmed_attendees"`
 }
@@ -44,7 +43,7 @@ func batchListHandler(deps Deps) gin.HandlerFunc {
 		for i, b := range batches {
 			out[i] = batchResponse{
 				ID: b.ID.String(), Name: b.Name, LinkCode: b.LinkCode, OpensAt: utc(b.OpensAt), ClosesAt: utc(b.ClosesAt),
-				State: string(b.State), ActiveNames: b.ActiveNames, ActiveRegistrations: b.ActiveRegistrations,
+				State: string(b.State), ActiveRegistrations: b.ActiveRegistrations,
 				ConfirmedAttendees: b.ConfirmedAttendees,
 			}
 		}

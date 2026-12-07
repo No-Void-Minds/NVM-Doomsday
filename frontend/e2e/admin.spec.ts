@@ -131,8 +131,6 @@ test('dua kotak daftar undangan: tempel dari Excel, laporan, cari, nonaktifkan',
   page,
   db,
 }) => {
-  // Nama baru wajib masuk batch, jadi minimal satu batch harus ada.
-  await db.addBatch('Batch 1', null, null)
   await loginAdmin(page)
   await expect(page.getByText('Nama di luar kedua daftar tidak bisa mendaftar.')).toBeVisible()
   const regular = page.getByRole('region', { name: 'Daftar Regular' })

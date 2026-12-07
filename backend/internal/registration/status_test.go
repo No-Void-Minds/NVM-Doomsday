@@ -13,14 +13,14 @@ func TestComputeInviteStatus_TanpaKode(t *testing.T) {
 		return &v
 	}
 	now := *at(15, 12)
-	lewat := Schedule{at(1, 9), at(5, 23)}
-	lewatAkhir := Schedule{at(2, 9), at(10, 23)}
-	buka := Schedule{at(14, 9), at(16, 23)}
-	bukaLama := Schedule{at(13, 9), at(20, 23)}
-	nanti := Schedule{at(18, 9), at(19, 23)}
-	nantiDekat := Schedule{at(17, 9), at(19, 23)}
+	lewat := Schedule{OpensAt: at(1, 9), ClosesAt: at(5, 23)}
+	lewatAkhir := Schedule{OpensAt: at(2, 9), ClosesAt: at(10, 23)}
+	buka := Schedule{OpensAt: at(14, 9), ClosesAt: at(16, 23)}
+	bukaLama := Schedule{OpensAt: at(13, 9), ClosesAt: at(20, 23)}
+	nanti := Schedule{OpensAt: at(18, 9), ClosesAt: at(19, 23)}
+	nantiDekat := Schedule{OpensAt: at(17, 9), ClosesAt: at(19, 23)}
 	kosong := Schedule{}
-	setengah := Schedule{at(16, 9), nil}
+	setengah := Schedule{OpensAt: at(16, 9), ClosesAt: nil}
 
 	cases := []struct {
 		name   string
@@ -50,7 +50,7 @@ func TestComputeInviteStatus_TanpaKode(t *testing.T) {
 func TestComputeInviteStatus_DenganKode(t *testing.T) {
 	opens := time.Date(2026, 12, 10, 9, 0, 0, 0, timezone.WIB)
 	closes := time.Date(2026, 12, 14, 23, 59, 0, 0, timezone.WIB)
-	b := &Schedule{&opens, &closes}
+	b := &Schedule{OpensAt: &opens, ClosesAt: &closes}
 	// Dengan kode dikenal, daftar batch lain tidak dibaca sama sekali (nil).
 	cases := map[time.Time]InviteState{
 		opens.Add(-time.Minute):      InviteNotOpen,

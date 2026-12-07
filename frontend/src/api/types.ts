@@ -95,7 +95,6 @@ export interface InviteBatch {
   opens_at: string | null
   closes_at: string | null
   state: BatchState
-  active_names: number
   active_registrations: number
   confirmed_attendees: number
 }
@@ -111,8 +110,6 @@ export interface InviteAccount {
   id: string
   account_name: string
   tier: InviteTier
-  batch_id: string
-  batch_name: string
   is_active: boolean
   // Kode registrasi yang belum batal dan memakai nama ini. null kalau belum dipakai.
   registration_code: string | null

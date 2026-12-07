@@ -275,7 +275,6 @@ type InvitedAccount struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Tier        InviteTier
-	BatchID     uuid.UUID
 }
 
 type Registration struct {
@@ -288,4 +287,5 @@ type Registration struct {
 	CreatedAt        time.Time
 	StatusChangedAt  time.Time
 	InvitedAccountID *uuid.UUID
+	BatchID          *uuid.UUID
 }

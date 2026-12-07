@@ -97,15 +97,16 @@ func (q *Queries) InsertInviteBatch(ctx context.Context, arg InsertInviteBatchPa
 }
 
 const listBatchSchedules = `-- name: ListBatchSchedules :many
-SELECT opens_at, closes_at FROM invite_batches
+SELECT id, opens_at, closes_at FROM invite_batches
 `
 
 type ListBatchSchedulesRow struct {
+	ID       uuid.UUID
 	OpensAt  *time.Time
 	ClosesAt *time.Time
 }
 
-// Untuk status undangan tanpa kode batch: semua jadwal, dipilih di Go dengan jam service.
+// Untuk status undangan tanpa kode batch dan untuk pendaftaran: semua jadwal, dipilih di Go dengan jam service.
 func (q *Queries) ListBatchSchedules(ctx context.Context) ([]ListBatchSchedulesRow, error) {
 	rows, err := q.db.Query(ctx, listBatchSchedules)
 	if err != nil {
@@ -115,7 +116,7 @@ func (q *Queries) ListBatchSchedules(ctx context.Context) ([]ListBatchSchedulesR
 	items := []ListBatchSchedulesRow{}
 	for rows.Next() {
 		var i ListBatchSchedulesRow
-		if err := rows.Scan(&i.OpensAt, &i.ClosesAt); err != nil {
+		if err := rows.Scan(&i.ID, &i.OpensAt, &i.ClosesAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -134,12 +135,9 @@ SELECT
     b.opens_at,
     b.closes_at,
     b.created_at,
-    (SELECT count(*) FROM invited_accounts i WHERE i.batch_id = b.id AND i.is_active) AS active_names,
-    (SELECT count(*) FROM registrations r JOIN invited_accounts i ON i.id = r.invited_account_id
-     WHERE i.batch_id = b.id AND r.status <> 'cancelled') AS active_registrations,
+    (SELECT count(*) FROM registrations r WHERE r.batch_id = b.id AND r.status <> 'cancelled') AS active_registrations,
     (SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
-     JOIN invited_accounts i ON i.id = r.invited_account_id
-     WHERE i.batch_id = b.id AND r.status = 'confirmed') AS confirmed_attendees
+     WHERE r.batch_id = b.id AND r.status = 'confirmed') AS confirmed_attendees
 FROM invite_batches b
 ORDER BY b.created_at, b.name
 `
@@ -151,13 +149,12 @@ type ListInviteBatchesRow struct {
 	OpensAt             *time.Time
 	ClosesAt            *time.Time
 	CreatedAt           time.Time
-	ActiveNames         int64
 	ActiveRegistrations int64
 	ConfirmedAttendees  int64
 }
 
-// Jumlah nama aktif dan registrasi aktif per batch untuk halaman admin. Status buka atau tutup dihitung di Go
-// dari jam service, supaya bisa diuji tanpa bergantung waktu nyata.
+// Jumlah registrasi aktif dan peserta terkonfirmasi per batch (dari registrations.batch_id) untuk halaman
+// admin. Status buka atau tutup dihitung di Go dari jam service, supaya bisa diuji tanpa waktu nyata.
 func (q *Queries) ListInviteBatches(ctx context.Context) ([]ListInviteBatchesRow, error) {
 	rows, err := q.db.Query(ctx, listInviteBatches)
 	if err != nil {
@@ -174,7 +171,6 @@ func (q *Queries) ListInviteBatches(ctx context.Context) ([]ListInviteBatchesRow
 			&i.OpensAt,
 			&i.ClosesAt,
 			&i.CreatedAt,
-			&i.ActiveNames,
 			&i.ActiveRegistrations,
 			&i.ConfirmedAttendees,
 		); err != nil {

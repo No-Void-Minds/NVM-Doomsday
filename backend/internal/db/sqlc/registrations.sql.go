@@ -38,7 +38,7 @@ func (q *Queries) FindActiveEmails(ctx context.Context, emails []string) ([]stri
 }
 
 const getRegistrationByCode = `-- name: GetRegistrationByCode :one
-SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id FROM registrations WHERE code = $1
+SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id FROM registrations WHERE code = $1
 `
 
 func (q *Queries) GetRegistrationByCode(ctx context.Context, code string) (Registration, error) {
@@ -54,12 +54,13 @@ func (q *Queries) GetRegistrationByCode(ctx context.Context, code string) (Regis
 		&i.CreatedAt,
 		&i.StatusChangedAt,
 		&i.InvitedAccountID,
+		&i.BatchID,
 	)
 	return i, err
 }
 
 const getRegistrationByIdempotencyKey = `-- name: GetRegistrationByIdempotencyKey :one
-SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id FROM registrations WHERE idempotency_key = $1
+SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id FROM registrations WHERE idempotency_key = $1
 `
 
 func (q *Queries) GetRegistrationByIdempotencyKey(ctx context.Context, idempotencyKey uuid.UUID) (Registration, error) {
@@ -75,6 +76,7 @@ func (q *Queries) GetRegistrationByIdempotencyKey(ctx context.Context, idempoten
 		&i.CreatedAt,
 		&i.StatusChangedAt,
 		&i.InvitedAccountID,
+		&i.BatchID,
 	)
 	return i, err
 }
@@ -109,9 +111,9 @@ func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) 
 }
 
 const insertRegistration = `-- name: InsertRegistration :one
-INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, consent_at, created_at, status_changed_at)
-VALUES ($1, $2, 'confirmed', $3, $4, clock_timestamp(), clock_timestamp(), clock_timestamp())
-RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id
+INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, batch_id, consent_at, created_at, status_changed_at)
+VALUES ($1, $2, 'confirmed', $3, $4, $5, clock_timestamp(), clock_timestamp(), clock_timestamp())
+RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id
 `
 
 type InsertRegistrationParams struct {
@@ -119,6 +121,7 @@ type InsertRegistrationParams struct {
 	Type             RegistrationType
 	IdempotencyKey   uuid.UUID
 	InvitedAccountID *uuid.UUID
+	BatchID          *uuid.UUID
 }
 
 // Tanpa batas kursi: registrasi baru selalu confirmed. Waktu memakai clock_timestamp(), bukan now(), supaya
@@ -129,6 +132,7 @@ func (q *Queries) InsertRegistration(ctx context.Context, arg InsertRegistration
 		arg.Type,
 		arg.IdempotencyKey,
 		arg.InvitedAccountID,
+		arg.BatchID,
 	)
 	var i Registration
 	err := row.Scan(
@@ -141,6 +145,7 @@ func (q *Queries) InsertRegistration(ctx context.Context, arg InsertRegistration
 		&i.CreatedAt,
 		&i.StatusChangedAt,
 		&i.InvitedAccountID,
+		&i.BatchID,
 	)
 	return i, err
 }
@@ -261,7 +266,7 @@ func (q *Queries) UpdateAttendee(ctx context.Context, arg UpdateAttendeeParams) 
 }
 
 const updateRegistrationStatus = `-- name: UpdateRegistrationStatus :one
-UPDATE registrations SET status = $1 WHERE code = $2 RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id
+UPDATE registrations SET status = $1 WHERE code = $2 RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id
 `
 
 type UpdateRegistrationStatusParams struct {
@@ -283,6 +288,7 @@ func (q *Queries) UpdateRegistrationStatus(ctx context.Context, arg UpdateRegist
 		&i.CreatedAt,
 		&i.StatusChangedAt,
 		&i.InvitedAccountID,
+		&i.BatchID,
 	)
 	return i, err
 }

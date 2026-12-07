@@ -32,7 +32,6 @@ type Batch struct {
 	ClosesAt *time.Time
 	// Dihitung dari jam service, aturan yang sama dengan pendaftaran.
 	State               registration.BatchState
-	ActiveNames         int64
 	ActiveRegistrations int64
 	ConfirmedAttendees  int64
 	CreatedAt           time.Time
@@ -55,9 +54,9 @@ func (s *Service) ListBatches(ctx context.Context) ([]Batch, error) {
 	for i, r := range rows {
 		out[i] = Batch{
 			ID: r.ID, Name: r.Name, LinkCode: r.LinkCode, OpensAt: r.OpensAt, ClosesAt: r.ClosesAt,
-			State:       registration.BatchStatus(r.OpensAt, r.ClosesAt, now),
-			ActiveNames: r.ActiveNames, ActiveRegistrations: r.ActiveRegistrations,
-			ConfirmedAttendees: r.ConfirmedAttendees, CreatedAt: r.CreatedAt,
+			State:               registration.BatchStatus(r.OpensAt, r.ClosesAt, now),
+			ActiveRegistrations: r.ActiveRegistrations,
+			ConfirmedAttendees:  r.ConfirmedAttendees, CreatedAt: r.CreatedAt,
 		}
 	}
 	return out, nil
@@ -92,28 +91,6 @@ func (s *Service) BatchByName(ctx context.Context, name string) (sqlc.InviteBatc
 		return sqlc.InviteBatch{}, fmt.Errorf("batch %q tidak ditemukan, lihat daftarnya dengan: doomsday-admin batch list", strings.TrimSpace(name))
 	}
 	return b, err
-}
-
-// MoveBatch ditolak kalau nama sedang dipakai registrasi aktif, sama seperti pindah tier.
-func (s *Service) MoveBatch(ctx context.Context, id, batchID uuid.UUID) (Account, error) {
-	if _, err := s.q.GetInvitedAccount(ctx, id); errors.Is(err, pgx.ErrNoRows) {
-		return Account{}, ErrNotFound
-	} else if err != nil {
-		return Account{}, fmt.Errorf("cari nama undangan: %w", err)
-	}
-	if _, err := s.q.GetInviteBatch(ctx, batchID); errors.Is(err, pgx.ErrNoRows) {
-		return Account{}, ErrBatchNotFound
-	} else if err != nil {
-		return Account{}, fmt.Errorf("cari batch: %w", err)
-	}
-	row, err := s.q.MoveInvitedAccountBatch(ctx, sqlc.MoveInvitedAccountBatchParams{ID: id, BatchID: batchID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Account{}, ErrBatchInUse
-	}
-	if err != nil {
-		return Account{}, fmt.Errorf("pindah batch: %w", err)
-	}
-	return toAccount(row), nil
 }
 
 // Jadwal disimpan per menit: detik diabaikan, karena admin hanya mengisi "HH:MM".

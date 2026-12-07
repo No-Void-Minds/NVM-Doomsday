@@ -12,8 +12,8 @@ SELECT email FROM attendees WHERE is_active AND email = ANY(@emails::text[]);
 -- name: InsertRegistration :one
 -- Tanpa batas kursi: registrasi baru selalu confirmed. Waktu memakai clock_timestamp(), bukan now(), supaya
 -- urutan created_at sama dengan urutan pendaftaran diproses di bawah kunci acara (dipakai urutan ekspor).
-INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, consent_at, created_at, status_changed_at)
-VALUES (@code, @type, 'confirmed', @idempotency_key, @invited_account_id, clock_timestamp(), clock_timestamp(), clock_timestamp())
+INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, batch_id, consent_at, created_at, status_changed_at)
+VALUES (@code, @type, 'confirmed', @idempotency_key, @invited_account_id, @batch_id, clock_timestamp(), clock_timestamp(), clock_timestamp())
 RETURNING *;
 
 -- name: InsertAttendee :exec

@@ -53,7 +53,8 @@ func ValidateAccount(raw string) (string, []FieldError) {
 // kunci event, karena di antara cek dan kirim nama itu bisa dinonaktifkan, dipindah, atau dipakai orang lain.
 // Urutannya: tidak diundang, sudah dipakai (supaya Lihat kartu saya tetap ditawarkan kapan pun), baru jadwal batch.
 func (s *Service) CheckAccount(ctx context.Context, account string) (AccountCheck, error) {
-	inv, err := sqlc.New(s.pool).FindInvitedAccount(ctx, NormalizeAccount(account))
+	q := sqlc.New(s.pool)
+	inv, err := q.FindInvitedAccount(ctx, NormalizeAccount(account))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return AccountCheck{}, ErrNotInvited
@@ -62,10 +63,15 @@ func (s *Service) CheckAccount(ctx context.Context, account string) (AccountChec
 	case inv.Used:
 		return AccountCheck{}, ErrAccountTaken
 	}
-	if err := checkBatch(inv.OpensAt, inv.ClosesAt, s.Now()); err != nil {
+	all, err := schedules(ctx, q)
+	if err != nil {
 		return AccountCheck{}, err
 	}
-	return AccountCheck{Tier: inv.Tier, ClosesAt: *inv.ClosesAt}, nil
+	_, closesAt, err := checkSchedules(all, s.Now())
+	if err != nil {
+		return AccountCheck{}, err
+	}
+	return AccountCheck{Tier: inv.Tier, ClosesAt: closesAt}, nil
 }
 
 type AccountCheck struct {

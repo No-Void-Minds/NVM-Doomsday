@@ -21,8 +21,14 @@ func dbRow(code string, status sqlc.RegistrationStatus, pos int16, name string, 
 	if pos == 0 {
 		role = sqlc.AttendeeRolePrimary
 	}
+	// Hanya registrasi A punya batch, sisanya meniru data lama dari sebelum migrasi 0012.
+	batch := ""
+	if code == "NVM-DD-AAAAAA" {
+		batch = "Batch 1"
+	}
 	return sqlc.ListExportRowsRow{
-		Code: code, Status: status, Type: sqlc.RegistrationTypeVip, CreatedAt: at,
+		BatchName: batch,
+		Code:      code, Status: status, Type: sqlc.RegistrationTypeVip, CreatedAt: at,
 		Role: role, Position: pos, FullName: name, Email: strings.ToLower(name) + "@email.com",
 		AccountName: strings.ToLower(name), PrimaryName: "Utama " + code,
 	}
@@ -150,6 +156,9 @@ func TestWriteCSV_IsiDanUrutan(t *testing.T) {
 	// 10.00 UTC sama dengan 17.00 WIB.
 	if records[1][9] != "2026-11-05 17:00:00" {
 		t.Errorf("waktu daftar = %q", records[1][9])
+	}
+	if records[1][10] != "Batch 1" || records[3][10] != "" {
+		t.Errorf("batch = %q, %q", records[1][10], records[3][10])
 	}
 }
 

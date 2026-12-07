@@ -134,10 +134,7 @@ test('FAQ: Enter membuka, Escape menutup dan fokus tetap di pertanyaan', async (
 
 test('admin hanya dengan keyboard di 320px: masuk, unduh, daftar undangan, keluar', async ({
   page,
-  db,
 }) => {
-  // Nama baru wajib masuk batch.
-  await db.addBatch('Batch 1', null, null)
   await page.goto('/admin')
   const password = page.getByLabel('Sandi admin')
   await expect(password).toBeFocused()

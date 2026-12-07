@@ -125,9 +125,9 @@ async function create() {
   <BasePanel :aria-labelledby="titleId">
     <h2 :id="titleId" class="text-2xl">Batch undangan</h2>
     <p class="mt-2 text-fg-muted">
-      Setiap nama di daftar undangan masuk satu batch. Nama hanya bisa mendaftar selama batch-nya
-      terbuka. Semua jam dalam WIB, dan jam tutup berlaku sampai akhir menitnya (23.59 berarti
-      sampai 23.59.59). Batch tanpa jadwal dianggap belum buka.
+      Semua nama di daftar Regular dan VIP bisa konfirmasi selama ada batch yang sedang buka. Kirim
+      link batch yang sedang buka ke undanganmu. Semua jam dalam WIB, dan jam tutup berlaku sampai
+      akhir menitnya (23.59 berarti sampai 23.59.59). Batch tanpa jadwal dianggap belum buka.
     </p>
 
     <p v-if="batches.length === 0" class="mt-6 text-fg-muted">Belum ada batch.</p>
@@ -148,8 +148,7 @@ async function create() {
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p class="font-heading text-lg font-bold break-all">{{ b.name }}</p>
             <p class="text-sm text-fg-muted">
-              {{ stateLabel[b.state] }}. {{ b.active_names }} nama aktif,
-              {{ b.active_registrations }} registrasi
+              {{ stateLabel[b.state] }}. {{ b.active_registrations }} registrasi
             </p>
           </div>
           <div class="flex flex-col gap-1">

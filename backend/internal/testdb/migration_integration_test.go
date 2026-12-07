@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const latestVersion = 11
+const latestVersion = 12
 
 // restoreLatest: apa pun hasil test migrasi, database uji dikembalikan ke versi terbaru untuk test berikutnya.
 // Versi yang dirty dipaksa mundur satu dulu, sama seperti langkah pemulihan di komentar migrasi.
@@ -103,7 +103,8 @@ func TestMigrasi0010_DataLama(t *testing.T) {
 	env.Exec(t, `INSERT INTO attendees (registration_id, role, position, full_name, email, account_name)
 		SELECT id, 'guest', 1, 'Sari', 'sari@email.com', 'sari' FROM registrations`)
 
-	if err := env.Migrate("up"); err != nil {
+	// Berhenti di 10: batch per nama dilepas lagi di 0012.
+	if err := env.Migrate("goto", "10"); err != nil {
 		t.Fatal(err)
 	}
 	if n := env.QueryInt(t, `SELECT count(*) FROM invited_accounts i JOIN invite_batches b ON b.id = i.batch_id
@@ -214,5 +215,60 @@ func TestMigrasi0011_KodeLinkBatch(t *testing.T) {
 	}
 	if n := env.QueryInt(t, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'invite_batches' AND column_name = 'link_code'`); n != 0 {
 		t.Error("link_code masih ada setelah down")
+	}
+}
+
+// 0012 melepas batch dari nama: invited_accounts.batch_id hilang, registrations.batch_id baru (NULL untuk data
+// lama). Down mengembalikan semua nama ke batch paling awal, atau ke "Batch 1" baru kalau belum ada batch.
+func TestMigrasi0012_BatchTidakPerNama(t *testing.T) {
+	env := Setup(t)
+	env.Reset(t)
+	restoreLatest(t, env)
+
+	if err := env.Migrate("goto", "11"); err != nil {
+		t.Fatal(err)
+	}
+	env.Exec(t, `INSERT INTO invite_batches (name, created_at) VALUES ('Awal', now() - interval '2 day'), ('Kedua', now() - interval '1 day')`)
+	env.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
+		SELECT 'vina', 'vina', 'vip', id FROM invite_batches WHERE name = 'Kedua'`)
+	env.Exec(t, `INSERT INTO registrations (code, type, status, idempotency_key, consent_at, invited_account_id)
+		SELECT 'NVM-DD-ABCDEF', 'vip', 'confirmed', gen_random_uuid(), now(), id FROM invited_accounts`)
+
+	if err := env.Migrate("up"); err != nil {
+		t.Fatal(err)
+	}
+	if n := env.QueryInt(t, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'invited_accounts' AND column_name = 'batch_id'`); n != 0 {
+		t.Error("invited_accounts.batch_id masih ada")
+	}
+	if n := env.QueryInt(t, `SELECT count(*) FROM registrations WHERE batch_id IS NULL`); n != 1 {
+		t.Error("registrasi lama tidak NULL")
+	}
+	env.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ('budi', 'budi', 'regular')`)
+	if err := env.ExecErr(`UPDATE registrations SET batch_id = gen_random_uuid()`); err == nil {
+		t.Error("batch_id tanpa batch diterima")
+	}
+	env.Exec(t, `UPDATE registrations SET batch_id = (SELECT id FROM invite_batches WHERE name = 'Kedua')`)
+
+	// Down dengan data: semua nama ke batch paling awal, kolom registrasi hilang.
+	if err := env.Migrate("goto", "11"); err != nil {
+		t.Fatal(err)
+	}
+	if n := env.QueryInt(t, `SELECT count(*) FROM invited_accounts i JOIN invite_batches b ON b.id = i.batch_id WHERE b.name = 'Awal'`); n != 2 {
+		t.Errorf("%d nama di batch Awal, mau 2", n)
+	}
+	if n := env.QueryInt(t, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'registrations' AND column_name = 'batch_id'`); n != 0 {
+		t.Error("registrations.batch_id masih ada setelah down")
+	}
+
+	// Down tanpa batch sama sekali: "Batch 1" dibuat untuk menampung nama.
+	if err := env.Migrate("up"); err != nil {
+		t.Fatal(err)
+	}
+	env.Exec(t, `DELETE FROM invite_batches`)
+	if err := env.Migrate("goto", "11"); err != nil {
+		t.Fatal(err)
+	}
+	if n := env.QueryInt(t, `SELECT count(*) FROM invited_accounts i JOIN invite_batches b ON b.id = i.batch_id WHERE b.name = 'Batch 1'`); n != 2 {
+		t.Errorf("%d nama di Batch 1 baru, mau 2", n)
 	}
 }

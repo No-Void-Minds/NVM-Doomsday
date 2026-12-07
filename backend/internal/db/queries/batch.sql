@@ -1,6 +1,6 @@
 -- name: ListInviteBatches :many
--- Jumlah nama aktif dan registrasi aktif per batch untuk halaman admin. Status buka atau tutup dihitung di Go
--- dari jam service, supaya bisa diuji tanpa bergantung waktu nyata.
+-- Jumlah registrasi aktif dan peserta terkonfirmasi per batch (dari registrations.batch_id) untuk halaman
+-- admin. Status buka atau tutup dihitung di Go dari jam service, supaya bisa diuji tanpa waktu nyata.
 SELECT
     b.id,
     b.name,
@@ -8,12 +8,9 @@ SELECT
     b.opens_at,
     b.closes_at,
     b.created_at,
-    (SELECT count(*) FROM invited_accounts i WHERE i.batch_id = b.id AND i.is_active) AS active_names,
-    (SELECT count(*) FROM registrations r JOIN invited_accounts i ON i.id = r.invited_account_id
-     WHERE i.batch_id = b.id AND r.status <> 'cancelled') AS active_registrations,
+    (SELECT count(*) FROM registrations r WHERE r.batch_id = b.id AND r.status <> 'cancelled') AS active_registrations,
     (SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
-     JOIN invited_accounts i ON i.id = r.invited_account_id
-     WHERE i.batch_id = b.id AND r.status = 'confirmed') AS confirmed_attendees
+     WHERE r.batch_id = b.id AND r.status = 'confirmed') AS confirmed_attendees
 FROM invite_batches b
 ORDER BY b.created_at, b.name;
 
@@ -24,8 +21,8 @@ SELECT * FROM invite_batches WHERE id = @id;
 SELECT * FROM invite_batches WHERE link_code = @link_code;
 
 -- name: ListBatchSchedules :many
--- Untuk status undangan tanpa kode batch: semua jadwal, dipilih di Go dengan jam service.
-SELECT opens_at, closes_at FROM invite_batches;
+-- Untuk status undangan tanpa kode batch dan untuk pendaftaran: semua jadwal, dipilih di Go dengan jam service.
+SELECT id, opens_at, closes_at FROM invite_batches;
 
 -- name: GetInviteBatchByName :one
 SELECT * FROM invite_batches WHERE lower(name) = lower(@name);

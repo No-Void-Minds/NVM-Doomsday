@@ -40,8 +40,7 @@ const isEmpty = computed(
 const regularList = useTemplateRef<InstanceType<typeof InviteList>>('regularList')
 const vipList = useTemplateRef<InstanceType<typeof InviteList>>('vipList')
 
-// Batch dimuat sekali di sini, lalu dibagikan ke bagian Batch undangan dan kedua kotak daftar, supaya pilihan
-// batch di kotak daftar langsung ikut saat batch baru dibuat.
+// Batch dimuat di sini karena ringkasan ikut dimuat ulang setiap batch diubah.
 const batches = shallowRef<InviteBatch[]>([])
 
 async function loadBatches() {
@@ -55,7 +54,7 @@ async function loadBatches() {
   }
 }
 
-// Jumlah nama dan registrasi per batch berubah setiap daftar diubah, begitu juga ringkasan.
+// Batch baru atau jadwal yang diubah ikut mengubah ringkasan.
 function refreshCounts() {
   loadBatches()
   loadSummary()
@@ -313,19 +312,15 @@ async function logout() {
         ref="regularList"
         tier="regular"
         description="Nama akun di daftar ini mendapat formulir Regular."
-        :batches="batches"
         @unauthorized="toLogin"
         @moved="vipList?.reload()"
-        @changed="refreshCounts"
       />
       <InviteList
         ref="vipList"
         tier="vip"
         description="Nama akun di daftar ini mendapat formulir VIP dan boleh membawa tamu."
-        :batches="batches"
         @unauthorized="toLogin"
         @moved="regularList?.reload()"
-        @changed="refreshCounts"
       />
     </div>
   </main>

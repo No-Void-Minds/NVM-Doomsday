@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -20,8 +21,8 @@ var (
 )
 
 const (
-	msgNotOpen = "Undangan kamu dibuka Kamis, 10 Desember 2026 pukul 09.00 WIB."
-	msgExpired = "Batas konfirmasi undangan ini sudah lewat (Senin, 14 Desember 2026 pukul 23.59 WIB). Hubungi admin NVM."
+	msgNotOpen = "Konfirmasi dibuka lagi Kamis, 10 Desember 2026 pukul 09.00 WIB."
+	msgExpired = "Batas konfirmasi sudah lewat (Senin, 14 Desember 2026 pukul 23.59 WIB). Hubungi admin NVM."
 )
 
 // newBatch membuat batch lewat API admin dan mengembalikan id-nya.
@@ -49,10 +50,34 @@ func (a *api) check(name string) *httptest.ResponseRecorder {
 	return a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": name})
 }
 
+// batchOf membaca batch yang tercatat di registrasi, kosong kalau NULL.
+func (a *api) batchOf(code string) string {
+	a.t.Helper()
+	var id *string
+	if err := a.env.AppPool(a.t).QueryRow(context.Background(),
+		`SELECT batch_id::text FROM registrations WHERE code = $1`, code).Scan(&id); err != nil {
+		a.t.Fatalf("batch registrasi %s: %v", code, err)
+	}
+	if id == nil {
+		return ""
+	}
+	return *id
+}
+
+// registerCode mendaftar tanpa membuat batch uji (beda dengan mustRegister), supaya jadwal test tetap berlaku.
+func (a *api) registerCode(people ...person) string {
+	a.t.Helper()
+	w := a.register(newReg(people...))
+	if w.Code != http.StatusCreated {
+		a.t.Fatalf("pendaftaran %v = %d %s", people, w.Code, w.Body)
+	}
+	return decode[regResult](a.t, w).Code
+}
+
 func TestBatch_SemuaKombinasiWaktu(t *testing.T) {
 	a := newAPI(t)
-	id := a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
-	a.inviteTo("regular", id, "rani")
+	a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
+	a.addNames("regular", "rani")
 
 	cases := []struct {
 		name string
@@ -94,28 +119,95 @@ func TestBatch_SemuaKombinasiWaktu(t *testing.T) {
 	}
 }
 
-// Batch tanpa jadwal, atau dengan salah satu jam kosong, dianggap belum buka.
+// Batch tanpa jadwal, atau tanpa jam tutup, tidak pernah terbuka. Kalau tidak ada batch berjadwal sama sekali,
+// pesannya belum dibuka. Batch yang hanya punya jam tutup mengikuti aturan amplop: dihitung sudah lewat.
 func TestBatch_JadwalKosongBelumBuka(t *testing.T) {
 	a := newAPI(t)
 	a.setNow(batchOpens)
-	for name, sched := range map[string][2]*time.Time{
-		"Tanpa jadwal": {nil, nil}, "Tanpa tutup": {&batchOpens, nil}, "Tanpa buka": {nil, &batchCloses},
-	} {
-		id := a.newBatch(name, sched[0], sched[1])
-		account := "nama_" + id[:8]
-		a.inviteTo("vip", id, account)
-		e := expectError(t, a.check(account), http.StatusForbidden, CodeInviteNotOpen)
-		if sched[0] == nil && e.Error.Message != "Undangan kamu belum dibuka. Hubungi admin NVM untuk jadwalnya." {
+	a.addNames("vip", "vina")
+	for name, sched := range map[string][2]*time.Time{"Tanpa jadwal": {nil, nil}, "Tanpa tutup": {&batchOpens, nil}} {
+		a.newBatch(name, sched[0], sched[1])
+		e := expectError(t, a.check("vina"), http.StatusForbidden, CodeInviteNotOpen)
+		if e.Error.Message != "Konfirmasi belum dibuka. Hubungi admin NVM untuk jadwalnya." {
 			t.Errorf("%s: pesan = %q", name, e.Error.Message)
 		}
+	}
+	a.newBatch("Tanpa buka", nil, &batchCloses)
+	if e := expectError(t, a.check("vina"), http.StatusForbidden, CodeInviteExpired); e.Error.Message != msgExpired {
+		t.Errorf("tanpa buka: pesan = %q", e.Error.Message)
+	}
+}
+
+// Nama tidak terikat batch: nama mana pun di daftar bisa mendaftar di batch terbuka mana pun, ditolak di jeda
+// antar batch dengan jam buka batch berikutnya, dan ditolak setelah batch terakhir tutup.
+func TestBatch_NamaManaPunDiBatchTerbuka(t *testing.T) {
+	a := newAPI(t)
+	b1 := a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
+	b2Opens, b2Closes := batchOpens.Add(7*24*time.Hour), batchCloses.Add(5*24*time.Hour)
+	b2 := a.newBatch("Gelombang 2", &b2Opens, &b2Closes)
+	a.addNames("regular", "rani", "rudi")
+	a.addNames("vip", "vina")
+
+	a.setNow(batchOpens.Add(time.Hour))
+	if got := a.batchOf(a.registerCode(p("rani", "rani"))); got != b1 {
+		t.Errorf("rani di batch %q, mau %q", got, b1)
+	}
+
+	// Jeda antar batch: pesan menyebut jam buka Gelombang 2.
+	a.setNow(batchCloses.Add(24 * time.Hour))
+	gap := "Konfirmasi dibuka lagi Kamis, 17 Desember 2026 pukul 09.00 WIB."
+	for _, name := range []string{"rudi", "vina"} {
+		if e := expectError(t, a.check(name), http.StatusForbidden, CodeInviteNotOpen); e.Error.Message != gap {
+			t.Errorf("%s di jeda = %q", name, e.Error.Message)
+		}
+	}
+	e := expectError(t, a.register(newReg(p("rudi", "rudi"))), http.StatusForbidden, CodeInviteNotOpen)
+	if fieldMessage(e, "attendees[0].account_name") != gap {
+		t.Errorf("daftar di jeda = %+v", e.Error)
+	}
+
+	a.setNow(b2Opens.Add(time.Hour))
+	reg := a.register(newReg(p("vina", "vina"), p("tamu", "tamu")))
+	if reg.Code != http.StatusCreated {
+		t.Fatalf("vina di gelombang 2 = %d %s", reg.Code, reg.Body)
+	}
+	if got := a.batchOf(decode[regResult](t, reg).Code); got != b2 {
+		t.Errorf("vina di batch %q, mau %q", got, b2)
+	}
+
+	// Setelah batch terakhir: sudah lewat, jamnya jam tutup Gelombang 2.
+	a.setNow(b2Closes.Add(time.Minute))
+	last := "Batas konfirmasi sudah lewat (Sabtu, 19 Desember 2026 pukul 23.59 WIB). Hubungi admin NVM."
+	if e := expectError(t, a.check("rudi"), http.StatusForbidden, CodeInviteExpired); e.Error.Message != last {
+		t.Errorf("setelah terakhir = %q", e.Error.Message)
+	}
+	expectError(t, a.register(newReg(p("rudi", "rudi"))), http.StatusForbidden, CodeInviteExpired)
+}
+
+// Dua batch terbuka bersamaan: account-check menampilkan tutup paling akhir, registrasi dicatat di batch yang
+// tutup paling awal.
+func TestBatch_DuaBatchTerbuka(t *testing.T) {
+	a := newAPI(t)
+	awal := a.newBatch("Awal", &batchOpens, &batchCloses)
+	lateOpens, lateCloses := batchOpens.Add(48*time.Hour), batchCloses.Add(6*24*time.Hour)
+	a.newBatch("Akhir", &lateOpens, &lateCloses)
+	a.addNames("regular", "rani")
+
+	a.setNow(lateOpens.Add(time.Hour))
+	got := decode[map[string]any](t, a.check("rani"))
+	if got["closes_at"] != "2026-12-20T16:59:00Z" {
+		t.Errorf("closes_at = %v", got["closes_at"])
+	}
+	if id := a.batchOf(a.registerCode(p("rani", "rani"))); id != awal {
+		t.Errorf("registrasi di batch %q, mau %q", id, awal)
 	}
 }
 
 // Cek nama lolos saat batch terbuka, tapi jam tutup lewat sebelum tombol Kirim: ditolak saat mendaftar.
 func TestBatch_TutupDiAntaraCekDanKirim(t *testing.T) {
 	a := newAPI(t)
-	id := a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
-	a.inviteTo("regular", id, "rani")
+	a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
+	a.addNames("regular", "rani")
 
 	a.setNow(batchCloses.Add(59 * time.Second))
 	if w := a.check("rani"); w.Code != http.StatusOK {
@@ -134,51 +226,20 @@ func TestBatch_TutupDiAntaraCekDanKirim(t *testing.T) {
 // Nama yang sudah terdaftar tetap account_taken dan kartunya tetap bisa dibuka setelah batch tutup.
 func TestBatch_SetelahTutupKartuTetapBisaDibuka(t *testing.T) {
 	a := newAPI(t)
-	id := a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
-	a.inviteTo("regular", id, "rani")
+	a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
+	a.addNames("regular", "rani")
 	a.setNow(batchOpens.Add(time.Hour))
-	reg := a.mustRegister(p("rani", "rani"))
+	reg := a.register(newReg(p("rani", "rani")))
+	if reg.Code != http.StatusCreated {
+		t.Fatalf("daftar = %d %s", reg.Code, reg.Body)
+	}
+	code := decode[regResult](t, reg).Code
 
 	a.setNow(batchCloses.Add(24 * time.Hour))
 	expectError(t, a.check("rani"), http.StatusConflict, CodeAccountTaken)
 	got := decode[regResult](t, a.lookup("rani", "rani@email.com"))
-	if got.Code != reg.Code || got.Status != "confirmed" {
+	if got.Code != code || got.Status != "confirmed" {
 		t.Errorf("lihat kartu setelah tutup = %+v", got)
-	}
-}
-
-func TestBatch_PindahBatch(t *testing.T) {
-	a := newAPI(t)
-	tutup := batchOpens.Add(-24 * time.Hour)
-	lama := a.newBatch("Lama", ptr(batchOpens.Add(-48*time.Hour)), &tutup)
-	baru := a.newBatch("Baru", &batchOpens, &batchCloses)
-	a.inviteTo("regular", lama, "bebas", "dipakai")
-	a.setNow(batchOpens.Add(time.Hour))
-
-	expectError(t, a.check("bebas"), http.StatusForbidden, CodeInviteExpired)
-	a.login()
-	list := a.inviteList()
-	if acc := list.find("bebas"); acc.BatchName != "Lama" || acc.BatchID != lama {
-		t.Fatalf("batch awal = %+v", acc)
-	}
-	if w := a.patchInvite(list.find("bebas").ID, map[string]string{"batch_id": baru}); w.Code != http.StatusNoContent {
-		t.Fatalf("pindah batch = %d %s", w.Code, w.Body)
-	}
-	if w := a.check("bebas"); w.Code != http.StatusOK {
-		t.Errorf("cek setelah pindah ke batch terbuka = %d %s", w.Code, w.Body)
-	}
-
-	// Nama yang sedang dipakai registrasi aktif tidak boleh pindah batch.
-	a.env.Exec(t, `UPDATE invited_accounts SET batch_id = $1 WHERE account_key = 'dipakai'`, baru)
-	reg := a.mustRegister(p("dina", "dipakai"))
-	e := expectError(t, a.patchInvite(list.find("dipakai").ID, map[string]string{"batch_id": lama}), http.StatusConflict, CodeInviteInUse)
-	if e.Error.Message != "Nama ini sedang dipakai registrasi aktif, jadi tidak bisa dipindah ke batch lain. Batalkan registrasinya dulu." {
-		t.Errorf("pesan = %q", e.Error.Message)
-	}
-	expectError(t, a.patchInvite(list.find("bebas").ID, map[string]string{"batch_id": "bukan-uuid"}), http.StatusUnprocessableEntity, CodeValidation)
-	a.cancel(reg.Code)
-	if w := a.patchInvite(list.find("dipakai").ID, map[string]string{"batch_id": lama}); w.Code != http.StatusNoContent {
-		t.Errorf("pindah setelah batal = %d %s", w.Code, w.Body)
 	}
 }
 
@@ -193,19 +254,20 @@ func TestBatch_APIAdmin(t *testing.T) {
 	a.setNow(batchOpens.Add(time.Hour))
 	id := a.newBatch("  Gelombang 1  ", &batchOpens, &batchCloses)
 	a.newBatch("Belum", nil, nil)
-	a.inviteTo("vip", id, "rani", "budi")
+	a.addNames("vip", "rani", "budi")
 	a.mustRegister(p("rani", "rani"), p("tamu", "tamu"))
 
 	type batchList struct {
 		Batches []batchResponse `json:"batches"`
 	}
 	got := decode[batchList](t, a.send(http.MethodGet, "/api/admin/batches", nil))
-	// Batch uji ikut terbentuk oleh mustRegister, urut terakhir karena dibuat paling akhir.
+	// Batch uji ikut terbentuk oleh mustRegister, urut terakhir karena dibuat paling akhir. Registrasi dicatat di
+	// Gelombang 1 karena tutup lebih awal dari batch uji.
 	if len(got.Batches) != 3 {
 		t.Fatalf("batch = %+v", got.Batches)
 	}
 	g := got.Batches[0]
-	if g.Name != "Gelombang 1" || g.State != "open" || g.ActiveNames != 2 || g.ActiveRegistrations != 1 ||
+	if g.Name != "Gelombang 1" || g.State != "open" || g.ActiveRegistrations != 1 ||
 		g.OpensAt == nil || !g.OpensAt.Equal(batchOpens) || got.Batches[1].State != "not_open" {
 		t.Errorf("daftar batch = %+v", got.Batches)
 	}
@@ -233,13 +295,6 @@ func TestBatch_APIAdmin(t *testing.T) {
 		}
 	}
 	expectError(t, a.send(http.MethodPatch, "/api/admin/batches/"+id[:8], map[string]any{"name": "x"}), http.StatusNotFound, CodeNotFound)
-
-	// Tambah nama tanpa batch ditolak.
-	e := expectError(t, a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": "vip", "names": []string{"x"}}),
-		http.StatusUnprocessableEntity, CodeValidation)
-	if fieldMessage(e, "batch_id") != "Pilih batch untuk nama ini." {
-		t.Errorf("tanpa batch = %+v", e.Error)
-	}
 
 	// Ringkasan: peserta terkonfirmasi per batch.
 	s := decode[struct {

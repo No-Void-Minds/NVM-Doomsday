@@ -8,10 +8,10 @@ Situs: https://letter.novoidminds.com
 
 - Pendaftaran dua langkah: cek nama akun, lalu formulir VIP atau Regular. Di database dan API tipe Regular tetap bernilai `solo`.
 - Pendaftar utama (Regular maupun VIP) memilih size badan untuk sample yang dibagikan saat tukar tiket. Tamu tidak. Alamat tidak lagi diminta.
-- Hanya nama aktif di daftar undangan (Regular atau VIP) yang bisa mendaftar, dan hanya selama batch-nya terbuka. Satu nama hanya ada di satu daftar, dan hanya bisa dipakai satu registrasi aktif. Pemiliknya bisa membuka kartunya lagi dengan email waktu mendaftar.
+- Hanya nama aktif di daftar undangan (Regular atau VIP) yang bisa mendaftar, dan hanya selama ada batch yang terbuka. Satu nama hanya ada di satu daftar, dan hanya bisa dipakai satu registrasi aktif. Pemiliknya bisa membuka kartunya lagi dengan email waktu mendaftar.
 - Tanpa batas kursi dan tanpa daftar tunggu: setiap registrasi baru langsung terkonfirmasi.
 - Kartu akses yang bisa dibagikan atau diunduh sebagai PNG.
-- Halaman admin: ringkasan peserta per batch dan jumlah size badan, ekspor Excel, batch undangan dengan jadwal buka dan tutup, dan dua daftar undangan (Regular dan VIP) dengan tambah, cari, nonaktifkan, pindah daftar, dan pindah batch.
+- Halaman admin: ringkasan peserta per batch dan jumlah size badan, ekspor Excel, batch undangan dengan jadwal buka dan tutup, dan dua daftar undangan (Regular dan VIP) dengan tambah, cari, nonaktifkan, dan pindah daftar.
 - CLI admin untuk konfigurasi acara, cancel, rename, dan daftar undangan.
 
 ## Teknologi
@@ -46,24 +46,24 @@ Admin mengelola dua daftar nama akun lewat halaman admin atau CLI: Regular dan V
 
 ```bash
 doomsday-admin invite list [--tier regular|vip]
-doomsday-admin invite add --tier regular --batch "Batch 1" budi @sari   # --tier dan --batch wajib
+doomsday-admin invite add --tier regular budi @sari       # --tier wajib
 doomsday-admin invite off budi                            # registrasi yang sudah memakainya tetap berlaku
 doomsday-admin invite on budi
 doomsday-admin invite move budi --tier vip                # ditolak kalau nama sedang dipakai registrasi aktif
-doomsday-admin invite move-batch budi "Batch 2"           # ditolak kalau nama sedang dipakai registrasi aktif
 doomsday-admin vip list|add|off|on ...                    # alias lama, sama dengan --tier vip
 ```
 
 ### Batch undangan
 
-Setiap nama, Regular maupun VIP, wajib masuk satu batch (`invite_batches`: nama, `opens_at`, `closes_at`, timestamptz). Nama bisa mendaftar kalau nama aktif, batch-nya terbuka (`opens_at <= sekarang <= closes_at`), dan acara `is_open`. Jam diisi dalam WIB per menit, dan jam tutup berlaku sampai akhir menitnya (23.59 berarti sampai 23.59.59). Batch tanpa jadwal dianggap belum buka.
+Batch (`invite_batches`: nama, `opens_at`, `closes_at`, timestamptz, kode link) hanya jadwal buka-tutup dan link undangan, tidak menempel di nama (migrasi 0012). Semua nama aktif di daftar Regular dan VIP bisa mendaftar selama ada batch yang terbuka, batch mana pun (`opens_at <= sekarang <= akhir menit closes_at`), dan acara `is_open`. Jam diisi dalam WIB per menit, dan jam tutup berlaku sampai akhir menitnya (23.59 berarti sampai 23.59.59). Batch tanpa jadwal dianggap belum buka.
 
 | Keadaan | Kode | Pesan di kolom nama akun |
 |---|---|---|
-| Belum buka | `invite_not_open` (403) | Undangan kamu dibuka Jumat, 18 Desember 2026 pukul 19.00 WIB. |
-| Sudah tutup | `invite_expired` (403) | Batas konfirmasi undangan ini sudah lewat (Jumat, 18 Desember 2026 pukul 19.00 WIB). Hubungi admin NVM. |
+| Tidak ada yang terbuka, ada yang akan buka | `invite_not_open` (403) | Konfirmasi dibuka lagi Jumat, 18 Desember 2026 pukul 19.00 WIB. (batch terdekat) |
+| Tidak ada lagi yang akan buka | `invite_expired` (403) | Batas konfirmasi sudah lewat (Jumat, 18 Desember 2026 pukul 19.00 WIB). Hubungi admin NVM. (tutup paling akhir) |
+| Belum ada batch berjadwal | `invite_not_open` (403) | Konfirmasi belum dibuka. Hubungi admin NVM untuk jadwalnya. |
 
-Nama yang sudah terdaftar tetap dibalas `account_taken`, jadi "Lihat kartu saya" jalan kapan pun. Jadwal dicek lagi saat registrasi dikirim, di dalam lock yang sama dengan cek nama. `account-check` membalas `closes_at`, dan langkah 2 formulir menampilkan "Konfirmasi sebelum ...". Pindah batch ditolak kalau nama sedang dipakai registrasi aktif. Admin: `GET/POST/PATCH /api/admin/batches`, `POST /api/admin/invites` wajib `batch_id`, `PATCH /api/admin/invites/:id` dengan `batch_id` untuk pindah batch.
+Nama yang sudah terdaftar tetap dibalas `account_taken`, jadi "Lihat kartu saya" jalan kapan pun. Jadwal dicek lagi saat registrasi dikirim, di dalam lock yang sama dengan cek nama. `account-check` membalas `closes_at` dari batch terbuka yang tutup paling akhir, dan langkah 2 formulir menampilkan "Konfirmasi sebelum ...". Registrasi menyimpan `registrations.batch_id`: batch yang terbuka saat mendaftar (kalau beberapa, yang tutup paling awal), hanya untuk statistik. Registrasi dari sebelum 0012 NULL. Halaman admin, `batch list`, dan ringkasan menghitung registrasi per batch dari kolom ini, dan ekspor Excel dan CSV punya kolom Batch (kosong untuk data lama). Admin: `GET/POST/PATCH /api/admin/batches`.
 
 ```bash
 doomsday-admin batch list
@@ -75,7 +75,7 @@ doomsday-admin batch set "Batch 2" name "Gelombang 2"     # nilai "-" mengosongk
 
 ### Link undangan per batch
 
-Setiap batch punya kode link 8 karakter (alfabet kode registrasi, tanpa O, I, L, 0, 1) yang dibuat otomatis. Kirim link batch ke nama-nama di batch itu: `https://letter.novoidminds.com/?b=KODE`, boleh digabung dengan nama penerima: `/?b=KODE&to=Budi`. Link ada di halaman admin bagian Batch undangan (tombol "Salin link") dan di `doomsday-admin batch list`.
+Setiap batch punya kode link 8 karakter (alfabet kode registrasi, tanpa O, I, L, 0, 1) yang dibuat otomatis. Kirim link batch yang sedang buka ke undanganmu: `https://letter.novoidminds.com/?b=KODE`, boleh digabung dengan nama penerima: `/?b=KODE&to=Budi`. Link ada di halaman admin bagian Batch undangan (tombol "Salin link") dan di `doomsday-admin batch list`.
 
 Amplop memanggil `GET /api/invite-status?b=KODE` (no-store, rate limit per IP) dan membalas `{ state, opens_at, closes_at }`:
 

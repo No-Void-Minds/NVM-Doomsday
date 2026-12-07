@@ -44,10 +44,10 @@ func batchList(ctx context.Context, svc *invite.Service) error {
 		return err
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "batch\tbuka\ttutup\tstatus\tnama aktif\tregistrasi aktif\tlink")
+	fmt.Fprintln(w, "batch\tbuka\ttutup\tstatus\tregistrasi aktif\tlink")
 	for _, b := range batches {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%d\t%s/?b=%s\n", b.Name, showTime(b.OpensAt), showTime(b.ClosesAt),
-			stateLabel[b.State], b.ActiveNames, b.ActiveRegistrations, letterOrigin, b.LinkCode)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%s/?b=%s\n", b.Name, showTime(b.OpensAt), showTime(b.ClosesAt),
+			stateLabel[b.State], b.ActiveRegistrations, letterOrigin, b.LinkCode)
 	}
 	if err := w.Flush(); err != nil {
 		return err

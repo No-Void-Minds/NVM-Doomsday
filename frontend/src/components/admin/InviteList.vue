@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, useId, useTemplateRef } from 'vue'
 
 import { api } from '@/api/client'
-import type { ApiError, InviteAccount, InviteAddResult, InviteBatch, InviteTier } from '@/api/types'
+import type { ApiError, InviteAccount, InviteAddResult, InviteTier } from '@/api/types'
 import BaseButton from '@/components/BaseButton.vue'
 import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
@@ -10,27 +10,9 @@ import BaseSkeleton from '@/components/BaseSkeleton.vue'
 import { normalizeAccount } from '@/lib/validation'
 
 // Satu kotak per daftar undangan. Halaman admin memakainya dua kali: Regular lalu VIP.
-// batches: dimuat halaman admin, sama untuk kedua kotak dan bagian Batch undangan.
-const props = defineProps<{ tier: InviteTier; description: string; batches: InviteBatch[] }>()
+const props = defineProps<{ tier: InviteTier; description: string }>()
 // moved: nama pindah ke daftar lain, jadi kotak satunya perlu dimuat ulang.
-// changed: jumlah nama per batch berubah, jadi bagian Batch undangan perlu dimuat ulang.
-const emit = defineEmits<{ unauthorized: [message: string]; moved: []; changed: [] }>()
-
-// Batch untuk nama baru. Bawaannya batch terakhir yang dibuat (urutan dari server: waktu dibuat).
-const batchId = ref('')
-const batchSelectId = useId()
-watch(
-  () => props.batches,
-  (batches, old) => {
-    // Batch baru dibuat: pilihan ikut pindah ke batch itu. Daftar dimuat ulang tanpa batch baru (misalnya
-    // jumlah nama berubah): pilihan admin dibiarkan.
-    const last = batches.at(-1)?.id ?? ''
-    if (last !== old?.at(-1)?.id || !batches.some((b) => b.id === batchId.value)) {
-      batchId.value = last
-    }
-  },
-  { immediate: true },
-)
+const emit = defineEmits<{ unauthorized: [message: string]; moved: [] }>()
 
 // Sama dengan invite.MaxBatch di backend.
 const MAX_BATCH = 500
@@ -122,15 +104,10 @@ async function add() {
     return
   }
 
-  if (batchId.value === '') {
-    addError.value = 'Buat batch dulu di bagian Batch undangan, lalu pilih batch-nya.'
-    return
-  }
-
   adding.value = true
   addError.value = null
   actionError.value = null
-  const res = await api.adminInviteAdd(props.tier, batchId.value, names)
+  const res = await api.adminInviteAdd(props.tier, names)
   adding.value = false
 
   if (!res.ok) {
@@ -141,7 +118,6 @@ async function add() {
   // Hanya nama yang ditolak yang tersisa, supaya admin tinggal membetulkannya lalu menekan tombol lagi.
   namesText.value = res.data.rejected.map((r) => r.account_name).join('\n')
   await load(true)
-  emit('changed')
 }
 
 const busyId = ref<string | null>(null)
@@ -172,28 +148,6 @@ async function move(account: InviteAccount) {
   if (await run(account, () => api.adminInviteMove(account.id, otherTier.value))) {
     await load(true)
     emit('moved')
-  }
-}
-
-// Pindah batch dibuka per baris: pilih batch tujuan, lalu simpan. Ditolak server kalau nama sedang dipakai.
-const movingId = ref<string | null>(null)
-const moveTarget = ref('')
-
-function startMoveBatch(account: InviteAccount) {
-  movingId.value = account.id
-  moveTarget.value = account.batch_id
-  actionError.value = null
-}
-
-async function moveBatch(account: InviteAccount) {
-  if (moveTarget.value === account.batch_id) {
-    movingId.value = null
-    return
-  }
-  if (await run(account, () => api.adminInviteMoveBatch(account.id, moveTarget.value))) {
-    movingId.value = null
-    await load(true)
-    emit('changed')
   }
 }
 
@@ -234,16 +188,6 @@ function statusText(a: InviteAccount): string {
         satu kolom Excel.
       </p>
       <p v-if="addError" :id="`${textareaId}-error`" class="text-sm text-error">{{ addError }}</p>
-      <label :for="batchSelectId" class="text-sm font-medium text-fg">Batch untuk nama baru</label>
-      <select
-        :id="batchSelectId"
-        v-model="batchId"
-        :disabled="adding || batches.length === 0"
-        class="min-h-11 w-full min-w-0 rounded-paper border border-line bg-void px-4 text-fg focus:border-paper sm:w-auto"
-      >
-        <option v-if="batches.length === 0" value="">Belum ada batch</option>
-        <option v-for="b in batches" :key="b.id" :value="b.id">{{ b.name }}</option>
-      </select>
       <BaseButton type="submit" :loading="adding" class="sm:self-start">
         {{ adding ? 'Menambahkan...' : `Tambah ke daftar ${label}` }}
       </BaseButton>
@@ -310,10 +254,7 @@ function statusText(a: InviteAccount): string {
               <p class="break-all font-mono" :class="a.is_active ? 'text-fg' : 'text-fg-muted'">
                 {{ a.account_name }}
               </p>
-              <p class="text-sm text-fg-muted">
-                {{ statusText(a) }}. Batch:
-                <span class="break-all text-fg">{{ a.batch_name }}</span>
-              </p>
+              <p class="text-sm text-fg-muted">{{ statusText(a) }}</p>
             </div>
             <div class="flex flex-wrap gap-x-2">
               <BaseButton
@@ -325,34 +266,11 @@ function statusText(a: InviteAccount): string {
                 Pindah ke {{ otherLabel }}
                 <span class="sr-only">{{ a.account_name }}</span>
               </BaseButton>
-              <BaseButton variant="text" :disabled="busyId !== null" @click="startMoveBatch(a)">
-                Pindah batch
-                <span class="sr-only">{{ a.account_name }}</span>
-              </BaseButton>
               <BaseButton variant="text" :disabled="busyId !== null" @click="toggle(a)">
                 {{ a.is_active ? 'Nonaktifkan' : 'Aktifkan lagi' }}
                 <span class="sr-only">{{ a.account_name }}</span>
               </BaseButton>
             </div>
-            <form
-              v-if="movingId === a.id"
-              class="flex w-full flex-wrap items-end gap-2 pb-2"
-              @submit.prevent="moveBatch(a)"
-            >
-              <label class="flex min-w-0 flex-col gap-1 text-sm">
-                <span class="wrap-anywhere">Batch baru untuk {{ a.account_name }}</span>
-                <select
-                  v-model="moveTarget"
-                  class="min-h-11 min-w-0 rounded-paper border border-line bg-void px-4 text-fg focus:border-paper"
-                >
-                  <option v-for="b in batches" :key="b.id" :value="b.id">{{ b.name }}</option>
-                </select>
-              </label>
-              <BaseButton type="submit" variant="outline" :loading="busyId === a.id">
-                Simpan batch <span class="sr-only">{{ a.account_name }}</span>
-              </BaseButton>
-              <BaseButton variant="text" @click="movingId = null">Batal</BaseButton>
-            </form>
           </li>
         </ul>
       </template>

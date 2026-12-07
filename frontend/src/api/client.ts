@@ -128,14 +128,12 @@ export const api = {
   adminSession: () => request<void>('/api/admin/session'),
   adminSummary: () => request<AdminSummary>('/api/admin/summary'),
   adminInviteList: () => request<{ accounts: InviteAccount[] }>('/api/admin/invites'),
-  adminInviteAdd: (tier: InviteTier, batchId: string, names: string[]) =>
-    sendJSON<InviteAddResult>('/api/admin/invites', { tier, batch_id: batchId, names }),
+  adminInviteAdd: (tier: InviteTier, names: string[]) =>
+    sendJSON<InviteAddResult>('/api/admin/invites', { tier, names }),
   adminInviteSetActive: (id: string, active: boolean) =>
     sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { is_active: active }, 'PATCH'),
   adminInviteMove: (id: string, tier: InviteTier) =>
     sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { tier }, 'PATCH'),
-  adminInviteMoveBatch: (id: string, batchId: string) =>
-    sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { batch_id: batchId }, 'PATCH'),
   adminBatchList: () => request<{ batches: InviteBatch[] }>('/api/admin/batches'),
   adminBatchCreate: (input: BatchInput) => sendJSON<{ id: string }>('/api/admin/batches', input),
   adminBatchUpdate: (id: string, input: BatchInput) =>

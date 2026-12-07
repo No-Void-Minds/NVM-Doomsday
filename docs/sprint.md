@@ -850,6 +850,25 @@ Langkah deploy 0010 dan 0011 sekaligus:
 4. Deploy backend dan frontend bersamaan. Frontend lama tetap jalan dengan backend baru.
 5. `doomsday-admin batch list`: cek jadwal dan ambil link setiap batch.
 
+## Sprint 17: Batch tidak lagi menempel di nama
+
+Tujuan: batch hanya jadwal buka-tutup dan link undangan. Semua nama aktif di daftar Regular dan VIP boleh mendaftar selama ada batch yang terbuka.
+
+| Bagian | Hasil |
+|---|---|
+| Migrasi 0012 | Hapus `invited_accounts.batch_id` (FK dan index ikut). Tambah `registrations.batch_id` uuid NULL, FK ke `invite_batches`, plus index. Registrasi lama NULL. Down: semua nama masuk batch dengan `created_at` paling awal, atau "Batch 1" baru kalau belum ada batch |
+| Aturan | Ada batch terbuka: boleh, `account-check` membalas tutup paling akhir, registrasi dicatat di batch terbuka yang tutup paling awal. Tidak ada: `invite_not_open` ("Konfirmasi dibuka lagi ...", batch terdekat) atau `invite_expired` ("Batas konfirmasi sudah lewat (...). Hubungi admin NVM.", tutup paling akhir). Dicek ulang di dalam lock saat registrasi dibuat. Amplop dan `invite-status` tidak berubah |
+| Dihapus | Cek batch per nama, `batch_id` di `POST /api/admin/invites`, pindah batch (API dan halaman admin), `--batch` di `invite add`, `invite move-batch` |
+| Admin | Kotak daftar tanpa pilihan batch dan tanpa keterangan batch per nama. Batch undangan menampilkan jumlah registrasi per batch, ditambah kalimat "Semua nama di daftar Regular dan VIP bisa konfirmasi selama ada batch yang sedang buka. Kirim link batch yang sedang buka ke undanganmu." |
+| Ekspor | Kolom Batch di akhir Excel dan CSV, kosong untuk data lama |
+
+Langkah deploy 0012:
+1. Backup database.
+2. `migrate up` sampai versi 12. Nama kehilangan batch-nya, registrasi lama `batch_id` NULL.
+3. Pastikan minimal satu batch sedang terbuka (`doomsday-admin batch list`). Tanpa itu tidak ada nama yang bisa mendaftar.
+4. Deploy backend dan frontend bersamaan. Frontend lama masih mengirim `batch_id` saat tambah nama, dan field itu diabaikan.
+5. Kalau perlu mundur: `migrate down 1` (semua nama masuk batch paling awal), lalu deploy versi sebelumnya.
+
 ---
 
 ## Sebelum link disebar

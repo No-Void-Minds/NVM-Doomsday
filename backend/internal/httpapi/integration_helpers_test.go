@@ -198,17 +198,16 @@ func (a *api) register(body regBody, opts ...reqOpt) *httptest.ResponseRecorder 
 }
 
 // mustRegister untuk menyiapkan keadaan: gagal di sini berarti test-nya sendiri yang salah susun.
-// Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular di batch uji (selalu
-// terbuka), supaya test yang hanya butuh registrasi tidak perlu menyiapkan undangan. Test VIP memanggil addVip
+// Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular, dan batch uji (selalu
+// terbuka) dibuat, supaya test yang hanya butuh registrasi tidak perlu menyiapkan undangan. Test VIP memanggil addVip
 // lebih dulu.
 func (a *api) mustRegister(people ...person) regResult {
 	a.t.Helper()
 	if len(people) > 0 {
 		name := people[0].AccountName
 		a.ensureTestBatch()
-		a.env.Exec(a.t, `INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
-			VALUES ($1, $2, 'regular', (SELECT id FROM invite_batches WHERE name = $3))
-			ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name), testBatch)
+		a.env.Exec(a.t, `INSERT INTO invited_accounts (account_name, account_key, tier)
+			VALUES ($1, $2, 'regular') ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name))
 	}
 	w := a.register(newReg(people...))
 	if w.Code != http.StatusCreated {
@@ -217,20 +216,22 @@ func (a *api) mustRegister(people ...person) regResult {
 	return decode[regResult](a.t, w)
 }
 
-// invite menambah nama ke daftar lewat API admin asli, seperti yang dilakukan admin, ke batch uji.
+// invite menambah nama ke daftar lewat API admin asli, seperti yang dilakukan admin. Batch uji ikut dibuat
+// supaya nama itu langsung bisa mendaftar.
 func (a *api) invite(tier string, names ...string) inviteAdd {
 	a.t.Helper()
 	a.ensureTestBatch()
-	return a.inviteTo(tier, a.batchID(testBatch), names...)
+	return a.addNames(tier, names...)
 }
 
-func (a *api) inviteTo(tier, batchID string, names ...string) inviteAdd {
+// addNames tanpa batch uji, untuk test yang mengatur jadwal batch sendiri.
+func (a *api) addNames(tier string, names ...string) inviteAdd {
 	a.t.Helper()
 	saved := a.cookie
 	if saved == nil {
 		a.login()
 	}
-	w := a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": tier, "batch_id": batchID, "names": names})
+	w := a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": tier, "names": names})
 	if w.Code != http.StatusOK {
 		a.t.Fatalf("tambah %s %v = %d %s", tier, names, w.Code, w.Body)
 	}

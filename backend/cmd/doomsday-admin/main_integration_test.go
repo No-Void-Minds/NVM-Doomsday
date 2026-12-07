@@ -88,12 +88,11 @@ func (e cliEnv) register(t *testing.T, people ...registration.AttendeeRequest) r
 	return res
 }
 
-// invite memasukkan nama ke batch uji (selalu terbuka). Nama yang sudah ada di daftar mana pun tidak diubah.
+// invite memasukkan nama ke daftar. Batch uji (selalu terbuka) sudah dibuat setupCLI. Nama yang sudah ada di daftar mana pun tidak diubah.
 func (e cliEnv) invite(t *testing.T, name, tier string) {
 	t.Helper()
-	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
-		VALUES ($1, $2, $3, (SELECT id FROM invite_batches WHERE name = $4))
-		ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name), tier, testBatch)
+	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier)
+		VALUES ($1, $2, $3) ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name), tier)
 }
 
 func person(name string) registration.AttendeeRequest {
@@ -299,11 +298,11 @@ func TestCLI_Rename(t *testing.T) {
 // Perintah lama vip tetap jalan sebagai alias invite --tier vip.
 func TestCLI_VIPAlias(t *testing.T) {
 	e := setupCLI(t)
-	out, err := runCLI(t, "vip", "add", "--batch", testBatch, "Satu", "@dua", "@", "SATU")
+	out, err := runCLI(t, "vip", "add", "Satu", "@dua", "@", "SATU")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Daftar VIP, batch Batch uji.", "ditambah: Satu, @dua", `ditolak: "@", Nama akun wajib diisi.`)
+	mustContain(t, out, "Daftar VIP.", "ditambah: Satu, @dua", `ditolak: "@", Nama akun wajib diisi.`)
 	if n := e.QueryInt(t, `SELECT count(*) FROM invited_accounts WHERE tier = 'vip'`); n != 2 {
 		t.Errorf("%d nama VIP, mau 2", n)
 	}
@@ -318,7 +317,7 @@ func TestCLI_VIPAlias(t *testing.T) {
 	}
 	mustContain(t, out, "@dua", reg.Code, "Satu", "2 nama, 2 aktif.")
 
-	_, err = runCLI(t, "vip", "add", "--batch", testBatch, "--tier", "regular", "tiga")
+	_, err = runCLI(t, "vip", "add", "--tier", "regular", "tiga")
 	wantErr(t, err, "perintah vip selalu memakai daftar VIP")
 
 	out, err = runCLI(t, "vip", "off", " @SATU ")
@@ -335,7 +334,7 @@ func TestCLI_VIPAlias(t *testing.T) {
 	}
 	mustContain(t, out, "Satu (VIP) sekarang aktif.")
 
-	out, err = runCLI(t, "vip", "add", "satu", "--batch", testBatch)
+	out, err = runCLI(t, "vip", "add", "satu")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,25 +350,21 @@ func TestCLI_Invite(t *testing.T) {
 	wantErr(t, err, "--tier regular atau --tier vip")
 	_, err = runCLI(t, "invite", "add", "budi", "--tier", "solo")
 	wantErr(t, err, "--tier harus regular atau vip")
-	_, err = runCLI(t, "invite", "add", "budi", "--tier", "regular")
-	wantErr(t, err, "sebutkan batch-nya")
-	_, err = runCLI(t, "invite", "add", "budi", "--tier", "regular", "--batch", "Tidak Ada")
-	wantErr(t, err, "batch \"Tidak Ada\" tidak ditemukan")
 
 	// --tier boleh ditulis sebelum atau sesudah nama.
-	out, err := runCLI(t, "invite", "add", "--tier", "regular", "--batch", "batch UJI", "Reguler", "@dipakai")
+	out, err := runCLI(t, "invite", "add", "--tier", "regular", "Reguler", "@dipakai")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Daftar Regular, batch Batch uji.", "ditambah: Reguler, @dipakai")
-	out, err = runCLI(t, "invite", "add", "Vina", "--tier=vip", "--batch="+testBatch)
+	mustContain(t, out, "Daftar Regular.", "ditambah: Reguler, @dipakai")
+	out, err = runCLI(t, "invite", "add", "Vina", "--tier=vip")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Daftar VIP, batch Batch uji.", "ditambah: Vina")
+	mustContain(t, out, "Daftar VIP.", "ditambah: Vina")
 
 	// Nama yang ada di daftar lain disebut daftarnya.
-	out, err = runCLI(t, "invite", "add", "--tier", "vip", "--batch", testBatch, "reguler")
+	out, err = runCLI(t, "invite", "add", "--tier", "vip", "reguler")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +378,7 @@ func TestCLI_Invite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Reguler Regular Batch uji aktif -", "@dipakai Regular Batch uji aktif "+reg.Code, "Vina VIP Batch uji aktif -", "3 nama, 3 aktif.")
+	mustContain(t, out, "Reguler Regular aktif -", "@dipakai Regular aktif "+reg.Code, "Vina VIP aktif -", "3 nama, 3 aktif.")
 	out, _ = runCLI(t, "invite", "list", "--tier", "vip")
 	mustContain(t, out, "Vina", "1 nama, 1 aktif.")
 
@@ -553,36 +548,24 @@ func TestCLI_Batch(t *testing.T) {
 	_, err = runCLI(t, "batch", "set", "Tidak Ada", "name", "x")
 	wantErr(t, err, "tidak ditemukan")
 
-	if _, err := runCLI(t, "invite", "add", "--tier", "regular", "--batch", "Gelombang 2", "rani"); err != nil {
-		t.Fatal(err)
+	// Registrasi dicatat di batch yang sedang buka (Batch uji), bukan di batch lain.
+	e.invite(t, "rani", "regular")
+	reg := e.register(t, person("rani"))
+	if n := e.QueryInt(t, `SELECT count(*) FROM registrations r JOIN invite_batches b ON b.id = r.batch_id
+		WHERE r.code = $1 AND b.name = $2`, reg.Code, testBatch); n != 1 {
+		t.Error("registrasi tidak tercatat di batch uji")
 	}
 	out, err = runCLI(t, "batch", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Batch uji", "terbuka", "Gelombang 2 2099-12-10 09:00 WIB 2099-12-14 23:59 WIB belum buka 1 0",
+	mustContain(t, out, "Batch uji", "terbuka", "Gelombang 2 2099-12-10 09:00 WIB 2099-12-14 23:59 WIB belum buka 0",
 		"23:59 berarti sampai 23:59:59 WIB")
 	// Link batch ikut tampil, dengan kode yang sama dengan database.
 	_, link, found := strings.Cut(out[strings.Index(out, "Gelombang 2"):], "https://letter.novoidminds.com/?b=")
 	if !found || len(link) < 8 ||
 		e.QueryInt(t, `SELECT count(*) FROM invite_batches WHERE name = 'Gelombang 2' AND link_code = $1`, link[:8]) != 1 {
 		t.Errorf("link Gelombang 2 tidak tampil atau kodenya salah:\n%s", out)
-	}
-
-	// Pindah batch lewat nama, ditolak kalau nama sedang dipakai registrasi aktif.
-	out, err = runCLI(t, "invite", "move-batch", "@RANI", "batch uji")
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustContain(t, out, "rani sekarang di batch Batch uji.")
-	reg := e.register(t, person("rani"))
-	_, err = runCLI(t, "invite", "move-batch", "rani", "Gelombang 2")
-	wantErr(t, err, "tidak bisa dipindah ke batch lain")
-	if _, err := e.svc.Cancel(context.Background(), reg.Code); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := runCLI(t, "invite", "move-batch", "rani", "Gelombang 2"); err != nil {
-		t.Errorf("pindah setelah batal: %v", err)
 	}
 
 	out, err = runCLI(t, "batch", "set", "Gelombang 2", "name", "Gelombang Dua")

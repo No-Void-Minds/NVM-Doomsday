@@ -87,7 +87,12 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 	}
 	// Diulang di sini, di bawah kunci, supaya kiriman tepat setelah jam tutup ditolak walau cek nama di
 	// langkah pertama masih lolos.
-	if err := checkBatch(inv.OpensAt, inv.ClosesAt, s.Now()); err != nil {
+	all, err := schedules(ctx, q)
+	if err != nil {
+		return Result{}, err
+	}
+	batchID, _, err := checkSchedules(all, s.Now())
+	if err != nil {
 		return Result{}, err
 	}
 	regType := RegistrationType(inv.Tier)
@@ -122,6 +127,7 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		Type:             regType,
 		IdempotencyKey:   in.IdempotencyKey,
 		InvitedAccountID: &inv.ID,
+		BatchID:          &batchID,
 	})
 	if isUniqueViolation(err, "registrations_invited_account_active_key") {
 		// Seharusnya sudah tertangkap FindInvitedAccount di atas. Ini jaring terakhir dari index unik.

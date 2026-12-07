@@ -29,10 +29,13 @@ SELECT
     a.email,
     a.account_name,
     a.size,
-    p.full_name AS primary_name
+    p.full_name AS primary_name,
+    -- Kosong untuk registrasi dari sebelum migrasi 0012.
+    COALESCE(b.name, '')::text AS batch_name
 FROM registrations r
 JOIN attendees a ON a.registration_id = r.id
 JOIN attendees p ON p.registration_id = r.id AND p.position = 0
+LEFT JOIN invite_batches b ON b.id = r.batch_id
 ORDER BY
     r.created_at,
     r.id,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
@@ -29,6 +30,7 @@ type InviteStatus struct {
 }
 
 type Schedule struct {
+	ID       uuid.UUID
 	OpensAt  *time.Time
 	ClosesAt *time.Time
 }
@@ -92,18 +94,14 @@ func (s *Service) InviteStatus(ctx context.Context, linkCode string) (InviteStat
 		b, err := q.GetInviteBatchByLinkCode(ctx, linkCode)
 		switch {
 		case err == nil:
-			return ComputeInviteStatus(event.IsOpen, &Schedule{b.OpensAt, b.ClosesAt}, nil, now), nil
+			return ComputeInviteStatus(event.IsOpen, &Schedule{OpensAt: b.OpensAt, ClosesAt: b.ClosesAt}, nil, now), nil
 		case !errors.Is(err, pgx.ErrNoRows):
 			return InviteStatus{}, fmt.Errorf("cari batch dari kode link: %w", err)
 		}
 	}
-	rows, err := q.ListBatchSchedules(ctx)
+	all, err := schedules(ctx, q)
 	if err != nil {
-		return InviteStatus{}, fmt.Errorf("ambil jadwal batch: %w", err)
-	}
-	all := make([]Schedule, len(rows))
-	for i, r := range rows {
-		all[i] = Schedule{r.OpensAt, r.ClosesAt}
+		return InviteStatus{}, err
 	}
 	return ComputeInviteStatus(event.IsOpen, nil, all, now), nil
 }

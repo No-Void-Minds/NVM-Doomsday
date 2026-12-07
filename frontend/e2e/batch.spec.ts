@@ -19,37 +19,19 @@ import {
 const FUTURE = "'2099-12-31 21:30+07'"
 const FUTURE_TEXT = 'Kamis, 31 Desember 2099 pukul 21.30 WIB'
 const CLOSED_MSG =
-  /Batas konfirmasi undangan ini sudah lewat \(.+ pukul \d{2}\.\d{2} WIB\)\. Hubungi admin NVM\./
+  /Batas konfirmasi sudah lewat \(.+ pukul \d{2}\.\d{2} WIB\)\. Hubungi admin NVM\./
 
-test('batch belum buka: ditolak di kolom nama akun dengan jam bukanya', async ({ page, db }) => {
-  await db.addBatch('Gelombang 2', FUTURE, "'2100-01-31 21:30+07'")
-  await db.inviteTo('Gelombang 2', 'regular', 'budi_nanti')
-  await openInvite(page)
-  await submitAccount(page, 'budi_nanti', { invite: false })
-  await expect(page.getByText(`Undangan kamu dibuka ${FUTURE_TEXT}.`)).toBeVisible()
-  await expect(accountField(page)).toBeFocused()
-  await expect(primaryGroup(page)).toHaveCount(0)
-})
+const batchOf = (code: string) =>
+  `SELECT b.name FROM registrations r JOIN invite_batches b ON b.id = r.batch_id WHERE r.code = '${code}'`
 
-test('batch sudah tutup: ditolak dengan batas waktunya', async ({ page, db }) => {
-  await db.addBatch('Lama', "'1999-12-01 10:00+07'", "'2000-01-01 10:05+07'")
-  await db.inviteTo('Lama', 'vip', 'vip_lama')
-  await openInvite(page)
-  await submitAccount(page, 'vip_lama', { invite: false })
-  await expect(
-    page.getByText(
-      'Batas konfirmasi undangan ini sudah lewat (Sabtu, 1 Januari 2000 pukul 10.05 WIB). Hubungi admin NVM.',
-    ),
-  ).toBeVisible()
-  await expect(accountField(page)).toBeFocused()
-})
-
-test('batch terbuka: batas waktu tampil di langkah 2, di atas Data Kamu, lalu terdaftar', async ({
+test('nama mana pun bisa daftar di batch terbuka mana pun, batas waktu dari batch yang tutup paling akhir', async ({
   page,
   db,
+  request,
 }) => {
-  await db.addBatch('Gelombang 3', "now() - interval '1 hour'", FUTURE)
-  await db.inviteTo('Gelombang 3', 'regular', 'budi_buka')
+  // Dua batch terbuka: batch uji (tutup 30 hari lagi) dan Gelombang 2 (tutup 2099).
+  await db.addBatch('Gelombang 2', "now() - interval '1 hour'", FUTURE)
+  await db.addNames('regular', 'budi_buka')
   await openInvite(page)
   await submitAccount(page, 'budi_buka', { invite: false })
   const deadline = page.getByText(`Konfirmasi sebelum ${FUTURE_TEXT}.`)
@@ -61,6 +43,42 @@ test('batch terbuka: batas waktu tampil di langkah 2, di atas Data Kamu, lalu te
   await fillPerson(primaryGroup(page), withShipping(person('Budi')))
   await submitRegistration(page)
   await expect(cardHeading(page)).toBeFocused()
+  // Dicatat di batch terbuka yang tutup paling awal.
+  const [first] = await db.query<{ code: string }>('SELECT code FROM registrations')
+  expect(await db.query(batchOf(first!.code))).toEqual([{ name: TEST_BATCH }])
+
+  // Batch uji tutup: nama lain tetap bisa daftar, tercatat di Gelombang 2.
+  await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
+  const reg = await registerViaApi(request, [person('Vina', 'vina_lain')])
+  expect(await db.query(batchOf(reg.code))).toEqual([{ name: 'Gelombang 2' }])
+})
+
+test('jeda antar batch: ditolak di kolom nama akun dengan jam buka batch berikutnya', async ({
+  page,
+  db,
+}) => {
+  // Halaman dibuka saat batch uji masih buka, lalu batch itu tutup sebelum nama dicek.
+  await openInvite(page)
+  await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
+  await db.addBatch('Gelombang 2', FUTURE, "'2100-01-31 21:30+07'")
+  await db.addNames('regular', 'budi_nanti')
+  await submitAccount(page, 'budi_nanti', { invite: false })
+  await expect(page.getByText(`Konfirmasi dibuka lagi ${FUTURE_TEXT}.`)).toBeVisible()
+  await expect(accountField(page)).toBeFocused()
+  await expect(primaryGroup(page)).toHaveCount(0)
+})
+
+test('setelah batch terakhir tutup: ditolak dengan batas waktunya', async ({ page, db }) => {
+  await openInvite(page)
+  await db.setBatch(TEST_BATCH, "'1999-12-01 10:00+07'", "'2000-01-01 10:05+07'")
+  await db.addNames('vip', 'vip_lama')
+  await submitAccount(page, 'vip_lama', { invite: false })
+  await expect(
+    page.getByText(
+      'Batas konfirmasi sudah lewat (Sabtu, 1 Januari 2000 pukul 10.05 WIB). Hubungi admin NVM.',
+    ),
+  ).toBeVisible()
+  await expect(accountField(page)).toBeFocused()
 })
 
 test('kirim tepat setelah batch tutup: ditolak, kembali ke nama akun, tanpa registrasi', async ({
@@ -91,12 +109,24 @@ test('lihat kartu tetap jalan setelah batch tutup', async ({ page, db, request }
   await expect(cardHeading(page)).toBeVisible()
 })
 
-test('admin: buat batch, atur jadwal, tambah nama ke batch, pindah batch', async ({ page, db }) => {
+test('admin: buat batch, atur jadwal, jumlah registrasi per batch, nama tanpa batch', async ({
+  page,
+  db,
+  request,
+}) => {
   await db.addBatch('Batch 1', null, null)
+  await registerViaApi(request, [person('Andi', 'andi')])
   await loginAdmin(page)
   const section = page.getByRole('region', { name: 'Batch undangan' })
   const item = (name: string) => section.locator(`li[data-batch="${name}"]`)
-  await expect(item('Batch 1')).toContainText('Belum buka. 0 nama aktif, 0 registrasi')
+  await expect(
+    section.getByText(
+      'Semua nama di daftar Regular dan VIP bisa konfirmasi selama ada batch yang sedang buka. Kirim link batch yang sedang buka ke undanganmu.',
+      { exact: false },
+    ),
+  ).toBeVisible()
+  await expect(item('Batch 1')).toContainText('Belum buka. 0 registrasi')
+  await expect(item(TEST_BATCH)).toContainText('Terbuka. 1 registrasi')
 
   // Buat batch baru yang sedang terbuka.
   await section.getByLabel('Nama batch baru').fill('Gelombang 2')
@@ -105,7 +135,7 @@ test('admin: buat batch, atur jadwal, tambah nama ke batch, pindah batch', async
   await section.getByLabel('Tanggal tutup (WIB)', { exact: true }).fill('2099-12-31')
   await section.getByLabel('Jam tutup (WIB)', { exact: true }).fill('21:30')
   await section.getByRole('button', { name: 'Tambah batch' }).click()
-  await expect(item('Gelombang 2')).toContainText('Terbuka. 0 nama aktif, 0 registrasi')
+  await expect(item('Gelombang 2')).toContainText('Terbuka. 0 registrasi')
   expect(
     await db.count(
       `SELECT count(*) FROM invite_batches WHERE name = 'Gelombang 2'
@@ -130,28 +160,17 @@ test('admin: buat batch, atur jadwal, tambah nama ke batch, pindah batch', async
     ),
   ).toBe(1)
 
-  // Nama baru masuk batch terakhir yang dibuat, kecuali admin memilih lain.
+  // Nama baru tidak memilih batch, dan keterangannya cukup status pemakaian.
   const regular = page.getByRole('region', { name: 'Daftar Regular' })
-  const select = regular.getByLabel('Batch untuk nama baru')
-  await expect(select.locator('option:checked')).toHaveText('Gelombang 2')
+  await expect(regular.getByLabel('Batch untuk nama baru')).toHaveCount(0)
   await regular.getByRole('textbox', { name: 'Nama akun Regular', exact: true }).fill('budi')
   await regular.getByRole('button', { name: 'Tambah ke daftar Regular' }).click()
-  const row = regular
-    .getByRole('listitem')
-    .filter({ hasText: 'budi' })
-    .filter({ has: page.getByRole('button') })
-  await expect(row).toContainText('Batch: Gelombang 2')
-  await expect(item('Gelombang 2')).toContainText('1 nama aktif')
-
-  await row.getByRole('button', { name: 'Pindah batch budi' }).click()
-  await row.getByLabel('Batch baru untuk budi').selectOption({ label: 'Batch 1' })
-  await row.getByRole('button', { name: 'Simpan batch budi' }).click()
-  await expect(row).toContainText('Batch: Batch 1')
-  await expect(item('Batch 1')).toContainText('1 nama aktif')
-  expect(
-    await db.count(
-      `SELECT count(*) FROM invited_accounts i JOIN invite_batches b ON b.id = i.batch_id
-       WHERE i.account_key = 'budi' AND b.name = 'Batch 1'`,
-    ),
-  ).toBe(1)
+  const row = (name: string) =>
+    regular
+      .getByRole('listitem')
+      .filter({ hasText: name })
+      .filter({ has: page.getByRole('button') })
+  await expect(row('budi')).toContainText('Belum dipakai')
+  await expect(row('andi')).toContainText(/Dipakai NVM-DD-/)
+  await expect(regular.getByRole('button', { name: /^Pindah batch/ })).toHaveCount(0)
 })

@@ -16,42 +16,30 @@ const findInvitedAccount = `-- name: FindInvitedAccount :one
 SELECT
     i.id,
     i.tier,
-    b.opens_at,
-    b.closes_at,
     EXISTS (
         SELECT 1 FROM registrations r
         WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
     ) AS used
 FROM invited_accounts i
-JOIN invite_batches b ON b.id = i.batch_id
 WHERE i.account_key = $1 AND i.is_active
 `
 
 type FindInvitedAccountRow struct {
-	ID       uuid.UUID
-	Tier     InviteTier
-	OpensAt  *time.Time
-	ClosesAt *time.Time
-	Used     bool
+	ID   uuid.UUID
+	Tier InviteTier
+	Used bool
 }
 
 // Nama nonaktif dianggap tidak diundang. used = true kalau nama ini sudah dipakai registrasi yang belum batal.
-// Jadwal batch ikut dibaca, supaya cek buka dan tutup memakai baris yang sama di dalam kunci pendaftaran.
 func (q *Queries) FindInvitedAccount(ctx context.Context, accountKey string) (FindInvitedAccountRow, error) {
 	row := q.db.QueryRow(ctx, findInvitedAccount, accountKey)
 	var i FindInvitedAccountRow
-	err := row.Scan(
-		&i.ID,
-		&i.Tier,
-		&i.OpensAt,
-		&i.ClosesAt,
-		&i.Used,
-	)
+	err := row.Scan(&i.ID, &i.Tier, &i.Used)
 	return i, err
 }
 
 const getInvitedAccount = `-- name: GetInvitedAccount :one
-SELECT id, account_name, account_key, is_active, created_at, updated_at, tier, batch_id FROM invited_accounts WHERE id = $1
+SELECT id, account_name, account_key, is_active, created_at, updated_at, tier FROM invited_accounts WHERE id = $1
 `
 
 func (q *Queries) GetInvitedAccount(ctx context.Context, id uuid.UUID) (InvitedAccount, error) {
@@ -65,13 +53,12 @@ func (q *Queries) GetInvitedAccount(ctx context.Context, id uuid.UUID) (InvitedA
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
-		&i.BatchID,
 	)
 	return i, err
 }
 
 const getInvitedAccountByKey = `-- name: GetInvitedAccountByKey :one
-SELECT id, account_name, account_key, is_active, created_at, updated_at, tier, batch_id FROM invited_accounts WHERE account_key = $1
+SELECT id, account_name, account_key, is_active, created_at, updated_at, tier FROM invited_accounts WHERE account_key = $1
 `
 
 func (q *Queries) GetInvitedAccountByKey(ctx context.Context, accountKey string) (InvitedAccount, error) {
@@ -85,33 +72,26 @@ func (q *Queries) GetInvitedAccountByKey(ctx context.Context, accountKey string)
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
-		&i.BatchID,
 	)
 	return i, err
 }
 
 const insertInvitedAccount = `-- name: InsertInvitedAccount :one
-INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
-VALUES ($1, $2, $3, $4)
+INSERT INTO invited_accounts (account_name, account_key, tier)
+VALUES ($1, $2, $3)
 ON CONFLICT (account_key) DO NOTHING
-RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier, batch_id
+RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier
 `
 
 type InsertInvitedAccountParams struct {
 	AccountName string
 	AccountKey  string
 	Tier        InviteTier
-	BatchID     uuid.UUID
 }
 
 // Kalau nama yang sama masuk bersamaan dari jalur lain, baris kedua dilewati dan tidak ada baris yang kembali.
 func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAccountParams) (InvitedAccount, error) {
-	row := q.db.QueryRow(ctx, insertInvitedAccount,
-		arg.AccountName,
-		arg.AccountKey,
-		arg.Tier,
-		arg.BatchID,
-	)
+	row := q.db.QueryRow(ctx, insertInvitedAccount, arg.AccountName, arg.AccountKey, arg.Tier)
 	var i InvitedAccount
 	err := row.Scan(
 		&i.ID,
@@ -121,7 +101,6 @@ func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAcc
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
-		&i.BatchID,
 	)
 	return i, err
 }
@@ -133,11 +112,8 @@ SELECT
     i.tier,
     i.is_active,
     i.created_at,
-    i.batch_id,
-    b.name AS batch_name,
     COALESCE(r.code, '')::text AS registration_code
 FROM invited_accounts i
-JOIN invite_batches b ON b.id = i.batch_id
 LEFT JOIN registrations r ON r.invited_account_id = i.id AND r.status <> 'cancelled'
 ORDER BY i.tier, i.is_active DESC, i.account_key
 `
@@ -148,8 +124,6 @@ type ListInvitedAccountsRow struct {
 	Tier             InviteTier
 	IsActive         bool
 	CreatedAt        time.Time
-	BatchID          uuid.UUID
-	BatchName        string
 	RegistrationCode string
 }
 
@@ -170,8 +144,6 @@ func (q *Queries) ListInvitedAccounts(ctx context.Context) ([]ListInvitedAccount
 			&i.Tier,
 			&i.IsActive,
 			&i.CreatedAt,
-			&i.BatchID,
-			&i.BatchName,
 			&i.RegistrationCode,
 		); err != nil {
 			return nil, err
@@ -190,7 +162,7 @@ WHERE i.id = $2
   AND NOT EXISTS (
       SELECT 1 FROM registrations r WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
   )
-RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier, batch_id
+RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier
 `
 
 type MoveInvitedAccountParams struct {
@@ -211,38 +183,6 @@ func (q *Queries) MoveInvitedAccount(ctx context.Context, arg MoveInvitedAccount
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
-		&i.BatchID,
-	)
-	return i, err
-}
-
-const moveInvitedAccountBatch = `-- name: MoveInvitedAccountBatch :one
-UPDATE invited_accounts i SET batch_id = $1, updated_at = now()
-WHERE i.id = $2
-  AND NOT EXISTS (
-      SELECT 1 FROM registrations r WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
-  )
-RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier, batch_id
-`
-
-type MoveInvitedAccountBatchParams struct {
-	BatchID uuid.UUID
-	ID      uuid.UUID
-}
-
-// Sama seperti pindah tier: ditolak (tidak ada baris kembali) kalau nama sedang dipakai registrasi aktif.
-func (q *Queries) MoveInvitedAccountBatch(ctx context.Context, arg MoveInvitedAccountBatchParams) (InvitedAccount, error) {
-	row := q.db.QueryRow(ctx, moveInvitedAccountBatch, arg.BatchID, arg.ID)
-	var i InvitedAccount
-	err := row.Scan(
-		&i.ID,
-		&i.AccountName,
-		&i.AccountKey,
-		&i.IsActive,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.Tier,
-		&i.BatchID,
 	)
 	return i, err
 }
@@ -250,7 +190,7 @@ func (q *Queries) MoveInvitedAccountBatch(ctx context.Context, arg MoveInvitedAc
 const setInvitedAccountActive = `-- name: SetInvitedAccountActive :one
 UPDATE invited_accounts SET is_active = $1, updated_at = now()
 WHERE id = $2
-RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier, batch_id
+RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier
 `
 
 type SetInvitedAccountActiveParams struct {
@@ -269,7 +209,6 @@ func (q *Queries) SetInvitedAccountActive(ctx context.Context, arg SetInvitedAcc
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
-		&i.BatchID,
 	)
 	return i, err
 }

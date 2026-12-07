@@ -35,10 +35,6 @@ func splitFlag(args []string, name string) (rest []string, value string, err err
 // inviteCmd menangani "invite ..." dan juga "vip ..." (alias lama), yang memanggilnya dengan tier vip.
 func inviteCmd(ctx context.Context, svc *invite.Service, args []string, forced sqlc.InviteTier) error {
 	args, rawTier, err := splitFlag(args, "tier")
-	if err != nil {
-		return errUsage
-	}
-	args, batchName, err := splitFlag(args, "batch")
 	if err != nil || len(args) == 0 {
 		return errUsage
 	}
@@ -69,14 +65,7 @@ func inviteCmd(ctx context.Context, svc *invite.Service, args []string, forced s
 		if tier == "" {
 			return errors.New("sebutkan daftarnya: --tier regular atau --tier vip")
 		}
-		if batchName == "" {
-			return errors.New(`sebutkan batch-nya: --batch "Batch 1". Lihat daftarnya dengan: doomsday-admin batch list`)
-		}
-		batch, err := svc.BatchByName(ctx, batchName)
-		if err != nil {
-			return err
-		}
-		return inviteAdd(ctx, svc, tier, batch, args[1:])
+		return inviteAdd(ctx, svc, tier, args[1:])
 	case "on", "off":
 		if len(args) != 2 {
 			return errUsage
@@ -108,24 +97,6 @@ func inviteCmd(ctx context.Context, svc *invite.Service, args []string, forced s
 		}
 		fmt.Printf("%s sekarang di daftar %s.\n", acc.Name, invite.Label(acc.Tier))
 		return nil
-	case "move-batch":
-		if len(args) != 3 || forced != "" {
-			return errUsage
-		}
-		id, err := svc.ByName(ctx, args[1])
-		if err != nil {
-			return err
-		}
-		batch, err := svc.BatchByName(ctx, args[2])
-		if err != nil {
-			return err
-		}
-		acc, err := svc.MoveBatch(ctx, id, batch.ID)
-		if err != nil {
-			return err
-		}
-		fmt.Printf("%s sekarang di batch %s.\n", acc.Name, batch.Name)
-		return nil
 	default:
 		return errUsage
 	}
@@ -139,7 +110,7 @@ func inviteList(ctx context.Context, svc *invite.Service, tier sqlc.InviteTier) 
 	}
 	shown, active := 0, 0
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "nama akun\tdaftar\tbatch\tstatus\tdipakai")
+	fmt.Fprintln(w, "nama akun\tdaftar\tstatus\tdipakai")
 	for _, a := range accounts {
 		if tier != "" && a.Tier != tier {
 			continue
@@ -152,7 +123,7 @@ func inviteList(ctx context.Context, svc *invite.Service, tier sqlc.InviteTier) 
 		if used == "" {
 			used = "-"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", a.Name, invite.Label(a.Tier), a.BatchName, activeLabel(a.Active), used)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", a.Name, invite.Label(a.Tier), activeLabel(a.Active), used)
 	}
 	if err := w.Flush(); err != nil {
 		return err
@@ -161,12 +132,12 @@ func inviteList(ctx context.Context, svc *invite.Service, tier sqlc.InviteTier) 
 	return nil
 }
 
-func inviteAdd(ctx context.Context, svc *invite.Service, tier sqlc.InviteTier, batch sqlc.InviteBatch, names []string) error {
-	rep, err := svc.Add(ctx, tier, batch.ID, names)
+func inviteAdd(ctx context.Context, svc *invite.Service, tier sqlc.InviteTier, names []string) error {
+	rep, err := svc.Add(ctx, tier, names)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Daftar %s, batch %s.\n", invite.Label(tier), batch.Name)
+	fmt.Printf("Daftar %s.\n", invite.Label(tier))
 	printGroup("ditambah", rep.Added)
 	printGroup("diaktifkan lagi", rep.Reactivated)
 	printGroup("sudah ada", rep.Existing)

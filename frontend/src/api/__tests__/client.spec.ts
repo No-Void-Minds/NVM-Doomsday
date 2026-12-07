@@ -147,11 +147,11 @@ describe('kiriman JSON', () => {
 
   it('tambah nama mengirim tier', async () => {
     const fetch = respond(200, '{"added":[],"reactivated":[],"existing":[],"rejected":[]}')
-    await api.adminInviteAdd('regular', 'b1', ['budi'])
+    await api.adminInviteAdd('regular', ['budi'])
     expect(fetch).toHaveBeenCalledWith(
       '/api/admin/invites',
       expect.objectContaining({
-        body: JSON.stringify({ tier: 'regular', batch_id: 'b1', names: ['budi'] }),
+        body: JSON.stringify({ tier: 'regular', names: ['budi'] }),
       }),
     )
   })

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { APIRequestContext, Page } from '@playwright/test'
 
-import type { TestDb } from './db'
+import { TEST_BATCH, type TestDb } from './db'
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect } from './fixtures'
 import {
@@ -137,29 +137,29 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await expect(page.getByText('Nama akun ini belum ada di daftar undangan.')).toBeVisible()
   },
   // Pesan jadwal batch di kolom nama akun, dengan nama hari dan bulan terpanjang.
+  // Batch uji ditutup setelah halaman terbuka, jadi pesannya muncul di kolom nama akun.
   'batch-belum-buka': async ({ page, db }) => {
-    await db.addBatch('Gelombang 2', "'2099-09-30 21:30+07'", "'2099-10-31 21:30+07'")
-    await db.inviteTo('Gelombang 2', 'regular', 'budi_nanti')
     await openInvite(page)
+    await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
+    await db.addBatch('Gelombang 2', "'2099-09-30 21:30+07'", "'2099-10-31 21:30+07'")
+    await db.addNames('regular', 'budi_nanti')
     await submitAccount(page, 'budi_nanti', { invite: false })
-    await expect(page.getByText('Undangan kamu dibuka')).toBeVisible()
+    await expect(page.getByText('Konfirmasi dibuka lagi')).toBeVisible()
   },
   'batch-tutup': async ({ page, db }) => {
-    await db.addBatch('Lama', "'1999-12-01 10:00+07'", "'2000-09-30 10:05+07'")
-    await db.inviteTo('Lama', 'regular', 'budi_lama')
     await openInvite(page)
+    await db.setBatch(TEST_BATCH, "'1999-12-01 10:00+07'", "'2000-09-30 10:05+07'")
+    await db.addNames('regular', 'budi_lama')
     await submitAccount(page, 'budi_lama', { invite: false })
-    await expect(page.getByText('Batas konfirmasi undangan ini sudah lewat')).toBeVisible()
+    await expect(page.getByText('Batas konfirmasi sudah lewat')).toBeVisible()
   },
-  // Bagian Batch undangan dengan nama batch panjang dan form pindah batch yang terbuka.
+  // Bagian Batch undangan dengan nama batch panjang, dan daftar Regular dengan nama panjang.
   'admin-batch': async ({ page, db }) => {
     const long = 'Gelombang_kedua_untuk_nama_yang_cukup_panjang_xx'
     await db.addBatch(long, "now() - interval '1 day'", "now() + interval '30 days'")
-    await db.inviteTo(long, 'regular', 'nama_akun_regular_yang_cukup_panjang_untuk_layar')
+    await db.addNames('regular', 'nama_akun_regular_yang_cukup_panjang_untuk_layar')
     await loginAdmin(page)
-    const regular = page.getByRole('region', { name: 'Daftar Regular' })
-    await regular.getByRole('button', { name: /^Pindah batch/ }).click()
-    await expect(regular.getByRole('button', { name: /^Simpan batch/ })).toBeVisible()
+    await expect(page.locator(`li[data-batch="${long}"]`)).toBeVisible()
   },
   // Amplop tersegel dengan cap, teks keadaan, dan tombol lihat kartu (kecuali SEALED).
   'amplop-expired': async ({ page, db }) => {

@@ -27,6 +27,7 @@ var header = []string{
 	"Size",
 	"Nama akun",
 	"Waktu daftar (WIB)",
+	"Batch",
 }
 
 var statusLabel = map[sqlc.RegistrationStatus]string{
@@ -53,6 +54,8 @@ type Row struct {
 	Size         string
 	AccountName  string
 	RegisteredAt time.Time
+	// Nama batch saat mendaftar. Kosong untuk registrasi dari sebelum migrasi 0012.
+	Batch string
 }
 
 // FromDB mempertahankan urutan dari query ListExportRows: waktu daftar, pendaftar utama di atas tamunya.
@@ -70,6 +73,7 @@ func FromDB(rows []sqlc.ListExportRowsRow) []Row {
 			Size:         string(r.Size.ClothingSize),
 			AccountName:  r.AccountName,
 			RegisteredAt: r.CreatedAt,
+			Batch:        r.BatchName,
 		}
 		out = append(out, row)
 	}
@@ -107,6 +111,7 @@ func WriteCSV(w io.Writer, rows []Row) error {
 			r.Size,
 			safeCSVCell(r.AccountName),
 			r.registeredCell(),
+			safeCSVCell(r.Batch),
 		}
 		if err := cw.Write(record); err != nil {
 			return err
@@ -158,7 +163,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 		}
 		values := []any{
 			r.Code, r.Status, r.Type, r.Role,
-			r.PrimaryName, r.FullName, r.Email, r.Size, r.AccountName, r.registeredCell(),
+			r.PrimaryName, r.FullName, r.Email, r.Size, r.AccountName, r.registeredCell(), r.Batch,
 		}
 		if err := f.SetSheetRow(sheet, cell, &values); err != nil {
 			return err
@@ -171,7 +176,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 	}); err != nil {
 		return err
 	}
-	widths := []float64{18, 15, 9, 11, 26, 26, 30, 6, 20, 20}
+	widths := []float64{18, 15, 9, 11, 26, 26, 30, 6, 20, 20, 16}
 	for i, width := range widths {
 		col, err := excelize.ColumnNumberToName(i + 1)
 		if err != nil {
