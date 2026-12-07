@@ -34,10 +34,10 @@ const rows = computed(() => [
         height="526"
         class="mx-auto w-[78%]"
       />
-      <!-- Teks paling mencolok di kartu: kapital, DIN 700, lebih besar dari label baris. -->
+      <!-- Satu-satunya sorotan hijau di kartu. Hijau versi kertas, karena accent biasa hanya 2.57:1 di #dedede. -->
       <span
         lang="en"
-        class="mt-4 block text-center text-xl leading-tight font-bold tracking-wide uppercase sm:text-[1.375rem]"
+        class="caps-lg mx-auto mt-4 block max-w-[45ch] text-center text-xl leading-tight font-bold text-accent-on-paper sm:text-[1.375rem]"
       >
         Watch Party &amp; Fashion Showcase
       </span>
@@ -50,7 +50,8 @@ const rows = computed(() => [
         :key="row.label"
         class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4 border-y border-invite-forest py-3.5"
       >
-        <dt class="font-medium">{{ row.label }}</dt>
+        <!-- Tetap tabel label-nilai rata kiri: alamat dan jadwal panjang lebih mudah dibaca rata kiri. -->
+        <dt class="caps text-sm leading-6 font-bold">{{ row.label }}</dt>
         <dd class="min-w-0 break-words">
           <span v-if="row.value" class="text-card-value">{{ row.value }}</span>
           <span v-else lang="en" class="text-card-soon">SOON</span>

@@ -296,13 +296,14 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
       </template>
 
       <template v-else>
-        <div>
-          <h1 ref="heading" tabindex="-1" lang="en" class="text-[1.75rem] font-medium">
+        <div class="flex flex-col items-center text-center">
+          <h1 ref="heading" tabindex="-1" lang="en" class="caps-lg text-[1.75rem] font-medium">
             You're <em>Invited</em>
           </h1>
-          <p class="mt-2">
+          <!-- Maksimal 3 baris di 320px, jadi boleh kapital. Satu-satunya sorotan hijau di blok ini. -->
+          <p class="caps mt-3 max-w-[45ch] text-sm">
             Kamu diundang nonton bersama No Void Minds di pemutaran
-            <strong><em>AVENGERS: DOOMSDAY</em></strong
+            <strong class="text-accent"><em>AVENGERS: DOOMSDAY</em></strong
             >.
           </p>
         </div>

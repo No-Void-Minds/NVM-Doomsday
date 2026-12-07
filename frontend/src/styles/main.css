@@ -54,6 +54,28 @@
 /* Hero memudar ke transparan, bukan ke warna solid: latar halaman di bawahnya bergradasi ke hijau, dan warna
    video hasil kompresi tidak pernah persis sama dengan warna latar, jadi lapisan warna selalu menyisakan tepi.
    Dipakai juga oleh poster diam saat gerak dikurangi. */
+/* Gaya poster, sama dengan landing: kapital lewat CSS supaya teks sumber tetap. Di bawah 400px jarak huruf
+   dikurangi supaya kata panjang tidak mendorong baris keluar layar. */
+.caps {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.caps-lg {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 399.98px) {
+  .caps {
+    letter-spacing: 0.08em;
+  }
+
+  .caps-lg {
+    letter-spacing: 0.03em;
+  }
+}
+
 .hero-fade {
   -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);

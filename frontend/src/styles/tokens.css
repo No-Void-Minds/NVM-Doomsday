@@ -64,4 +64,10 @@
   --color-card-soon: #616161;
   /* Terjemahan surat: lebih redup dari tinta (#1a1c20) tapi tetap di atas 4.5:1 di kertas #dedede. */
   --color-letter-translation: #4f4f4f;
+
+  /* Satu sorotan hijau per blok, sama dengan landing. Di latar gelap: 5.41:1 di #0f1315, 5.77:1 di #08090b.
+     Di ujung gradasi #194137 hanya 3.28:1, jadi di sana wajib teks besar (24px, atau 18.66px tebal). */
+  --color-accent: #3a9d43;
+  /* Versi untuk kartu kertas #dedede, tempat #3a9d43 hanya 2.57:1. Nilai ini 4.85:1. */
+  --color-accent-on-paper: #256b2d;
 }
