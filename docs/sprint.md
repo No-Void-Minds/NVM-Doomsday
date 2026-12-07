@@ -878,16 +878,17 @@ Langkah deploy 0012:
 | Teks | Paragraf pembuka baru, kata "affiliator" dihapus dari teks pengunjung, FAQ "Siapa yang boleh daftar?" dan "Jam berapa harus datang?" (dari jadwal tukar tiket dan acara) |
 | Kartu acara | Logo, lalu "WATCH PARTY & FASHION SHOWCASE". Baris Lokasi, Alamat, Tanggal, Waktu (rentang), Jadwal Tukar Tiket. Studio tidak tampil. Sudut 20px di HP, 24px mulai 640px, juga kartu rundown dan kartu akses |
 | Formulir | Kalimat tamu VIP mengikuti `max_guests_vip` ("Kamu boleh membawa 1 tamu." atau "... sampai {n} tamu."), juga pesan error server. Catatan Regular di atas Data Kamu |
-| Rundown | Bagian baru dari `GET /api/rundown` dan `/api/event`. Kartu rundown selebar kolom halaman mulai 640px, supaya waktu di kiri dan kegiatan di kanan tidak sempit |
+| Rundown | Garis waktu dua baris (tukar tiket dan acara) dari `/api/event`, langsung di latar gelap: garis #a4a4a4, titik #e8ebef, waktu abu 4,55:1, kegiatan putih. `GET /api/rundown` sempat dibuat lalu dihapus, supaya jadwal batch tidak terlihat pengunjung |
+| Masa berlaku | Dari `closes_at` di `invite-status` saat `open`: di surat (Inggris dan terjemahan) dan di atas tombol Konfirmasi Kehadiran. Kata "batch" tidak muncul di teks pengunjung |
 | Kartu akses | Acara "Watch Party & Fashion Showcase", Jadwal "{tanggal}, {mulai} - {akhir} WIB" |
 | Migrasi 0013 | `event_config.show_until` timestamptz NULL dengan CHECK `show_until IS NULL OR (show_at IS NOT NULL AND show_until > show_at)`. Down menghapus kolom. CLI `event set show_until`, `-` mengosongkan. Mengosongkan `show_at` saat `show_until` terisi ditolak dengan pesan urutannya |
-| Landing | Rundown di atas Limited Release dengan 4 baris, sudut 1.25rem seperti kartu produk. Link TikTok Shop diterima di `shopee_url`, field `platform` opsional dicek cocok dengan host |
+| Landing | Rundown di posisi semula (setelah carousel, sebelum Retail Release) dengan 2 baris, sudut 1.25rem seperti kartu produk. Link TikTok Shop diterima di `shopee_url`, field `platform` opsional dicek cocok dengan host |
 
 Langkah deploy 0013:
 1. Backup database.
 2. `migrate up` sampai versi 13. Tidak ada data yang berubah.
 3. Isi `doomsday-admin event set show_until "2026-12-16 23:00"` dan jadwal tukar tiket kalau sudah pasti.
-4. Deploy backend dan frontend bersamaan. Frontend baru membaca `show_until` dan `/api/rundown`.
+4. Deploy backend dan frontend bersamaan. Frontend baru membaca `show_until`.
 5. Landing: deploy backend dan frontend landing, katalog baru dibaca saat start.
 6. Kalau perlu mundur: `migrate down 1`, lalu deploy versi sebelumnya.
 

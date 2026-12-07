@@ -57,8 +57,7 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
   },
   undangan: async ({ page, db }) => {
     // Alamat panjang tanpa banyak spasi menguji pembungkusan di 320px.
-    // Rundown terisi: batch selesai, batch uji sedang buka, tukar tiket, dan acara.
-    await db.addBatch('Batch 1', "'2000-01-03 00:00+07'", "'2000-01-04 23:59+07'")
+    // Rundown terisi: tukar tiket dan acara.
     await db.setEvent({
       show_at: '2026-12-18 19:00+07',
       show_until: '2026-12-18 23:00+07',

@@ -91,7 +91,9 @@ Tanpa kode, atau kode tidak dikenal: `closed` kalau `is_open` false, `open` kala
 
 ### Rundown di halaman undangan
 
-Bagian Rundown di bawah kartu acara dibentuk otomatis: setiap batch berjadwal lengkap ("Konfirmasi undangan {batch}, sampai {jam tutup}"), tukar tiket, dan acara, diurutkan waktu. Batch yang sudah lewat bertanda "Selesai", yang sedang buka bertanda "Sedang buka". Baris tanpa data tidak tampil, dan kalau semuanya kosong bagian Rundown tidak tampil. Data batch dari `GET /api/rundown` (`Cache-Control: public, max-age=60`): `{ batches: [{ name, opens_at, closes_at, state }] }`, tanpa `link_code` dan tanpa jumlah registrasi.
+Bagian Rundown di bawah kartu acara berupa garis waktu dua baris dari `/api/event`: tukar tiket (`exchange_at`, `exchange_until`) dan acara (`show_at`, `show_until`). Baris tanpa data tidak tampil, dan kalau keduanya kosong bagian Rundown tidak tampil.
+
+Pengunjung tidak melihat nama batch, jumlah batch, atau jadwal batch lain. Satu-satunya info waktu konfirmasi adalah masa berlaku undangan yang sedang dibuka, dari `closes_at` di `invite-status` (batch dari `?b=`, atau batch terbuka tanpa kode): di surat ("This invitation is valid until ..." dan terjemahannya) dan di atas tombol Konfirmasi Kehadiran ("Undangan ini berlaku sampai ..."). Saat state bukan `open` atau `closes_at` kosong, baris itu tidak tampil.
 
 Migrasi 0009 sengaja gagal kalau masih ada registrasi tanpa nama undangan (data uji dari sebelum daftar Regular ada), dan seluruh migrasi dibatalkan. Bersihkan data itu, lalu jalankan `migrate force 8` dan `migrate up` lagi.
 

@@ -153,34 +153,3 @@ export function formatScheduleWIB(startIso: string | null, untilIso: string | nu
   const range = formatTimeRangeWIB(startIso, untilIso)
   return range ? `${formatDateWIB(startIso)}, ${range}` : null
 }
-
-const dayName = new Intl.DateTimeFormat('id-ID', { timeZone: TIME_ZONE, weekday: 'long' })
-const dayMonth = new Intl.DateTimeFormat('id-ID', {
-  timeZone: TIME_ZONE,
-  day: 'numeric',
-  month: 'long',
-})
-const monthYear = new Intl.DateTimeFormat('id-ID', {
-  timeZone: TIME_ZONE,
-  month: 'long',
-  year: 'numeric',
-})
-
-// Rentang tanggal batch di rundown. Bulan dan tahun sama: "Senin - Selasa, 7 - 8 Desember 2026", seperti
-// rundown landing. Hari sama: satu tanggal. Selain itu kedua tanggal ditulis lengkap.
-export function formatDateSpanWIB(startIso: string, endIso: string): string | null {
-  const start = parse(startIso)
-  const end = parse(endIso)
-  if (!start || !end) {
-    return null
-  }
-  const [a, b] = [dateFormat.format(start), dateFormat.format(end)]
-  if (a === b) {
-    return a
-  }
-  if (monthYear.format(start) !== monthYear.format(end)) {
-    return `${a} - ${b}`
-  }
-  const day = (d: Date) => dayMonth.formatToParts(d).find((p) => p.type === 'day')?.value
-  return `${dayName.format(start)} - ${dayName.format(end)}, ${day(start)} - ${day(end)} ${monthYear.format(end)}`
-}

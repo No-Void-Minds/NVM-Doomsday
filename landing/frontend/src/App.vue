@@ -67,17 +67,6 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
       <p class="font-bold text-fg">THE FUTURE IS IN YOUR HANDS.</p>
     </div>
 
-    <!-- Rundown tepat setelah teks pembuka, sebelum produk. Kerangka seukuran panel selama katalog dimuat,
-         supaya produk di bawahnya tidak melompat. -->
-    <div class="mx-auto mt-12 max-w-[35rem] px-4">
-      <RundownPanel v-if="catalog" :items="catalog.rundown" />
-      <div
-        v-else-if="loading"
-        aria-hidden="true"
-        class="h-[24rem] animate-[pulse-soft_1.6s_ease-in-out_infinite] rounded-[1.25rem] bg-skeleton"
-      />
-    </div>
-
     <section id="produk" aria-labelledby="limited-title" class="mt-16 scroll-mt-6 px-4">
       <h2 id="limited-title" class="mb-8 flex justify-center">
         <AnimImage
@@ -130,6 +119,10 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
     </div>
 
     <template v-if="catalog">
+      <div class="mx-auto mt-12 max-w-[35rem] px-4">
+        <RundownPanel :items="catalog.rundown" />
+      </div>
+
       <div class="mt-16">
         <RetailReleases :products="retail" />
       </div>

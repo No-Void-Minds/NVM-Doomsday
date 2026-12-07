@@ -53,12 +53,12 @@ Rundown:
 
 ```json
 "rundown": [
-  { "time": "Senin - Selasa, 7 - 8 Desember 2026", "title": "Konfirmasi undangan Batch 1" },
+  { "time": "Rabu, 16 Desember 2026, 15.00 - 18.00 WIB", "title": "Tukar tiket dan ambil sample" },
   { "time": "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB", "title": "Watch Party & Fashion Showcase" }
 ]
 ```
 
-Panel Rundown tampil tepat setelah teks pembuka, di atas Limited Release. `time` boleh teks bebas dan
+Panel Rundown tampil setelah carousel photoshoot, sebelum Retail Release. `time` boleh teks bebas dan
 ditampilkan di atas `title`.
 
 Rundown kosong (`[]`) tampil sebagai "SOON".

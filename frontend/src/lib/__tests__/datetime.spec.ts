@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatExchangeWIB,
-  formatDateSpanWIB,
   formatScheduleWIB,
   formatTimeRangeWIB,
   formatSlashDateWIB,
@@ -98,18 +97,5 @@ describe('jadwal acara dan rundown', () => {
   it('tanggal dengan rentang jam', () => {
     expect(formatScheduleWIB(start, until)).toBe('Rabu, 16 Desember 2026, 18.00 - 23.00 WIB')
     expect(formatScheduleWIB(null, null)).toBeNull()
-  })
-
-  it('rentang tanggal batch', () => {
-    // 7 Desember 00.00 WIB sampai 8 Desember 23.59 WIB.
-    expect(formatDateSpanWIB('2026-12-06T17:00:00Z', '2026-12-08T16:59:00Z')).toBe(
-      'Senin - Selasa, 7 - 8 Desember 2026',
-    )
-    expect(formatDateSpanWIB('2026-12-07T02:00:00Z', '2026-12-07T10:00:00Z')).toBe(
-      'Senin, 7 Desember 2026',
-    )
-    expect(formatDateSpanWIB('2026-11-30T02:00:00Z', '2026-12-01T10:00:00Z')).toBe(
-      'Senin, 30 November 2026 - Selasa, 1 Desember 2026',
-    )
   })
 })

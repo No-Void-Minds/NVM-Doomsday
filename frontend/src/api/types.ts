@@ -89,14 +89,6 @@ export interface InviteStatus {
   closes_at: string | null
 }
 
-// Jadwal batch publik untuk bagian Rundown, tanpa link_code dan jumlah registrasi.
-export interface RundownBatch {
-  name: string
-  opens_at: string
-  closes_at: string
-  state: BatchState
-}
-
 export interface InviteBatch {
   id: string
   name: string

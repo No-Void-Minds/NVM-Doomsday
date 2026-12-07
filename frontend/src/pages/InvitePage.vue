@@ -9,6 +9,7 @@ import InviteOpening from '@/components/invite/InviteOpening.vue'
 import InviteStateNote from '@/components/invite/InviteStateNote.vue'
 import { useInviteStatus } from '@/composables/useInviteStatus'
 import { inviteStateText } from '@/lib/inviteStatus'
+import { formatDeadlineWIB } from '@/lib/datetime'
 import { useEvent } from '@/composables/useEvent'
 import { useRecipient } from '@/composables/useRecipient'
 import RegistrationForm from '@/components/invite/RegistrationForm.vue'
@@ -116,6 +117,14 @@ const pageState = computed(() =>
   eventState.value.kind === 'ready' && !eventState.value.event.is_open
     ? inviteStateText({ state: 'closed', opens_at: null, closes_at: null })
     : inviteStateText(inviteStatus.value),
+)
+
+// Batas berlaku undangan yang sedang dibuka, di atas tombol Konfirmasi Kehadiran. Tidak tampil kalau halaman
+// tertutup (pageState) atau status belum dimuat.
+const validUntil = computed(() =>
+  pageState.value === null && inviteStatus.value?.state === 'open'
+    ? formatDeadlineWIB(inviteStatus.value.closes_at)
+    : null,
 )
 
 // Lihat kartu dari undangan yang sudah tutup: langsung ke nama akun dan email, tanpa cek nama akun yang akan
@@ -322,7 +331,12 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
             class="flex flex-col items-center gap-4"
           >
             <InviteStateNote v-if="pageState" :text="pageState" @lookup="openLookup" />
-            <PillButton v-else @click="openForm">Konfirmasi Kehadiran</PillButton>
+            <template v-else>
+              <p v-if="validUntil" class="text-center text-sm">
+                Undangan ini berlaku sampai {{ validUntil }}.
+              </p>
+              <PillButton @click="openForm">Konfirmasi Kehadiran</PillButton>
+            </template>
           </div>
           <div v-else id="formulir" class="form-in">
             <RegistrationForm

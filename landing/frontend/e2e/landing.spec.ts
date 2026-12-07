@@ -23,19 +23,17 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(carousel(page)).toBeVisible()
   const rundown = page.getByRole('region', { name: 'Rundown' })
   await expect(rundown.getByRole('listitem')).toHaveText([
-    /Senin - Selasa, 7 - 8 Desember 2026\s*Konfirmasi undangan Batch 1/,
-    /Rabu - Kamis, 9 - 10 Desember 2026\s*Konfirmasi undangan Batch 2/,
     /Rabu, 16 Desember 2026, 15\.00 - 18\.00 WIB\s*Tukar tiket dan ambil sample/,
     /Rabu, 16 Desember 2026, 18\.00 - 23\.00 WIB\s*Watch Party & Fashion Showcase/,
   ])
-  // Rundown tepat setelah teks pembuka, di atas Limited Release.
-  const limited = page.getByRole('heading', { name: 'Our Limited Release' })
-  const intro = page.getByText('THE FUTURE IS IN YOUR HANDS.')
-  const [introBox, rundownBox, limitedBox] = await Promise.all(
-    [intro, rundown, limited].map((l) => l.boundingBox()),
+  // Posisi semula: setelah carousel photoshoot, sebelum Retail Release.
+  const [carouselBox, rundownBox, retailBox] = await Promise.all(
+    [carousel(page), rundown, page.getByRole('heading', { name: 'Our Retail Release' })].map((l) =>
+      l.boundingBox(),
+    ),
   )
-  expect(introBox!.y).toBeLessThan(rundownBox!.y)
-  expect(rundownBox!.y + rundownBox!.height).toBeLessThanOrEqual(limitedBox!.y)
+  expect(carouselBox!.y + carouselBox!.height).toBeLessThanOrEqual(rundownBox!.y)
+  expect(rundownBox!.y + rundownBox!.height).toBeLessThanOrEqual(retailBox!.y)
   // Hanya salinan pertama marquee yang terbaca, salinan kedua aria-hidden.
   await expect(
     page.getByRole('region', { name: 'Retail Release' }).getByRole('listitem'),

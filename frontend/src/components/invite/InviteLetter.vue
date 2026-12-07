@@ -2,7 +2,7 @@
 import { computed, useId, useTemplateRef } from 'vue'
 
 import LetterHeader from '@/components/invite/LetterHeader.vue'
-import { formatSlashDateWIB } from '@/lib/datetime'
+import { formatDeadlineWIB, formatEnglishWIB, formatSlashDateWIB } from '@/lib/datetime'
 
 const props = withDefaults(
   defineProps<{
@@ -12,14 +12,18 @@ const props = withDefaults(
     titleMode: 'hidden' | 'animate' | 'static'
     // Cap CONFIDENTIAL dicap terakhir. Bawaan hidden untuk salinan di dalam amplop.
     stampMode?: 'hidden' | 'animate' | 'static'
+    // Batas berlaku undangan yang sedang dibuka (closes_at saat open). Null: barisnya tidak tampil.
+    validUntil?: string | null
   }>(),
-  { stampMode: 'hidden' },
+  { stampMode: 'hidden', validUntil: null },
 )
 
 const TITLE = 'AVENGERS: DOOMSDAY'
 // Jeda antar huruf dan durasi per huruf, dipercepat dari Figma (295 ms dan 590 ms) supaya total sekitar 1 detik.
 const LETTER_STAGGER_MS = 40
 
+const validEn = computed(() => formatEnglishWIB(props.validUntil))
+const validId = computed(() => formatDeadlineWIB(props.validUntil))
 const fullDate = computed(() => formatSlashDateWIB(props.showAt) ?? 'TBA')
 const salutation = computed(() =>
   props.recipient ? `Dear Agent ${props.recipient}...` : 'Dear Special Agent(s)...',
@@ -87,6 +91,10 @@ defineExpose({ focus: () => root.value?.focus() })
             Your presence is <strong><em>required</em></strong>
           </p>
           <p lang="id" class="translation">Kehadiranmu sangat dibutuhkan.</p>
+          <template v-if="validEn && validId">
+            <p class="mt-2">This invitation is valid until {{ validEn }}.</p>
+            <p lang="id" class="translation">Undangan ini berlaku sampai {{ validId }}.</p>
+          </template>
         </div>
         <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. -->
         <p

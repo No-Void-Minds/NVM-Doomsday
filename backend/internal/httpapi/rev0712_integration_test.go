@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestEvent_ShowUntil(t *testing.T) {
@@ -32,42 +31,11 @@ func TestEvent_ShowUntil(t *testing.T) {
 	}
 }
 
-// Rundown publik: hanya batch berjadwal lengkap, urut jam buka, tanpa link_code dan jumlah registrasi.
-func TestRundown_HanyaFieldPublik(t *testing.T) {
+// Rundown di halaman undangan cukup dari /api/event, endpoint publik jadwal batch sudah dihapus.
+func TestRundown_EndpointDihapus(t *testing.T) {
 	a := newAPI(t)
-	a.setNow(batchOpens.Add(time.Hour))
-	later, laterClose := batchCloses.Add(24*time.Hour), batchCloses.Add(48*time.Hour)
-	past, pastClose := batchOpens.Add(-72*time.Hour), batchOpens.Add(-48*time.Hour)
-	// Dibuat tidak urut, supaya urutan dari jam buka yang teruji.
-	a.newBatch("Gelombang 2", &later, &laterClose)
-	a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
-	a.newBatch("Tanpa jadwal", nil, nil)
-	a.newBatch("Gelombang 0", &past, &pastClose)
-
-	w := a.send(http.MethodGet, "/api/rundown", nil)
-	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "public, max-age=60" {
-		t.Fatalf("rundown = %d %q", w.Code, w.Header().Get("Cache-Control"))
-	}
-	body := w.Body.String()
-	for _, secret := range []string{"link_code", "registrations", "attendees", `"id"`} {
-		if strings.Contains(body, secret) {
-			t.Errorf("rundown membocorkan %s: %s", secret, body)
-		}
-	}
-	got := decode[struct {
-		Batches []map[string]any `json:"batches"`
-	}](t, w)
-	want := [][2]string{{"Gelombang 0", "closed"}, {"Gelombang 1", "open"}, {"Gelombang 2", "not_open"}}
-	if len(got.Batches) != len(want) {
-		t.Fatalf("rundown = %s", body)
-	}
-	for i, b := range got.Batches {
-		if b["name"] != want[i][0] || b["state"] != want[i][1] || len(b) != 4 {
-			t.Errorf("baris %d = %v, mau %v", i, b, want[i])
-		}
-	}
-	if got.Batches[1]["opens_at"] != "2026-12-10T02:00:00Z" || got.Batches[1]["closes_at"] != "2026-12-14T16:59:00Z" {
-		t.Errorf("jadwal = %v", got.Batches[1])
+	if w := a.send(http.MethodGet, "/api/rundown", nil); w.Code != http.StatusNotFound {
+		t.Errorf("/api/rundown = %d %s", w.Code, w.Body)
 	}
 }
 

@@ -19,6 +19,8 @@ const emit = defineEmits<{ open: []; lookup: [] }>()
 
 // Undangan yang tidak terbuka: amplop tetap tersegel, dengan cap dan teks keadaannya.
 const sealed = computed(() => inviteStateText(props.status))
+// Masa berlaku di surat hanya untuk undangan yang sedang terbuka.
+const validUntil = computed(() => (props.status?.state === 'open' ? props.status.closes_at : null))
 const note = useTemplateRef<InstanceType<typeof InviteStateNote>>('note')
 
 // closed: amplop tertutup. unseal: segel terangkat. flap: tutup berputar terbuka. rise: surat naik.
@@ -340,6 +342,7 @@ function accept() {
                     :show-at="showAt"
                     :title-mode="phase !== 'done' ? 'hidden' : animated ? 'animate' : 'static'"
                     :stamp-mode="stamp"
+                    :valid-until="validUntil"
                   />
                 </div>
               </div>
@@ -436,6 +439,7 @@ function accept() {
           :show-at="showAt"
           title-mode="static"
           stamp-mode="static"
+          :valid-until="validUntil"
         />
         <button
           type="button"

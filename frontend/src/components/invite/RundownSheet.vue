@@ -1,97 +1,45 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed } from 'vue'
 
-import { api } from '@/api/client'
-import type { EventInfo, RundownBatch } from '@/api/types'
-import { formatDateSpanWIB, formatScheduleWIB, formatTimeWIB } from '@/lib/datetime'
+import type { EventInfo } from '@/api/types'
+import { formatScheduleWIB } from '@/lib/datetime'
 
 const props = defineProps<{ event: EventInfo }>()
 
-// Gagal dimuat cukup berarti baris batch tidak tampil. Jadwal acara tetap dari /api/event.
-const batches = shallowRef<RundownBatch[]>([])
-onMounted(async () => {
-  const res = await api.rundown()
-  if (res.ok) {
-    batches.value = res.data.batches
-  }
-})
-
-interface Row {
-  key: string
-  at: string
-  time: string
-  title: string
-  // Hanya batch: closed jadi "Selesai", open jadi "Sedang buka". Teks, bukan hanya warna.
-  state?: RundownBatch['state']
-}
-
-const rows = computed<Row[]>(() => {
-  const out: Row[] = batches.value.flatMap((b) => {
-    const time = formatDateSpanWIB(b.opens_at, b.closes_at)
-    return time
-      ? [
-          {
-            key: `batch-${b.name}`,
-            at: b.opens_at,
-            time,
-            title: `Konfirmasi undangan ${b.name}, sampai ${formatTimeWIB(b.closes_at)}`,
-            state: b.state,
-          },
-        ]
-      : []
-  })
-  const ev = props.event
-  const exchange = formatScheduleWIB(ev.exchange_at, ev.exchange_until)
-  if (exchange && ev.exchange_at) {
-    out.push({
+// Hanya jadwal acara. Jadwal konfirmasi tidak ditampilkan, supaya pengunjung tidak melihat batch lain.
+const rows = computed(() =>
+  [
+    {
       key: 'exchange',
-      at: ev.exchange_at,
-      time: exchange,
+      time: formatScheduleWIB(props.event.exchange_at, props.event.exchange_until),
       title: 'Tukar tiket dan ambil sample',
-    })
-  }
-  const show = formatScheduleWIB(ev.show_at, ev.show_until)
-  if (show && ev.show_at) {
-    out.push({ key: 'show', at: ev.show_at, time: show, title: 'Watch Party & Fashion Showcase' })
-  }
-  return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-})
+    },
+    {
+      key: 'show',
+      time: formatScheduleWIB(props.event.show_at, props.event.show_until),
+      title: 'Watch Party & Fashion Showcase',
+    },
+  ].filter((r) => r.time !== null),
+)
 </script>
 
 <template>
-  <section
-    v-if="rows.length > 0"
-    aria-labelledby="rundown-title"
-    class="mx-auto w-full max-w-[24.5rem] overflow-hidden rounded-card sm:max-w-none bg-letter-paper px-5 pt-6 pb-7 text-invite-forest shadow-paper sm:rounded-card-lg sm:px-7"
-  >
-    <h2 id="rundown-title" class="text-center text-xl font-bold tracking-wide uppercase">
-      Rundown
-    </h2>
-    <!-- Di HP waktu di atas kegiatan. Mulai 640px kartu selebar kolom halaman, waktu di kiri dan kegiatan di
-         kanan. -->
-    <ol class="mx-1 mt-5 flex flex-col gap-2.5">
+  <section v-if="rows.length > 0" aria-labelledby="rundown-title" class="flex flex-col gap-4">
+    <h2 id="rundown-title" lang="en" class="text-xl font-normal">Rundown</h2>
+    <!-- Garis waktu langsung di latar gelap, beda dari kartu acara. Garis #a4a4a4 dan titik #e8ebef di atas
+         3:1, teks abu 4.55:1, di ujung gradasi yang paling hijau. -->
+    <ol class="relative ml-1.5 flex flex-col gap-6 border-l border-invite-hint py-1">
       <li
         v-for="row in rows"
         :key="row.key"
-        :data-state="row.state"
-        class="grid gap-1 border-y border-invite-forest py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4"
+        class="relative grid gap-1 pl-6 sm:grid-cols-[17.5rem_minmax(0,1fr)] sm:gap-4"
       >
-        <p class="text-sm font-medium" :class="row.state === 'closed' && 'text-card-soon'">
-          {{ row.time }}
-        </p>
-        <p :class="row.state === 'closed' ? 'text-card-soon' : 'text-card-value'">
-          {{ row.title }}
-          <span
-            v-if="row.state === 'closed'"
-            class="ml-1 inline-block border border-card-soon px-1.5 text-xs font-medium tracking-wide uppercase"
-            >Selesai</span
-          >
-          <span
-            v-else-if="row.state === 'open'"
-            class="ml-1 inline-block bg-invite-forest px-1.5 text-xs font-medium tracking-wide text-letter-paper uppercase"
-            >Sedang buka</span
-          >
-        </p>
+        <span
+          aria-hidden="true"
+          class="absolute top-1.5 -left-[5px] size-[9px] rounded-full bg-fg"
+        />
+        <p class="text-sm text-invite-hint">{{ row.time }}</p>
+        <p class="text-fg">{{ row.title }}</p>
       </li>
     </ol>
   </section>

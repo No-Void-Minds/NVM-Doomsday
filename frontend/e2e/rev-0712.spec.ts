@@ -1,4 +1,3 @@
-import { TEST_BATCH } from './db'
 import { expect, test } from './fixtures'
 import {
   acceptButton,
@@ -40,8 +39,8 @@ test('surat: terjemahan Indonesia di bawah tiap paragraf, lang="id", di surat ke
     await expect(p).toHaveAttribute('lang', 'id')
     await expect(p).toHaveCSS('font-style', 'italic')
   }
-  // Kop, judul, dan cap tidak diterjemahkan.
-  await expect(dialog.locator('p[lang="id"]')).toHaveCount(3)
+  // Kop, judul, dan cap tidak diterjemahkan. Baris keempat: masa berlaku undangan.
+  await expect(dialog.locator('p[lang="id"]')).toHaveCount(4)
 })
 
 test('setelah Accept: h1 difokuskan tanpa garis fokus, tombol tetap punya focus-visible', async ({
@@ -114,72 +113,6 @@ test('kartu acara: waktu rentang dari show_at dan show_until', async ({ page, db
   await db.setEvent({ show_until: null, show_at: null })
   await page.reload()
   await expect(waktu).toHaveText('SOON')
-})
-
-test.describe('rundown', () => {
-  const rundown = (page: import('@playwright/test').Page) =>
-    page.getByRole('region', { name: 'Rundown' })
-
-  test('dari data: batch selesai, sedang buka, acara, urut waktu, di antara kartu acara dan tombol', async ({
-    page,
-    db,
-  }) => {
-    // Batch uji (bawaan reset) sedang buka: kemarin sampai 30 hari lagi.
-    await db.addBatch('Batch 1', "'2000-01-03 00:00+07'", "'2000-01-04 23:59+07'")
-    await db.addBatch('Batch 2', "'2099-12-01 09:00+07'", "'2099-12-02 21:30+07'")
-    await db.addBatch('Tanpa jadwal', null, null)
-    await db.setEvent({
-      exchange_at: '2098-12-16 15:00+07',
-      exchange_until: '2098-12-16 18:00+07',
-      show_at: '2098-12-16 18:00+07',
-      show_until: '2098-12-16 23:00+07',
-    })
-    await openInvite(page)
-    const items = rundown(page).getByRole('listitem')
-    await expect(items).toHaveText([
-      /Senin - Selasa, 3 - 4 Januari 2000\s*Konfirmasi undangan Batch 1, sampai 23\.59 WIB\s*Selesai/,
-      /Konfirmasi undangan Batch uji, sampai \d{2}\.\d{2} WIB\s*Sedang buka/,
-      /16 Desember 2098, 15\.00 - 18\.00 WIB\s*Tukar tiket dan ambil sample/,
-      /16 Desember 2098, 18\.00 - 23\.00 WIB\s*Watch Party & Fashion Showcase/,
-      /Konfirmasi undangan Batch 2, sampai 21\.30 WIB/,
-    ])
-    // Batch selesai redup dan bertanda teks, bukan hanya warna.
-    await expect(items.first()).toHaveAttribute('data-state', 'closed')
-    await expect(items.last()).not.toContainText(/Selesai|Sedang buka/)
-    await expect(rundown(page)).not.toContainText('Tanpa jadwal')
-
-    // Di bawah kartu acara dan di atas tombol Konfirmasi Kehadiran.
-    const [card, box, button] = await Promise.all([
-      page.locator('article').filter({ hasText: 'Jadwal Tukar Tiket' }).boundingBox(),
-      rundown(page).boundingBox(),
-      page.getByRole('button', { name: 'Konfirmasi Kehadiran' }).boundingBox(),
-    ])
-    expect(card!.y + card!.height).toBeLessThanOrEqual(box!.y)
-    expect(box!.y + box!.height).toBeLessThanOrEqual(button!.y)
-  })
-
-  test('semua kosong: bagian Rundown tidak tampil', async ({ page, db }) => {
-    await db.setBatch(TEST_BATCH, null, null)
-    const loaded = page.waitForResponse('**/api/rundown')
-    await openInvite(page)
-    await loaded
-    // Tanpa batch terbuka, tombol diganti catatan keadaan. Kartu acara tetap tampil.
-    await expect(page.getByText('Jadwal Tukar Tiket', { exact: true })).toBeVisible()
-    await expect(rundown(page)).toHaveCount(0)
-  })
-
-  test('endpoint publik tanpa link_code dan jumlah registrasi', async ({ request }) => {
-    const res = await request.get('/api/rundown')
-    expect(res.headers()['cache-control']).toBe('public, max-age=60')
-    const body = await res.text()
-    expect(body).not.toMatch(/link_code|registrations|attendees/)
-    expect(JSON.parse(body).batches[0]).toEqual({
-      name: TEST_BATCH,
-      opens_at: expect.any(String),
-      closes_at: expect.any(String),
-      state: 'open',
-    })
-  })
 })
 
 test('VIP dengan max 1 tamu: kalimat tanpa "sampai" di catatan dan bagian Tamu', async ({
