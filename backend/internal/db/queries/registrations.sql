@@ -7,7 +7,7 @@ SELECT * FROM registrations WHERE code = @code;
 -- name: FindActiveEmails :many
 -- Dipakai sebelum insert untuk menunjuk baris mana yang emailnya sudah terdaftar (FR-15).
 -- Index unik attendees_email_active_key tetap jadi penjaga terakhir.
-SELECT email FROM attendees WHERE is_active AND email = ANY(@emails::text[]);
+SELECT email::text AS email FROM attendees WHERE is_active AND email = ANY(@emails::text[]);
 
 -- name: InsertRegistration :one
 -- Tanpa batas kursi: registrasi baru selalu confirmed. Waktu memakai clock_timestamp(), bukan now(), supaya
@@ -17,7 +17,8 @@ VALUES (@code, @type, 'confirmed', @idempotency_key, @invited_account_id, @batch
 RETURNING *;
 
 -- name: InsertAttendee :exec
--- size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_size).
+-- size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_size). Email dan nama akun
+-- tamu NULL sejak migrasi 0014.
 INSERT INTO attendees (registration_id, role, position, full_name, email, account_name, size)
 VALUES (@registration_id, @role, @position, @full_name, @email, @account_name, sqlc.narg(size));
 
@@ -44,8 +45,9 @@ SELECT
     r.code,
     r.type,
     r.status,
-    p.account_name,
+    -- Pendaftar utama selalu punya nama akun (CHECK attendees_primary_email_account).
+    COALESCE(p.account_name, '')::text AS account_name,
     (SELECT array_agg(x.full_name ORDER BY x.position) FROM attendees x WHERE x.registration_id = r.id)::text[] AS names
 FROM attendees p
 JOIN registrations r ON r.id = p.registration_id
-WHERE p.email = @email AND p.position = 0 AND p.is_active AND r.status <> 'cancelled';
+WHERE p.email = @email::text AND p.position = 0 AND p.is_active AND r.status <> 'cancelled';

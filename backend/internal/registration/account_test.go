@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 // File yang sama dibaca Vitest untuk normalizeAccount, supaya cocok tidaknya nama VIP sama di kedua sisi.
@@ -33,23 +34,22 @@ func TestNormalizeAccount_KasusBersama(t *testing.T) {
 	}
 }
 
-// Setiap nama yang lolos ValidateAccount disimpan sebagai account_key. CHECK di migrasi 0004 menolak kunci
-// berawalan @ atau berspasi, jadi kunci yang melanggarnya membuat tambah nama VIP gagal di database.
+// Setiap nama yang lolos ValidateAccount disimpan sebagai account_key. CHECK migrasi 0016 hanya menerima kunci
+// huruf kecil tanpa spasi dan simbol, jadi kunci yang melanggarnya membuat tambah nama undangan gagal di database.
 func TestNormalizeAccount_KunciMemenuhiCheckDatabase(t *testing.T) {
-	inputs := []string{"budi", " @Budi ", "@@budi", "@ budi", "@ @budi", "@\t@budi", "@ @ budi", "budi@toko"}
+	inputs := []string{"budi", " @Budi ", "@ @ budi", "budi@toko", "NVM  Pixar", "AREZ_store°", "Toko 99 🔥"}
 	for _, in := range inputs {
 		name, errs := ValidateAccount(in)
 		if len(errs) > 0 {
+			t.Errorf("%q: %v", in, errs)
 			continue
 		}
 		key := NormalizeAccount(name)
 		switch {
 		case key == "":
 			t.Errorf("%q: kunci kosong padahal lolos validasi", in)
-		case strings.HasPrefix(key, "@"):
-			t.Errorf("%q: kunci %q diawali @, ditolak CHECK vip_accounts.account_key", in, key)
-		case key != strings.Trim(key, " "):
-			t.Errorf("%q: kunci %q berspasi di tepi", in, key)
+		case strings.ContainsFunc(key, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }):
+			t.Errorf("%q: kunci %q berisi selain huruf dan angka", in, key)
 		case key != strings.ToLower(key):
 			t.Errorf("%q: kunci %q belum huruf kecil", in, key)
 		}
@@ -66,10 +66,14 @@ func TestValidateAccount(t *testing.T) {
 	}{
 		{" budi ", "budi", ""},
 		{" @Budi ", "@Budi", ""},
+		// Nama tampilan disimpan seperti diketik tim: huruf besar dan spasi di tengah tidak diubah.
+		{" NVM  Pixar ", "NVM  Pixar", ""},
 		{"", "", "Nama akun wajib diisi."},
 		{"   ", "", "Nama akun wajib diisi."},
-		{"@", "@", "Nama akun wajib diisi."},
-		{"@@", "@@", "Nama akun wajib diisi."},
+		{"@", "@", MsgAccountNoKey},
+		{"@@", "@@", MsgAccountNoKey},
+		// Simbol atau emoji saja tidak punya kunci.
+		{"🔥 ✨ °", "🔥 ✨ °", MsgAccountNoKey},
 		{strings.Repeat("a", 50), strings.Repeat("a", 50), ""},
 		{strings.Repeat("a", 51), strings.Repeat("a", 51), "Nama akun maksimal 50 karakter."},
 		{"bu\u0007di", "bu\u0007di", "Nama akun berisi karakter yang tidak valid."},
@@ -88,5 +92,26 @@ func TestValidateAccount(t *testing.T) {
 		if len(errs) != 1 || errs[0].Field != "account_name" || errs[0].Message != c.wantMsg {
 			t.Errorf("%q: errs = %+v, mau %q", c.in, errs, c.wantMsg)
 		}
+	}
+}
+
+// Link profil diambil @username-nya, jadi link panjang tetap lolos batas 50 karakter dan kuncinya sama.
+func TestCleanAccount_LinkProfil(t *testing.T) {
+	link := "https://www.tiktok.com/@novoidmindspixar?is_from_webapp=1&sender_device=pc&lang=id"
+	if len(link) <= 50 {
+		t.Fatal("link uji harus lebih dari 50 karakter")
+	}
+	name, errs := ValidateAccount(link)
+	if len(errs) > 0 || name != "@novoidmindspixar" {
+		t.Errorf("ValidateAccount(link) = %q %v", name, errs)
+	}
+	for _, in := range []string{"@novoidmindspixar", "novoidmindspixar", "https://www.tiktok.com/@novoidmindspixar?lang=id"} {
+		if got := NormalizeAccount(in); got != "novoidmindspixar" {
+			t.Errorf("NormalizeAccount(%q) = %q", in, got)
+		}
+	}
+	// Nama profil biasa tidak diubah, termasuk huruf hias.
+	if got := CleanAccount("  𝘼𝙍𝙀𝙕 𝙨𝙩𝙤𝙧𝙚° "); got != "𝘼𝙍𝙀𝙕 𝙨𝙩𝙤𝙧𝙚°" {
+		t.Errorf("CleanAccount nama profil = %q", got)
 	}
 }

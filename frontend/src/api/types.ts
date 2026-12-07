@@ -34,8 +34,9 @@ export type ClothingSize = (typeof SIZES)[number]
 
 export interface AttendeeInput {
   full_name: string
-  email: string
-  account_name: string
+  // Hanya pendaftar utama. Tamu cukup nama lengkap.
+  email?: string
+  account_name?: string
   // Hanya pendaftar utama, untuk appreciation product saat tukar tiket. Tamu tidak mengirimnya.
   size?: string
 }

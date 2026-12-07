@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
+
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
 
 type summaryBody struct {
@@ -234,7 +236,7 @@ func TestAdminInvites_TambahDanTempel(t *testing.T) {
 	if strings.Join(rep.Added, ",") != "ujiregular1,@UjiRegular2,ujiregular3" || len(rep.Existing) != 0 || len(rep.Reactivated) != 0 {
 		t.Errorf("laporan = %+v", rep)
 	}
-	if len(rep.Rejected) != 2 || rep.Rejected[0].AccountName != "@" || rep.Rejected[0].Message != "Nama akun wajib diisi." ||
+	if len(rep.Rejected) != 2 || rep.Rejected[0].AccountName != "@" || rep.Rejected[0].Message != registration.MsgAccountNoKey ||
 		rep.Rejected[1].Message != "Nama akun maksimal 50 karakter." {
 		t.Errorf("ditolak = %+v", rep.Rejected)
 	}
@@ -302,6 +304,59 @@ func TestAdminInvites_BarisAnehTidakMenggagalkanTempelan(t *testing.T) {
 	}
 }
 
+// Nama tampilan TikTok: tampil seperti diketik tim, dicocokkan lewat kunci huruf dan angka saja.
+func TestAdminInvites_NamaTampilan(t *testing.T) {
+	a := newAPI(t)
+	a.login()
+	if rep := a.invite("vip", "NVM Pixar"); strings.Join(rep.Added, ",") != "NVM Pixar" {
+		t.Fatalf("tambah = %+v", rep)
+	}
+	if rep := a.invite("vip", " nvm   PIXAR "); strings.Join(rep.Existing, ",") != "NVM Pixar" || len(rep.Added) != 0 {
+		t.Errorf("nama sama beda spasi dan huruf = %+v", rep)
+	}
+	if a.inviteList().find("NVM Pixar") == nil {
+		t.Error("nama tidak tampil seperti diketik")
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM invited_accounts WHERE account_key = 'nvmpixar'`); n != 1 {
+		t.Errorf("%d kunci 'nvmpixar', mau 1", n)
+	}
+	a.ensureTestBatch()
+	w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "Nvm  pixar"})
+	if w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != "vip" {
+		t.Errorf("account-check = %d %s", w.Code, w.Body)
+	}
+	// CHECK migrasi 0016 menolak kunci berspasi atau bersimbol dari jalur lain.
+	if err := a.env.ExecErr(`UPDATE invited_accounts SET account_key = 'nvm pixar'`); err == nil ||
+		!strings.Contains(err.Error(), "invited_accounts_account_key_check") {
+		t.Errorf("kunci spasi ganda: %v", err)
+	}
+}
+
+// Nama berbeda dengan kunci sama ditolak dan nama yang bentrok disebut, baik dengan daftar maupun di tempelan.
+func TestAdminInvites_KunciBentrok(t *testing.T) {
+	a := newAPI(t)
+	a.login()
+	a.invite("vip", "AREZ  store°")
+	rep := a.invite("regular", "arez_store", "Toko 1", "TOKO_1")
+	if len(rep.Rejected) != 2 ||
+		rep.Rejected[0].AccountName != "arez_store" || !strings.Contains(rep.Rejected[0].Message, `"AREZ  store°"`) ||
+		rep.Rejected[1].AccountName != "TOKO_1" || !strings.Contains(rep.Rejected[1].Message, `"Toko 1"`) ||
+		strings.Join(rep.Added, ",") != "Toko 1" {
+		t.Errorf("laporan = %+v", rep)
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM invited_accounts`); n != 2 {
+		t.Errorf("%d nama tersimpan, mau 2", n)
+	}
+	// Semua bentuk penulisan cocok dengan nama yang sama saat cek nama akun.
+	a.ensureTestBatch()
+	for _, typed := range []string{"arez store", "AREZ_store", "𝓐𝓡𝓔𝓩 store", "🅰🆁🅴🆉 store", "ＡＲＥＺ store"} {
+		w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": typed})
+		if w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != "vip" {
+			t.Errorf("%q: account-check = %d %s", typed, w.Code, w.Body)
+		}
+	}
+}
+
 func TestAdminInvites_NonaktifkanDanAktifkanLagi(t *testing.T) {
 	a := newAPI(t)
 	a.login()
@@ -328,7 +383,7 @@ func TestAdminInvites_NonaktifkanDanAktifkanLagi(t *testing.T) {
 	}
 	// Nama nonaktif sama dengan tidak diundang.
 	e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "kosong"}), http.StatusNotFound, CodeNotInvited)
-	if e.Error.Message != "Nama akun ini belum ada di daftar undangan. Hubungi admin NVM." {
+	if e.Error.Message != registration.MsgNotInvited {
 		t.Errorf("pesan = %q", e.Error.Message)
 	}
 

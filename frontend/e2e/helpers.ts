@@ -31,7 +31,7 @@ export async function openInvite(page: Page, path = '/') {
 export const confirmButton = (page: Page) =>
   page.getByRole('button', { name: 'Konfirmasi Kehadiran' })
 export const accountField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Nama Akun', exact: true })
+  page.getByRole('textbox', { name: 'Nama akun TikTok', exact: true })
 
 // Hanya nama undangan yang bisa mendaftar. Nama yang belum ada di daftar mana pun dimasukkan ke daftar Regular,
 // supaya test yang tidak menguji daftar undangan tetap ringkas. Nama VIP disiapkan test dengan db.addVip lebih
@@ -62,8 +62,12 @@ export const guestGroup = (page: Page, n: number) =>
 
 export async function fillPerson(scope: Locator, p: Person) {
   await scope.getByRole('textbox', { name: 'Nama Lengkap', exact: true }).fill(p.name)
-  await scope.getByRole('textbox', { name: 'E-mail', exact: true }).fill(p.email)
-  const account = scope.getByRole('textbox', { name: 'Nama Akun', exact: true })
+  // Tamu hanya punya Nama Lengkap: E-mail dan Nama Akun diisi kalau kolomnya ada.
+  const email = scope.getByRole('textbox', { name: 'E-mail', exact: true })
+  if ((await email.count()) > 0) {
+    await email.fill(p.email)
+  }
+  const account = scope.getByRole('textbox', { name: 'Nama akun TikTok', exact: true })
   if (p.account !== undefined && (await account.count()) > 0) {
     await account.fill(p.account)
   }
@@ -164,6 +168,6 @@ export const sizeChartButton = (page: Page) => page.getByRole('button', { name: 
 export const sizeChartDialog = (page: Page) => page.getByRole('dialog', { name: 'Regular T-Shirt' })
 
 export const usernameHelpButton = (page: Page) =>
-  page.getByRole('button', { name: 'Di mana lihat username?' })
+  page.getByRole('button', { name: 'Di mana lihat nama akun TikTok?' })
 export const usernameHelpDialog = (page: Page) =>
-  page.getByRole('dialog', { name: 'Cara melihat username TikTok' })
+  page.getByRole('dialog', { name: 'Cara melihat nama akun TikTok' })

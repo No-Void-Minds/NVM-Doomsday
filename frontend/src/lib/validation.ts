@@ -12,11 +12,10 @@ const EMAIL = new RegExp(`^${ATOM}(\\.${ATOM})*@${ATOM}(\\.${ATOM})+$`)
 export type FieldErrors = Record<string, string>
 
 export function cleanAttendee(a: AttendeeInput): AttendeeInput {
-  const out: AttendeeInput = {
-    full_name: a.full_name.trim(),
-    email: a.email.trim().toLowerCase(),
-    account_name: a.account_name.trim(),
-  }
+  const out: AttendeeInput = { full_name: a.full_name.trim() }
+  // Tamu tidak punya email dan nama akun, jadi keduanya tidak ikut terkirim.
+  if (a.email !== undefined) out.email = a.email.trim().toLowerCase()
+  if (a.account_name !== undefined) out.account_name = a.account_name.trim()
   // Tamu tidak punya kolom size, jadi tidak ikut terkirim sama sekali.
   if (a.size !== undefined) out.size = a.size
   return out
@@ -62,27 +61,42 @@ export function emailProblem(email: string): string | null {
   return null
 }
 
-// Sama dengan NormalizeAccount di backend (internal/registration/account.go): bentuk inilah yang
-// dicocokkan dengan daftar VIP. \u0085 ditambahkan karena Go menganggapnya spasi, sedangkan \s di JavaScript tidak.
-export function normalizeAccount(value: string): string {
-  return value
-    .replace(/^[\s\u0085@]+/, '')
-    .replace(/[\s\u0085]+$/, '')
-    .toLowerCase()
+// Sama dengan NormalizeAccount di backend (internal/registration/account.go): huruf kotak dan bulat hitam ke
+// A sampai Z (NFKC tidak menguraikannya), NFKC, huruf kecil, lalu hanya huruf dan angka. Di frontend hanya untuk
+// pencarian dan cek kosong, kunci yang menentukan cocok tidaknya dihitung backend.
+const ENCLOSED = /[\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}]/gu
+
+// Sama dengan CleanAccount di backend: tepi dipangkas, link profil tiktok.com/@username diambil @username-nya.
+const PROFILE_LINK = /^(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\/@([^/?#\s]+)/i
+
+export function cleanAccount(value: string): string {
+  const s = value.trim()
+  const m = PROFILE_LINK.exec(s)
+  return m ? `@${m[1]}` : s
 }
 
-// Langkah pertama formulir. "@" saja lolos aturan teks biasa, tapi tidak bisa dicocokkan.
+export function normalizeAccount(value: string): string {
+  return cleanAccount(value)
+    .replace(ENCLOSED, (ch) => {
+      const cp = ch.codePointAt(0)!
+      return String.fromCharCode(65 + ((cp - 0x1f150) % 0x20))
+    })
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+export const MSG_ACCOUNT_NO_KEY =
+  'Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji.'
+
+// Langkah pertama formulir. Isian yang kuncinya kosong (simbol atau emoji saja) tidak bisa dicocokkan.
 export function validateAccount(raw: string): string | null {
-  const value = raw.trim()
+  const value = cleanAccount(raw)
   const msg = textProblem(value, 50, 'Nama akun')
   if (msg) {
     return msg
   }
-  return normalizeAccount(value) === '' ? 'Nama akun wajib diisi.' : null
-}
-
-function rowLabel(i: number): string {
-  return i === 0 ? 'data kamu' : `Tamu ${i}`
+  return normalizeAccount(value) === '' ? MSG_ACCOUNT_NO_KEY : null
 }
 
 export function validateRegistration(input: {
@@ -90,7 +104,6 @@ export function validateRegistration(input: {
   consent: boolean
 }): FieldErrors {
   const errors: FieldErrors = {}
-  const seen = new Map<string, number>()
 
   input.attendees.forEach((raw, i) => {
     const a = cleanAttendee(raw)
@@ -99,18 +112,13 @@ export function validateRegistration(input: {
     const nameMsg = textProblem(a.full_name, 100, 'Nama lengkap')
     if (nameMsg) errors[`${prefix}.full_name`] = nameMsg
 
-    const emailMsg = emailProblem(a.email)
-    const firstUse = seen.get(a.email)
-    if (emailMsg) {
-      errors[`${prefix}.email`] = emailMsg
-    } else if (firstUse !== undefined) {
-      errors[`${prefix}.email`] = `Email ini sudah dipakai di ${rowLabel(firstUse)}.`
-    } else {
-      seen.set(a.email, i)
+    // Sama dengan backend: tamu cukup nama lengkap, email dan nama akunnya tidak dicek.
+    if (i === 0) {
+      const emailMsg = emailProblem(a.email ?? '')
+      if (emailMsg) errors[`${prefix}.email`] = emailMsg
+      const accountMsg = textProblem(a.account_name ?? '', 50, 'Nama akun')
+      if (accountMsg) errors[`${prefix}.account_name`] = accountMsg
     }
-
-    const accountMsg = textProblem(a.account_name, 50, 'Nama akun')
-    if (accountMsg) errors[`${prefix}.account_name`] = accountMsg
 
     sizeProblems(a, i === 0, prefix, errors)
   })

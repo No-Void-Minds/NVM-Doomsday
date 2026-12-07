@@ -26,8 +26,9 @@ SELECT
     a.role,
     a.position,
     a.full_name,
-    a.email,
-    a.account_name,
+    -- Tamu tanpa email dan nama akun (sejak migrasi 0014): sel export kosong.
+    COALESCE(a.email, '')::text AS email,
+    COALESCE(a.account_name, '')::text AS account_name,
     a.size,
     p.full_name AS primary_name,
     -- Kosong untuk registrasi dari sebelum migrasi 0012.

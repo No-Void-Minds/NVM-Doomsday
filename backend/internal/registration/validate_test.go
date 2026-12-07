@@ -173,14 +173,14 @@ func TestValidate_PanjangDihitungPerKarakter(t *testing.T) {
 	}
 }
 
-// Nama akun pendaftar dicocokkan dengan daftar VIP, jadi "@" saja ditolak. Nama akun tamu tidak dicocokkan.
+// Nama akun pendaftar dicocokkan dengan daftar undangan, jadi "@" saja (kunci kosong) ditolak. Nama akun tamu tidak dicocokkan.
 func TestValidate_NamaAkunHanyaAt(t *testing.T) {
 	req := validRequest()
 	req.Attendees[0].AccountName = "@@"
 	req.Attendees = append(req.Attendees, AttendeeRequest{FullName: "Sari", Email: "sari@email.com", AccountName: "@"})
 	_, errs := Validate(req)
 	got := errorMap(errs)
-	if got["attendees[0].account_name"] != "Nama akun wajib diisi." {
+	if got["attendees[0].account_name"] != MsgAccountNoKey {
 		t.Errorf("pendaftar: %q", got["attendees[0].account_name"])
 	}
 	if _, ok := got["attendees[1].account_name"]; ok {
@@ -189,6 +189,13 @@ func TestValidate_NamaAkunHanyaAt(t *testing.T) {
 }
 
 func TestValidateAttendee(t *testing.T) {
+	// Tamu boleh tanpa email dan nama akun, pendaftar utama tidak.
+	if _, errs := ValidateAttendee(AttendeeRequest{FullName: "Sari"}, false); len(errs) > 0 {
+		t.Errorf("tamu tanpa email: %v", errs)
+	}
+	if _, errs := ValidateAttendee(AttendeeRequest{FullName: "Sari", Size: "M"}, true); len(errorMap(errs)) != 2 {
+		t.Errorf("pendaftar tanpa email dan nama akun: %v", errs)
+	}
 	out, errs := ValidateAttendee(AttendeeRequest{FullName: " Sari ", Email: "SARI@Email.com", AccountName: " sari "}, false)
 	if len(errs) > 0 {
 		t.Fatalf("errs = %v", errs)

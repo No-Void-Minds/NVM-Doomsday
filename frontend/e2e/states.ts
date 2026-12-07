@@ -101,7 +101,7 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
     await expect(page.getByText(/Ada \d+ isian yang perlu dicek\./)).toBeVisible()
   },
-  // Contoh username TikTok di 320px: gambar selebar dialog, isi digulir di dalam dialog.
+  // Contoh nama akun TikTok di 320px: gambar selebar dialog, isi digulir di dalam dialog.
   'username-tiktok': async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openInvite(page)
@@ -147,7 +147,9 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
   'nama-tidak-diundang': async ({ page }) => {
     await openInvite(page)
     await submitAccount(page, 'nama_yang_tidak_ada_di_daftar_undangan', { invite: false })
-    await expect(page.getByText('Nama akun ini belum ada di daftar undangan.')).toBeVisible()
+    await expect(
+      page.getByText('Nama akun belum ketemu di daftar undangan.', { exact: false }),
+    ).toBeVisible()
   },
   // Pesan jadwal batch di kolom nama akun, dengan nama hari dan bulan terpanjang.
   // Batch uji ditutup setelah halaman terbuka, jadi pesannya muncul di kolom nama akun.

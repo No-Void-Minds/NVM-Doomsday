@@ -147,8 +147,8 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 			Role:           role,
 			Position:       int16(i),
 			FullName:       a.FullName,
-			Email:          a.Email,
-			AccountName:    a.AccountName,
+			Email:          nullIfEmpty(a.Email),
+			AccountName:    nullIfEmpty(a.AccountName),
 			Size:           sizeParam(a.Size),
 		})
 		if isUniqueViolation(err, "attendees_email_active_key") {
@@ -192,9 +192,12 @@ func (s *Service) load(ctx context.Context, q *sqlc.Queries, reg sqlc.Registrati
 }
 
 func duplicateEmails(ctx context.Context, q *sqlc.Queries, attendees []Attendee) ([]FieldError, error) {
-	emails := make([]string, len(attendees))
-	for i, a := range attendees {
-		emails[i] = a.Email
+	// Tamu tidak punya email, jadi hanya email yang terisi yang dicek.
+	emails := make([]string, 0, len(attendees))
+	for _, a := range attendees {
+		if a.Email != "" {
+			emails = append(emails, a.Email)
+		}
 	}
 	taken, err := q.FindActiveEmails(ctx, emails)
 	if err != nil {
@@ -210,7 +213,7 @@ func duplicateEmails(ctx context.Context, q *sqlc.Queries, attendees []Attendee)
 	}
 	var fields []FieldError
 	for i, a := range attendees {
-		if _, ok := takenSet[a.Email]; ok {
+		if _, ok := takenSet[a.Email]; ok && a.Email != "" {
 			// Tidak menyebut siapa pemiliknya, hanya bahwa email itu sudah dipakai.
 			fields = append(fields, FieldError{
 				Field:   fmt.Sprintf("attendees[%d].email", i),
@@ -255,4 +258,19 @@ func GuestLimitText(n int) string {
 		return "Kamu boleh membawa 1 tamu."
 	}
 	return fmt.Sprintf("Kamu boleh membawa sampai %d tamu.", n)
+}
+
+// Email dan nama akun tamu disimpan NULL (migrasi 0014), bukan string kosong yang melanggar CHECK.
+func nullIfEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func valueOf(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

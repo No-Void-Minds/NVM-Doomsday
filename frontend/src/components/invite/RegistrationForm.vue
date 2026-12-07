@@ -16,6 +16,7 @@ import SizeChart from '@/components/invite/SizeChart.vue'
 import UsernameHelp from '@/components/invite/UsernameHelp.vue'
 import { formatDeadlineWIB } from '@/lib/datetime'
 import {
+  cleanAccount,
   cleanAttendee,
   emailProblem,
   validateAccount,
@@ -110,7 +111,7 @@ async function checkAccount() {
     return
   }
 
-  const name = accountInput.value.trim()
+  const name = cleanAccount(accountInput.value)
   checking.value = true
   accountError.value = null
   const res = await api.checkAccount(name)
@@ -178,7 +179,7 @@ async function findCard() {
 
   lookingUp.value = true
   lookupError.value = null
-  const res = await api.lookupRegistration(accountInput.value.trim(), email)
+  const res = await api.lookupRegistration(cleanAccount(accountInput.value), email)
   lookingUp.value = false
 
   if (res.ok) {
@@ -230,15 +231,12 @@ const people = computed<PersonDraft[]>(() =>
   type.value === 'vip' ? [primary, ...guests.value] : [primary],
 )
 
-// Nama akun pendaftar sudah dikunci di langkah pertama, jadi hanya tamu yang mengisinya di sini.
+// Nama akun pendaftar sudah dikunci di langkah pertama. Tamu cukup nama lengkap.
 const personFields = [
   { name: 'full_name', label: 'Nama Lengkap', autocomplete: 'name', max: 100 },
   { name: 'email', label: 'E-mail', autocomplete: 'email', max: 254 },
 ] as const
-const guestFields = [
-  ...personFields,
-  { name: 'account_name', label: 'Nama Akun', autocomplete: 'off', max: 50 },
-] as const
+const guestFields = [personFields[0]] as const
 
 function clearError(path: string) {
   if (path in errors.value) {
@@ -306,9 +304,7 @@ watch(
 
 function onSubmit() {
   const attendees: AttendeeInput[] = people.value.map(({ full_name, email, account_name }, i) =>
-    i === 0
-      ? { full_name, email, account_name, size: size.value }
-      : { full_name, email, account_name },
+    i === 0 ? { full_name, email, account_name, size: size.value } : { full_name },
   )
   errors.value = validateRegistration({ attendees, consent: consent.value })
 
@@ -349,11 +345,11 @@ function onSubmit() {
         <InviteField
           ref="accountField"
           v-model="accountInput"
-          label="Nama Akun"
-          hint="Pakai username TikTok kamu, persis seperti di profil. Tanda @ di depan boleh ditulis atau tidak."
+          label="Nama akun TikTok"
+          hint="Isi nama profil atau @username TikTok kamu."
           autocomplete="off"
-          :maxlength="50"
-          placeholder="@username"
+          :maxlength="200"
+          placeholder="Contoh: NVM Pixar"
           :error="accountError ?? undefined"
           :disabled="checking"
           @update:model-value="onAccountInput"
@@ -384,16 +380,16 @@ function onSubmit() {
         v-if="lookupOnly"
         ref="accountField"
         v-model="accountInput"
-        label="Nama Akun"
-        hint="Pakai username TikTok kamu, persis seperti di profil."
+        label="Nama akun TikTok"
+        hint="Isi nama profil atau @username TikTok kamu."
         autocomplete="off"
-        :maxlength="50"
-        placeholder="@username"
+        :maxlength="200"
+        placeholder="Contoh: NVM Pixar"
         :error="accountError ?? undefined"
         :disabled="lookingUp"
         @update:model-value="accountError = null"
       />
-      <LockedAccount v-else :name="accountInput.trim()" @change="changeAccount()" />
+      <LockedAccount v-else :name="cleanAccount(accountInput)" @change="changeAccount()" />
       <InviteField
         ref="lookupField"
         v-model="lookupEmail"
@@ -494,7 +490,7 @@ function onSubmit() {
             Tamu ({{ guests.length }} dari {{ maxGuests }})
           </h3>
           <p class="text-[13px] text-invite-hint">
-            {{ guestLimit }} Tamu cukup mengisi nama, email, dan nama akun.
+            {{ guestLimit }} Tamu cukup mengisi nama lengkap.
           </p>
           <p v-if="errors.attendees" class="text-sm text-error">{{ errors.attendees }}</p>
 
@@ -520,11 +516,10 @@ function onSubmit() {
               :ref="(el) => register(`attendees[${gi + 1}].${f.name}`, el)"
               v-model="guest[f.name]"
               :label="f.label"
-              :type="f.name === 'email' ? 'email' : 'text'"
-              :inputmode="f.name === 'email' ? 'email' : undefined"
+              type="text"
               autocomplete="off"
               :maxlength="f.max"
-              :placeholder="f.name === 'email' ? 'nama@email.com' : f.label"
+              :placeholder="f.label"
               :error="errors[`attendees[${gi + 1}].${f.name}`]"
               required
               @update:model-value="clearError(`attendees[${gi + 1}].${f.name}`)"

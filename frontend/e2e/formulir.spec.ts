@@ -25,7 +25,8 @@ import { BASE_URL } from './env'
 const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN =
   'Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar.'
-const NOT_INVITED = 'Nama akun ini belum ada di daftar undangan. Hubungi admin NVM.'
+const NOT_INVITED =
+  'Nama akun belum ketemu di daftar undangan. Kalau tadi kamu isi @username, coba isi nama profil kamu, atau sebaliknya. Masih belum bisa? Hubungi admin NVM.'
 const MSG_SIZE = 'Pilih size badan.'
 const SIZE_HINT = 'Untuk appreciation product yang akan kamu dapatkan saat penukaran tiket.'
 
@@ -91,7 +92,9 @@ test('validasi di browser: pesan per kolom, ringkasan, fokus ke kolom salah pert
   await expect(accountField(page)).toBeFocused()
 
   await submitAccount(page, '@@')
-  await expect(page.getByText('Nama akun wajib diisi.')).toBeVisible()
+  await expect(
+    page.getByText('Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji.'),
+  ).toBeVisible()
 
   await submitAccount(page, 'budi')
   await primaryGroup(page).getByRole('textbox', { name: 'E-mail' }).fill('budi@email')
@@ -118,13 +121,17 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
   await submitAccount(page, ' @vipku ')
   await expect(page.getByText(`${VIP_NOTE} Kamu boleh membawa sampai 3 tamu.`)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Tamu (0 dari 3)' })).toBeVisible()
+  await expect(
+    page.getByText('Kamu boleh membawa sampai 3 tamu. Tamu cukup mengisi nama lengkap.'),
+  ).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Alamat Pengiriman' })).toHaveCount(0)
 
   const add = addGuestButton(page)
   for (let n = 1; n <= 3; n++) {
     await add.click()
     await expect(guestGroup(page, n).getByRole('textbox', { name: 'Nama Lengkap' })).toBeFocused()
-    // Tamu cukup nama, email, dan nama akun.
+    // Tamu cukup nama lengkap: tanpa E-mail, Nama Akun, dan size.
+    await expect(guestGroup(page, n).getByRole('textbox')).toHaveCount(1)
     await expect(guestGroup(page, n).getByRole('radio')).toHaveCount(0)
   }
   // Tombol tambah hilang saat sudah maksimal.
@@ -154,7 +161,8 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
     await db.count(
       `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
        WHERE r.code = $1 AND r.type = 'vip' AND r.invited_account_id IS NOT NULL
-       AND ((a.position = 0 AND a.size = 'XXL') OR (a.position = 1 AND a.size IS NULL))`,
+       AND ((a.position = 0 AND a.size = 'XXL')
+         OR (a.position = 1 AND a.size IS NULL AND a.email IS NULL AND a.account_name IS NULL))`,
       [code],
     ),
   ).toBe(2)
@@ -408,42 +416,61 @@ test('Size chart di VIP hanya untuk pendaftar utama, tidak di tamu', async ({ pa
   await expect(sizeChartDialog(page)).toBeVisible()
 })
 
-test('contoh username TikTok di langkah 1: dua gambar, Escape dan Tutup mengembalikan fokus', async ({
+test('contoh nama akun TikTok di langkah 1: dua cara, gambar HP dan layar lebar, Escape dan Tutup mengembalikan fokus', async ({
   page,
 }) => {
   await openInvite(page)
   await confirmButton(page).click()
   await expect(accountField(page)).toHaveAccessibleDescription(
-    'Pakai username TikTok kamu, persis seperti di profil. Tanda @ di depan boleh ditulis atau tidak.',
+    'Isi nama profil atau @username TikTok kamu.',
   )
   const button = usernameHelpButton(page)
   const dialog = usernameHelpDialog(page)
   await button.click()
   await expect(dialog).toBeVisible()
+  // Nama profil di atas, @username di bawah.
   await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
-    '1. Di aplikasi TikTok',
-    '2. Di browser',
+    'Cara 1: Nama profil',
+    'Cara 2: @username',
   ])
   const images = dialog.getByRole('img')
   await expect(images).toHaveCount(2)
   await expect(images.first()).toHaveAccessibleName(
-    'Contoh profil TikTok NVM Pixar di aplikasi HP. Username @novoidmindspixar di bawah nama profil ditandai kotak merah.',
+    'Contoh profil TikTok, nama tampilan NVM Pixar dilingkari',
   )
-  await expect(images.last()).toHaveAccessibleName(
-    'Contoh profil TikTok NVM Pixar di browser. Username novoidmindspixar ditandai kotak merah di samping nama profil dan di alamat browser.',
+  await expect(images.first()).toHaveAttribute('src', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
+  await expect(images.last()).toHaveAttribute(
+    'src',
+    '/doomsday/invite/contoh-username-tiktok-hp.webp',
   )
-  await expect(images.first()).toHaveAttribute('width', '1080')
-  await expect(images.last()).toHaveAttribute('height', '540')
+  // Gambar layar lebar dipilih lewat <source> mulai 640px.
+  const sources = dialog.locator('picture source')
+  await expect(sources.first()).toHaveAttribute(
+    'srcset',
+    '/doomsday/invite/contoh-nama-tiktok.webp',
+  )
+  await expect(sources.last()).toHaveAttribute(
+    'srcset',
+    '/doomsday/invite/contoh-username-tiktok.webp',
+  )
+  await expect(sources.first()).toHaveAttribute('media', '(min-width: 640px)')
+  // Gambar benar-benar termuat, bukan link putus.
+  for (const img of await images.all()) {
+    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+  }
   // Tiap gambar bisa dibuka ukuran penuh di tab baru.
   const links = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' })
   await expect(links).toHaveCount(2)
-  await expect(links.first()).toHaveAttribute(
-    'href',
-    '/doomsday/invite/contoh-username-tiktok-hp.webp',
-  )
+  await expect(links.first()).toHaveAttribute('href', '/doomsday/invite/contoh-nama-tiktok.webp')
   await expect(links.first()).toHaveAttribute('target', '_blank')
   await expect(links.first()).toHaveAttribute('rel', 'noopener')
-  await expect(dialog).toContainText('Contoh: novoidmindspixar')
+  await expect(dialog).toContainText(
+    'Nama besar di profil kamu. Bisa disalin dari Edit profil > Nama. Simbol, emoji, dan spasi boleh tidak ditulis.',
+  )
+  await expect(dialog).toContainText(
+    'Tulisan setelah @ di bawah nama profil, juga ada di link profil tiktok.com/@username. Tanda @ boleh ditulis atau tidak.',
+  )
+  await expect(dialog).toContainText('Kalau cara 1 tidak ketemu, coba cara 2, atau sebaliknya.')
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

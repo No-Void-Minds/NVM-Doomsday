@@ -136,15 +136,31 @@ func TestRegistrasi_EmailUnik409(t *testing.T) {
 		t.Errorf("pesan kolom = %+v", e.Error.Fields)
 	}
 
-	// Email tamu yang sudah terdaftar ditunjuk di kolom tamu itu, dan tidak ada baris baru tersimpan.
-	a.addVip("vipsatu")
-	e = expectError(t, a.register(newReg(p("sari", "vipsatu"), person{FullName: "Tamu", Email: "BUDI@email.com", AccountName: "tamu"})),
-		http.StatusConflict, CodeDuplicateEmail)
-	if fieldMessage(e, "attendees[1].email") != "Email ini sudah terdaftar." || fieldMessage(e, "attendees[0].email") != "" {
-		t.Errorf("pesan kolom = %+v", e.Error.Fields)
-	}
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations`); n != 1 {
 		t.Errorf("%d registrasi tersimpan, mau 1", n)
+	}
+}
+
+// Tamu cukup nama lengkap (migrasi 0014). Email dan nama akun dari formulir lama diabaikan, jadi email tamu yang
+// sama dengan pendaftar lain tidak ditolak, dan tersimpan NULL.
+func TestRegistrasi_TamuHanyaNama(t *testing.T) {
+	a := newAPI(t)
+	a.mustRegister(person{FullName: "Budi", Email: "budi@email.com", AccountName: "budi"})
+	a.addVip("vipsatu")
+	if w := a.register(newReg(p("sari", "vipsatu"), person{FullName: " Tamu Satu "}, person{FullName: "Tamu Dua", Email: "BUDI@email.com", AccountName: "lama"})); w.Code != http.StatusCreated {
+		t.Fatalf("daftar = %d %s", w.Code, w.Body)
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE role = 'guest' AND email IS NULL AND account_name IS NULL`); n != 2 {
+		t.Errorf("%d tamu tanpa email dan nama akun, mau 2", n)
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE full_name = 'Tamu Satu'`); n != 1 {
+		t.Errorf("nama tamu tidak dipangkas")
+	}
+	expectError(t, a.register(newReg(p("tono", "vipsatu"), person{FullName: "  "})), http.StatusUnprocessableEntity, CodeValidation)
+	// Pendaftar utama tetap wajib email dan nama akun di database.
+	if err := a.env.ExecErr(`UPDATE attendees SET email = NULL WHERE role = 'primary'`); err == nil ||
+		!strings.Contains(err.Error(), "attendees_primary_email_account") {
+		t.Errorf("email pendaftar NULL: %v", err)
 	}
 }
 

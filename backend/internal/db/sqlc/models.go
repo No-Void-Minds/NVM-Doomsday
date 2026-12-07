@@ -232,8 +232,8 @@ type Attendee struct {
 	Role           AttendeeRole
 	Position       int16
 	FullName       string
-	Email          string
-	AccountName    string
+	Email          *string
+	AccountName    *string
 	IsActive       bool
 	CreatedAt      time.Time
 	Size           NullClothingSize

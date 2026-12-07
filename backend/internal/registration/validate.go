@@ -86,26 +86,25 @@ func Validate(req Request) (Input, []FieldError) {
 		return Input{}, errs
 	}
 
-	seen := make(map[string]int, n)
 	for i, a := range req.Attendees {
 		prefix := fmt.Sprintf("attendees[%d]", i)
 		name := strings.TrimSpace(a.FullName)
-		email := strings.ToLower(strings.TrimSpace(a.Email))
-		account := strings.TrimSpace(a.AccountName)
-
 		checkText(name, 100, prefix+".full_name", "Nama lengkap", add)
-		checkText(account, 50, prefix+".account_name", "Nama akun", add)
-		// Nama akun pendaftar dicocokkan dengan daftar VIP, jadi kuncinya tidak boleh kosong.
-		if i == 0 && account != "" && NormalizeAccount(account) == "" {
-			add(prefix+".account_name", "Nama akun wajib diisi.")
-		}
 
-		if msg := emailProblem(email); msg != "" {
-			add(prefix+".email", msg)
-		} else if first, dup := seen[email]; dup {
-			add(prefix+".email", fmt.Sprintf("Email ini sudah dipakai di %s.", rowLabel(first)))
-		} else {
-			seen[email] = i
+		// Tamu cukup nama lengkap. Email dan nama akun tamu diabaikan, termasuk dari formulir versi lama
+		// yang masih terbuka di browser, dan disimpan NULL.
+		var email, account string
+		if i == 0 {
+			email = strings.ToLower(strings.TrimSpace(a.Email))
+			account = CleanAccount(a.AccountName)
+			checkText(account, 50, prefix+".account_name", "Nama akun", add)
+			// Nama akun pendaftar dicocokkan dengan daftar VIP, jadi kuncinya tidak boleh kosong.
+			if account != "" && NormalizeAccount(account) == "" {
+				add(prefix+".account_name", MsgAccountNoKey)
+			}
+			if msg := emailProblem(email); msg != "" {
+				add(prefix+".email", msg)
+			}
 		}
 
 		in.Attendees = append(in.Attendees, Attendee{
@@ -173,13 +172,6 @@ func emailProblem(email string) string {
 	return ""
 }
 
-func rowLabel(i int) string {
-	if i == 0 {
-		return "data kamu"
-	}
-	return fmt.Sprintf("Tamu %d", i)
-}
-
 // ValidateAttendee memakai aturan yang sama dengan formulir, untuk jalur lain seperti CLI admin.
 // primary menentukan apakah size wajib (pendaftar utama) atau dilarang (tamu).
 func ValidateAttendee(a AttendeeRequest, primary bool) (Attendee, []FieldError) {
@@ -191,12 +183,17 @@ func ValidateAttendee(a AttendeeRequest, primary bool) (Attendee, []FieldError) 
 	out := Attendee{
 		FullName:    strings.TrimSpace(a.FullName),
 		Email:       strings.ToLower(strings.TrimSpace(a.Email)),
-		AccountName: strings.TrimSpace(a.AccountName),
+		AccountName: CleanAccount(a.AccountName),
 	}
 	checkText(out.FullName, 100, "full_name", "Nama lengkap", add)
-	checkText(out.AccountName, 50, "account_name", "Nama akun", add)
-	if msg := emailProblem(out.Email); msg != "" {
-		add("email", msg)
+	// Tamu boleh tanpa email dan nama akun. Kalau admin mengisinya lewat CLI, formatnya tetap dicek.
+	if primary || out.AccountName != "" {
+		checkText(out.AccountName, 50, "account_name", "Nama akun", add)
+	}
+	if primary || out.Email != "" {
+		if msg := emailProblem(out.Email); msg != "" {
+			add("email", msg)
+		}
 	}
 	out.Size = checkSize(a, primary, "", add)
 	return out, errs

@@ -238,7 +238,7 @@ func TestPendaftaran_422TanpaDatabase(t *testing.T) {
 	}
 
 	w = do(r, http.MethodPost, "/api/account-check", "application/json", `{"account_name":"@@"}`)
-	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "Nama akun wajib diisi.") {
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "Nama akun harus berisi huruf atau angka") {
 		t.Errorf("account-check @@ = %d %s", w.Code, w.Body)
 	}
 }

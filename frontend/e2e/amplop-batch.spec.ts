@@ -71,7 +71,7 @@ test('link batch lewat: cap EXPIRED, amplop tidak bisa diklik atau difokus, liha
 
   // Langsung ke nama akun dan email, tanpa cek nama akun yang menolak batch tutup.
   await expect(page.getByRole('heading', { name: 'Lihat Kartu Saya' })).toBeVisible()
-  const account = page.getByRole('textbox', { name: 'Nama Akun', exact: true })
+  const account = page.getByRole('textbox', { name: 'Nama akun TikTok', exact: true })
   await expect(account).toBeFocused()
   await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
   await expect(page.getByText('Nama akun wajib diisi.')).toBeVisible()

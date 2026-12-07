@@ -19,9 +19,6 @@ defineEmits<{ change: [] }>()
         Ganti Nama Akun
       </button>
     </div>
-    <p class="text-[13px] text-invite-hint">
-      Pakai username TikTok kamu, persis seperti di profil. Tanda @ di depan boleh ditulis atau
-      tidak.
-    </p>
+    <p class="text-[13px] text-invite-hint">Isi nama profil atau @username TikTok kamu.</p>
   </div>
 </template>

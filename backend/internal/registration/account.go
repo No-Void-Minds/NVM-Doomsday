@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/text/unicode/norm"
 	"unicode"
 )
 
@@ -18,20 +20,55 @@ var ErrAccountTaken = errors.New("nama akun sudah dipakai")
 // ErrNotInvited: nama akun tidak ada di daftar Regular maupun VIP, atau sudah dinonaktifkan.
 var ErrNotInvited = errors.New("nama akun tidak ada di daftar undangan")
 
-const MsgNotInvited = "Nama akun ini belum ada di daftar undangan. Hubungi admin NVM."
+// Daftar tim campuran @username dan nama profil, jadi pendaftar diarahkan mencoba bentuk lainnya. Pesan sama untuk
+// semua yang tidak cocok, supaya tidak membocorkan ada tidaknya nama yang mirip.
+const MsgNotInvited = "Nama akun belum ketemu di daftar undangan. Kalau tadi kamu isi @username, coba isi nama profil kamu, atau sebaliknya. Masih belum bisa? Hubungi admin NVM."
 
 // Dipakai API dan frontend. Pemilik akun bisa melihat kartunya lagi lewat /api/registrations/lookup.
 const MsgAccountTaken = "Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar."
 
-// NormalizeAccount menghasilkan kunci pencocokan daftar undangan. Harus selaras dengan CHECK
-// vip_accounts.account_key di migrasi 0004 dan normalizeAccount di frontend.
-// "@" dan spasi di depan dibuang bersamaan, supaya "@ @budi" tidak menyisakan "@budi" yang ditolak CHECK.
-// BOM ikut dibuang karena sering terbawa dari file CSV, dan trim() di JavaScript juga membuangnya.
+// NormalizeAccount menghasilkan kunci pencocokan daftar undangan dari nama tampilan TikTok ("AREZ  store°"):
+// huruf kotak dan bulat hitam dipetakan ke A sampai Z, lalu Unicode NFKC (huruf gaya seperti 𝓐 dan huruf lebar
+// seperti Ａ jadi huruf biasa), huruf kecil, dan semua yang bukan huruf atau angka dibuang (spasi, _, ., °,
+// emoji, simbol, juga @ dari masa @username). Harus selaras dengan migrasi 0016 dan normalizeAccount di frontend.
 func NormalizeAccount(s string) string {
-	s = strings.TrimLeftFunc(s, func(r rune) bool { return r == '@' || r == '\ufeff' || unicode.IsSpace(r) })
-	s = strings.TrimRightFunc(s, func(r rune) bool { return r == '\ufeff' || unicode.IsSpace(r) })
-	return strings.ToLower(s)
+	s = strings.Map(enclosedToASCII, CleanAccount(s))
+	s = strings.ToLower(norm.NFKC.String(s))
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			return r
+		}
+		return -1
+	}, s)
 }
+
+// NFKC tidak menguraikan huruf kotak dan bulat hitam (U+1F150 sampai U+1F169, U+1F170 sampai U+1F189).
+func enclosedToASCII(r rune) rune {
+	switch {
+	case r >= 0x1F150 && r <= 0x1F169:
+		return 'A' + r - 0x1F150
+	case r >= 0x1F170 && r <= 0x1F189:
+		return 'A' + r - 0x1F170
+	}
+	return r
+}
+
+// Link profil yang ditempel, dengan atau tanpa https, www, dan query: tiktok.com/@username?lang=id.
+var profileLink = regexp.MustCompile(`(?i)^(?:https?://)?(?:www\.|m\.)?tiktok\.com/@([^/?#\s]+)`)
+
+// CleanAccount merapikan isian sebelum disimpan dan dinormalisasi: spasi di tepi dipangkas, dan link profil
+// TikTok diambil bagian @username-nya saja. "@" di depan tetap disimpan supaya nama tampil seperti diketik,
+// tapi tidak ikut kunci karena NormalizeAccount hanya menyisakan huruf dan angka.
+func CleanAccount(s string) string {
+	s = strings.TrimSpace(s)
+	if m := profileLink.FindStringSubmatch(s); m != nil {
+		return "@" + m[1]
+	}
+	return s
+}
+
+// MsgAccountNoKey: nama yang isinya hanya simbol atau emoji tidak punya kunci untuk dicocokkan.
+const MsgAccountNoKey = "Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji."
 
 // ValidateAccount untuk langkah pertama formulir: aturan yang sama dengan kolom nama akun pendaftar.
 func ValidateAccount(raw string) (string, []FieldError) {
@@ -40,11 +77,11 @@ func ValidateAccount(raw string) (string, []FieldError) {
 		errs = append(errs, FieldError{Field: field, Message: msg})
 	}
 
-	account := strings.TrimSpace(raw)
+	account := CleanAccount(raw)
 	checkText(account, 50, "account_name", "Nama akun", add)
-	// "@" saja lolos checkText, tapi kuncinya kosong dan tidak bisa dicocokkan.
+	// Simbol atau emoji saja lolos checkText, tapi kuncinya kosong dan tidak bisa dicocokkan.
 	if len(errs) == 0 && NormalizeAccount(account) == "" {
-		add("account_name", "Nama akun wajib diisi.")
+		add("account_name", MsgAccountNoKey)
 	}
 	return account, errs
 }

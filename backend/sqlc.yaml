@@ -32,3 +32,9 @@ sql:
             go_type:
               type: string
               pointer: true
+          # Email dan nama akun tamu boleh NULL sejak migrasi 0014.
+          - db_type: pg_catalog.varchar
+            nullable: true
+            go_type:
+              type: string
+              pointer: true

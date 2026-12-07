@@ -138,8 +138,8 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 
 	before := Attendee{
 		FullName:    current.FullName,
-		Email:       current.Email,
-		AccountName: current.AccountName,
+		Email:       valueOf(current.Email),
+		AccountName: valueOf(current.AccountName),
 		Size:        string(current.Size.ClothingSize),
 	}
 	req := AttendeeRequest(before)
@@ -170,8 +170,8 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 
 	_, err = q.UpdateAttendee(ctx, sqlc.UpdateAttendeeParams{
 		FullName:    after.FullName,
-		Email:       after.Email,
-		AccountName: after.AccountName,
+		Email:       nullIfEmpty(after.Email),
+		AccountName: nullIfEmpty(after.AccountName),
 		Size:        sizeParam(after.Size),
 		Code:        code,
 		Position:    int16(position),

@@ -4,22 +4,22 @@ import { useTemplateRef } from 'vue'
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const opener = useTemplateRef<HTMLButtonElement>('opener')
 
-const examples = [
+// Daftar undangan berisi campuran nama profil dan @username, jadi dua-duanya dijelaskan. Tiap cara punya gambar
+// HP dan gambar layar lebar, dipilih browser lewat <picture> mulai lebar 640px.
+const ways = [
   {
-    title: 'Di aplikasi TikTok',
-    src: '/doomsday/invite/contoh-username-tiktok-hp.webp',
-    width: 1080,
-    height: 350,
-    alt: 'Contoh profil TikTok NVM Pixar di aplikasi HP. Username @novoidmindspixar di bawah nama profil ditandai kotak merah.',
-    text: 'Buka profilmu. Username ada di bawah nama, diawali tanda @.',
+    title: 'Nama profil',
+    narrow: { src: '/doomsday/invite/contoh-nama-tiktok-hp.webp', width: 540, height: 369 },
+    wide: { src: '/doomsday/invite/contoh-nama-tiktok.webp', width: 700, height: 278 },
+    alt: 'Contoh profil TikTok, nama tampilan NVM Pixar dilingkari',
+    text: 'Nama besar di profil kamu. Bisa disalin dari Edit profil > Nama. Simbol, emoji, dan spasi boleh tidak ditulis.',
   },
   {
-    title: 'Di browser',
-    src: '/doomsday/invite/contoh-username-tiktok.webp',
-    width: 1854,
-    height: 540,
-    alt: 'Contoh profil TikTok NVM Pixar di browser. Username novoidmindspixar ditandai kotak merah di samping nama profil dan di alamat browser.',
-    text: 'Username ada di samping nama profil, atau di alamat browser setelah tanda @.',
+    title: '@username',
+    narrow: { src: '/doomsday/invite/contoh-username-tiktok-hp.webp', width: 1080, height: 350 },
+    wide: { src: '/doomsday/invite/contoh-username-tiktok.webp', width: 1854, height: 540 },
+    alt: 'Contoh profil TikTok, @username novoidmindspixar ditandai kotak merah',
+    text: 'Tulisan setelah @ di bawah nama profil, juga ada di link profil tiktok.com/@username. Tanda @ boleh ditulis atau tidak.',
   },
 ]
 </script>
@@ -31,7 +31,7 @@ const examples = [
     class="flex min-h-11 items-center self-start text-sm underline underline-offset-4 hover:text-invite-hint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
     @click="dialog?.showModal()"
   >
-    Di mana lihat username?
+    Di mana lihat nama akun TikTok?
   </button>
 
   <!-- Pola sama dengan dialog Size chart: showModal mengunci fokus dan Escape menutup, fokus kembali ke tombol
@@ -60,31 +60,39 @@ const examples = [
       </button>
 
       <h2 id="username-help-title" class="pr-10 text-2xl font-medium">
-        Cara melihat username TikTok
+        Cara melihat nama akun TikTok
       </h2>
 
-      <section v-for="(ex, i) in examples" :key="ex.src" class="mt-5">
-        <h3 class="font-medium">{{ i + 1 }}. {{ ex.title }}</h3>
-        <!-- Link ke file gambarnya supaya bisa dibuka ukuran penuh dan di-zoom di HP. -->
+      <section v-for="(way, i) in ways" :key="way.title" class="mt-5">
+        <h3 class="font-medium">Cara {{ i + 1 }}: {{ way.title }}</h3>
+        <!-- Link ke gambar layar lebar supaya bisa dibuka ukuran penuh dan di-zoom di HP. -->
         <a
-          :href="ex.src"
+          :href="way.wide.src"
           target="_blank"
           rel="noopener"
           aria-label="Buka gambar contoh ukuran penuh"
           class="mt-2 block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-invite-forest"
         >
-          <img
-            :src="ex.src"
-            :alt="ex.alt"
-            :width="ex.width"
-            :height="ex.height"
-            class="h-auto w-full rounded-lg"
-          />
+          <picture>
+            <source
+              media="(min-width: 640px)"
+              :srcset="way.wide.src"
+              :width="way.wide.width"
+              :height="way.wide.height"
+            />
+            <img
+              :src="way.narrow.src"
+              :alt="way.alt"
+              :width="way.narrow.width"
+              :height="way.narrow.height"
+              class="h-auto w-full rounded-lg"
+            />
+          </picture>
         </a>
-        <p class="mt-2 text-sm">{{ ex.text }}</p>
+        <p class="mt-2 text-sm">{{ way.text }}</p>
       </section>
 
-      <p class="mt-5 text-sm">Contoh: <span class="font-medium">novoidmindspixar</span></p>
+      <p class="mt-5 text-sm">Kalau cara 1 tidak ketemu, coba cara 2, atau sebaliknya.</p>
     </div>
     <div class="flex justify-center py-5">
       <button

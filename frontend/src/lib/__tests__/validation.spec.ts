@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 import type { AttendeeInput } from '@/api/types'
 import {
   cleanAttendee,
+  MSG_ACCOUNT_NO_KEY,
+  cleanAccount,
   normalizeAccount,
   validateAccount,
   validateRegistration,
@@ -66,8 +68,10 @@ describe('validateAccount', () => {
   it.each([
     ['', 'Nama akun wajib diisi.'],
     ['   ', 'Nama akun wajib diisi.'],
-    ['@', 'Nama akun wajib diisi.'],
-    ['@@', 'Nama akun wajib diisi.'],
+    ['@', MSG_ACCOUNT_NO_KEY],
+    ['@@', MSG_ACCOUNT_NO_KEY],
+    // Simbol atau emoji saja: kuncinya kosong.
+    ['\u{1F525} \u2728 \u00b0', MSG_ACCOUNT_NO_KEY],
     ['a'.repeat(51), 'Nama akun maksimal 50 karakter.'],
     ['bu\u0007di', 'Nama akun berisi karakter yang tidak valid.'],
   ])('%j ditolak', (input, message) => {
@@ -126,10 +130,31 @@ describe('cleanAttendee untuk size', () => {
     expect(
       cleanAttendee({ full_name: 'Budi', email: 'b@email.com', account_name: 'b', size: 'L' }),
     ).toEqual({ full_name: 'Budi', email: 'b@email.com', account_name: 'b', size: 'L' })
-    expect(cleanAttendee({ full_name: 'Sari', email: 's@email.com', account_name: 's' })).toEqual({
-      full_name: 'Sari',
-      email: 's@email.com',
-      account_name: 's',
-    })
+    // Tamu cukup nama lengkap: email dan nama akun tidak ikut terkirim.
+    expect(cleanAttendee({ full_name: ' Sari ' })).toEqual({ full_name: 'Sari' })
+  })
+})
+
+describe('cleanAccount', () => {
+  it('link profil diambil @username-nya, link panjang lolos batas 50 karakter', () => {
+    const link =
+      'https://www.tiktok.com/@novoidmindspixar?is_from_webapp=1&sender_device=pc&lang=id'
+    expect(link.length).toBeGreaterThan(50)
+    expect(cleanAccount(link)).toBe('@novoidmindspixar')
+    expect(validateAccount(link)).toBeNull()
+  })
+
+  it('@username, tanpa @, dan link jadi kunci yang sama', () => {
+    for (const input of [
+      '@novoidmindspixar',
+      'novoidmindspixar',
+      'https://www.tiktok.com/@novoidmindspixar?lang=id',
+    ]) {
+      expect(normalizeAccount(input)).toBe('novoidmindspixar')
+    }
+  })
+
+  it('nama profil biasa hanya dipangkas', () => {
+    expect(cleanAccount('  NVM Pixar ')).toBe('NVM Pixar')
   })
 })

@@ -153,7 +153,9 @@ test('dua kotak daftar undangan: tempel dari Excel, laporan, cari, nonaktifkan',
   await expect(report).toContainText(
     'Ditolak: 1 nama. Perbaiki di kotak di atas, lalu tambah lagi.',
   )
-  await expect(report).toContainText('@: Nama akun wajib diisi.')
+  await expect(report).toContainText(
+    '@: Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji.',
+  )
   // Hanya baris yang ditolak yang tersisa di kotak, supaya admin tinggal membetulkannya.
   await expect(textarea).toHaveValue('@')
   await expect(regular.getByText('2 aktif dari 2 nama')).toBeVisible()

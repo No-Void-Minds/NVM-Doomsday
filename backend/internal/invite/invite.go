@@ -104,7 +104,8 @@ func (s *Service) Add(ctx context.Context, tier sqlc.InviteTier, names []string)
 		return rep, ErrTooMany
 	}
 
-	seen := make(map[string]struct{}, len(names))
+	// Kunci ke nama pertama yang memakainya di tempelan ini.
+	seen := make(map[string]string, len(names))
 	for _, raw := range names {
 		// Baris kosong wajar ada di tempelan Excel.
 		if strings.TrimSpace(raw) == "" {
@@ -116,13 +117,22 @@ func (s *Service) Add(ctx context.Context, tier sqlc.InviteTier, names []string)
 			continue
 		}
 		key := registration.NormalizeAccount(name)
-		if _, dup := seen[key]; dup {
+		if first, dup := seen[key]; dup {
+			// Nama yang sama diketik dua kali dilewati. Nama berbeda dengan kunci sama ditolak, supaya tim bisa cek.
+			if !sameName(first, name) {
+				rep.Rejected = append(rep.Rejected, Rejected{Name: name, Message: collision(first)})
+			}
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[key] = name
 
 		cur, err := s.q.GetInvitedAccountByKey(ctx, key)
 		switch {
+		case err == nil && !sameName(cur.AccountName, name):
+			rep.Rejected = append(rep.Rejected, Rejected{
+				Name:    name,
+				Message: fmt.Sprintf("%s Sudah ada di daftar %s.", collision(cur.AccountName), Label(cur.Tier)),
+			})
 		case err == nil && cur.Tier != tier:
 			// Satu nama hanya di satu daftar. Memindah harus disengaja lewat aksi pindah, bukan lewat tambah.
 			rep.Rejected = append(rep.Rejected, Rejected{
@@ -213,4 +223,14 @@ func toAccount(r sqlc.InvitedAccount) Account {
 func isCheckViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23514"
+}
+
+// sameName: nama yang sama selain huruf besar dan spasi, misalnya "SATU" dan "satu". Kunci yang sama dari nama
+// berbeda ("AREZ store" dan "arez_store") dianggap bentrok, bukan nama yang sudah ada.
+func sameName(a, b string) bool {
+	return strings.EqualFold(strings.Join(strings.Fields(a), " "), strings.Join(strings.Fields(b), " "))
+}
+
+func collision(existing string) string {
+	return fmt.Sprintf("Bentrok dengan %q: kunci pencocokannya sama.", existing)
 }

@@ -12,7 +12,7 @@ import (
 )
 
 const findActiveEmails = `-- name: FindActiveEmails :many
-SELECT email FROM attendees WHERE is_active AND email = ANY($1::text[])
+SELECT email::text AS email FROM attendees WHERE is_active AND email = ANY($1::text[])
 `
 
 // Dipakai sebelum insert untuk menunjuk baris mana yang emailnya sudah terdaftar (FR-15).
@@ -91,12 +91,13 @@ type InsertAttendeeParams struct {
 	Role           AttendeeRole
 	Position       int16
 	FullName       string
-	Email          string
-	AccountName    string
+	Email          *string
+	AccountName    *string
 	Size           NullClothingSize
 }
 
-// size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_size).
+// size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_size). Email dan nama akun
+// tamu NULL sejak migrasi 0014.
 func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) error {
 	_, err := q.db.Exec(ctx, insertAttendee,
 		arg.RegistrationID,
@@ -190,11 +191,12 @@ SELECT
     r.code,
     r.type,
     r.status,
-    p.account_name,
+    -- Pendaftar utama selalu punya nama akun (CHECK attendees_primary_email_account).
+    COALESCE(p.account_name, '')::text AS account_name,
     (SELECT array_agg(x.full_name ORDER BY x.position) FROM attendees x WHERE x.registration_id = r.id)::text[] AS names
 FROM attendees p
 JOIN registrations r ON r.id = p.registration_id
-WHERE p.email = $1 AND p.position = 0 AND p.is_active AND r.status <> 'cancelled'
+WHERE p.email = $1::text AND p.position = 0 AND p.is_active AND r.status <> 'cancelled'
 `
 
 type LookupRegistrationRow struct {
@@ -233,8 +235,8 @@ RETURNING id, registration_id, role, position, full_name, email, account_name, i
 
 type UpdateAttendeeParams struct {
 	FullName    string
-	Email       string
-	AccountName string
+	Email       *string
+	AccountName *string
 	Size        NullClothingSize
 	Code        string
 	Position    int16
