@@ -13,6 +13,9 @@
     font-family: var(--font-body);
     font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
     line-height: 1.5;
+    /* Sorotan ketuk bawaan HP menggambar kotak di sekeliling tombol transparan seukuran surat mini. Umpan
+       balik ketuk sudah dari :active, dan garis fokus keyboard tetap lewat :focus-visible. */
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1,

@@ -81,7 +81,7 @@ const lookingUp = ref(false)
 const lookupField = useTemplateRef<InstanceType<typeof InviteField>>('lookupField')
 
 const primary = reactive(emptyPerson())
-// Size hanya milik pendaftar utama, untuk sample yang dibagikan saat tukar tiket.
+// Size hanya milik pendaftar utama, untuk appreciation product yang dibagikan saat tukar tiket.
 const size = ref('')
 // Batas konfirmasi batch nama ini, dari cek nama akun. Ditampilkan di atas Data Kamu.
 const deadline = ref<string | null>(null)
@@ -425,7 +425,7 @@ function onSubmit() {
 
         <!-- Di atas Data Kamu supaya terbaca sebelum mengisi. Redup tapi 4.55:1 di ujung gradasi. -->
         <p v-if="type === 'solo'" class="text-[13px] text-invite-hint">
-          *Undangan Regular berlaku untuk 1 orang (1 kursi) dan tidak bisa membawa tamu.
+          *Undangan berlaku untuk 1 orang (1 kursi)
         </p>
 
         <fieldset class="flex min-w-0 flex-col gap-5">
@@ -462,7 +462,7 @@ function onSubmit() {
               <SizeChart />
             </div>
             <p :id="sizeHintId" class="clear-both pb-2 text-[13px] text-invite-hint">
-              Untuk sample yang dibagikan saat tukar tiket.
+              Untuk appreciation product yang akan kamu dapatkan saat penukaran tiket.
             </p>
             <div class="flex flex-wrap gap-2 pt-1">
               <label

@@ -14,7 +14,7 @@ const props = withDefaults(
     stampMode?: 'hidden' | 'animate' | 'static'
     // Batas berlaku undangan yang sedang dibuka (closes_at saat open). Null: barisnya tidak tampil.
     validUntil?: string | null
-    // Salinan kecil di dalam amplop: ringkas, cap di atas, supaya tidak tertutup kantong depan.
+    // Salinan kecil di dalam amplop: semua teks Inggris tampil, terjemahan dan masa berlaku tidak.
     mini?: boolean
   }>(),
   { stampMode: 'hidden', validUntil: null, mini: false },
@@ -48,9 +48,9 @@ defineExpose({ focus: () => root.value?.focus() })
   >
     <LetterHeader :show-at="showAt" :subtitle="`INVITATION - ${fullDate}`" />
 
-    <div class="mt-8 flex flex-col gap-3 text-[15px] leading-snug sm:text-base">
+    <div class="body mt-8 flex flex-col gap-3 text-[15px] leading-snug sm:text-base">
       <p class="font-bold">{{ salutation }}</p>
-      <div class="mini-hide">
+      <div>
         <p>
           Agent, we've received intel on an incoming threat. All available personnel are being
           summoned for a special screening.
@@ -88,17 +88,11 @@ defineExpose({ focus: () => root.value?.focus() })
         </span>
       </h1>
 
-      <!-- Surat mini: cap di bawah judul, di dalam alur tata letak (tidak menimpa teks), di tengah supaya
-           berada di atas ujung V kantong depan, area surat yang paling tinggi terlihat. -->
-      <p
-        v-if="mini"
-        class="mt-2 -rotate-[8deg] self-center border-[5px] border-double border-classified px-3 py-1 text-[32px] leading-tight tracking-wide text-classified"
-        :class="{ 'opacity-0': stampMode === 'hidden', 'stamp-in': stampMode === 'animate' }"
+      <!-- Di surat mini baris ini tidak boleh pecah: cap tetap di kanan kalimat, seperti desain asli. -->
+      <div
+        class="flex items-end justify-between gap-x-4 gap-y-3"
+        :class="mini ? 'flex-nowrap' : 'flex-wrap'"
       >
-        CONFIDENTIAL
-      </p>
-
-      <div class="mini-hide flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div>
           <p>
             Your presence is <strong><em>required</em></strong>
@@ -109,11 +103,16 @@ defineExpose({ focus: () => root.value?.focus() })
             <p lang="id" class="translation">Undangan ini berlaku sampai {{ validId }}.</p>
           </template>
         </div>
-        <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. Di surat mini cap ada di bawah judul. -->
+        <!-- Cap berbingkai ganda, sedikit miring seperti dicap tangan. Surat mini diperkecil sekitar 0,46 kali
+             di HP 375px, jadi capnya 28px supaya tetap di atas 12px setelah diperkecil. -->
         <p
-          v-if="!mini"
-          class="ml-auto -rotate-[4deg] border-4 border-double border-classified px-2 py-0.5 text-lg tracking-wide text-classified"
-          :class="{ 'opacity-0': stampMode === 'hidden', 'stamp-in': stampMode === 'animate' }"
+          class="ml-auto shrink-0 -rotate-[4deg] border-double border-classified tracking-wide text-classified"
+          :class="[
+            mini
+              ? 'border-[5px] px-3 py-0.5 text-[28px] leading-tight'
+              : 'border-4 px-2 py-0.5 text-lg',
+            { 'opacity-0': stampMode === 'hidden', 'stamp-in': stampMode === 'animate' },
+          ]"
         >
           CONFIDENTIAL
         </p>
@@ -132,10 +131,13 @@ defineExpose({ focus: () => root.value?.focus() })
   color: var(--color-letter-translation);
 }
 
-/* Surat mini hanya ringkasan di dalam amplop: salam, misi, dan judul. Paragraf pertama, "Your presence is
-   required", terjemahan, dan masa berlaku dikeluarkan dari tata letak (display none), supaya cap muat di atas
-   kantong. Surat lengkap di dialog tetap utuh. */
-.mini .mini-hide,
+/* Surat mini memuat semua teks Inggris seperti desain asli. Terjemahan dan masa berlaku hanya di surat lengkap,
+   dan jarak antar paragraf dirapatkan, supaya baris cap tetap di atas kantong depan. */
+.mini .body {
+  margin-top: 1.25rem;
+  gap: 0.5rem;
+}
+
 .mini .translation,
 .mini .valid {
   display: none;

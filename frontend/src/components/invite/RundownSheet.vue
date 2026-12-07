@@ -2,25 +2,22 @@
 import { computed } from 'vue'
 
 import type { EventInfo } from '@/api/types'
-import { formatScheduleWIB } from '@/lib/datetime'
+import { RUNDOWN } from '@/content/rundown'
+import { formatTimeWIB } from '@/lib/datetime'
 
 const props = defineProps<{ event: EventInfo }>()
 
 // Hanya jadwal acara. Jadwal konfirmasi tidak ditampilkan, supaya pengunjung tidak melihat batch lain.
-const rows = computed(() =>
-  [
-    {
-      key: 'exchange',
-      time: formatScheduleWIB(props.event.exchange_at, props.event.exchange_until),
-      title: 'Tukar tiket dan ambil sample',
-    },
-    {
-      key: 'show',
-      time: formatScheduleWIB(props.event.show_at, props.event.show_until),
-      title: 'Watch Party & Fashion Showcase',
-    },
-  ].filter((r) => r.time !== null),
-)
+// Fashion Showcase ikut tampil kalau jam acara sudah diisi, karena acaranya di malam yang sama.
+const rows = computed(() => {
+  const exchange = formatTimeWIB(props.event.exchange_at)
+  const show = formatTimeWIB(props.event.show_at)
+  return [
+    exchange && { key: 'exchange', time: exchange, ...RUNDOWN.exchange },
+    show && { key: 'fashion', ...RUNDOWN.fashion },
+    show && { key: 'show', time: show, ...RUNDOWN.show },
+  ].filter((r) => !!r)
+})
 </script>
 
 <template>
@@ -46,6 +43,8 @@ const rows = computed(() =>
         >
           {{ row.title }}
         </p>
+        <!-- Kalimat lengkap, jadi tetap huruf biasa. Kolom kedua di layar lebar, di bawah judul. -->
+        <p class="text-sm text-invite-hint sm:col-start-2">{{ row.description }}</p>
       </li>
     </ol>
   </section>

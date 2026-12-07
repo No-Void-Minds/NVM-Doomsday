@@ -34,7 +34,7 @@ async function noBatchWord(page: Page) {
 }
 
 test.describe('rundown', () => {
-  test('dua baris dari data acara, garis waktu di latar gelap, tanpa batch', async ({
+  test('tiga baris, jam dari data acara, garis waktu di latar gelap, tanpa batch', async ({
     page,
     db,
   }) => {
@@ -47,9 +47,15 @@ test.describe('rundown', () => {
     })
     await openInvite(page)
     await expect(rundown(page).getByRole('listitem')).toHaveText([
-      /^Rabu, 16 Desember 2026, 15\.00 - 18\.00 WIB\s*Tukar tiket dan ambil sample$/,
-      /^Rabu, 16 Desember 2026, 18\.00 - 23\.00 WIB\s*Watch Party & Fashion Showcase$/,
+      /^15\.00 WIB\s*Ticket Exchange\s*Exchange your ticket and claim your special Doomsday Collection package\.$/,
+      /^16\.00 WIB\s*Fashion Showcase\s*Enjoy the Fashion Showcase\.$/,
+      /^18\.00 WIB\s*Avengers: Doomsday\s*Witness Avengers: Doomsday\.$/,
     ])
+    // Sorotan hijau di acara utama.
+    await expect(rundown(page).getByText('Avengers: Doomsday', { exact: true })).toHaveCSS(
+      'color',
+      'rgb(58, 157, 67)',
+    )
     await expect(rundown(page)).not.toContainText(/batch|gelombang|konfirmasi|selesai|sedang buka/i)
     // Bukan kartu abu: latar transparan, garis vertikal di kiri daftar.
     await expect(rundown(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -66,14 +72,15 @@ test.describe('rundown', () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(button!.y)
   })
 
-  test('baris tanpa data tidak tampil, keduanya kosong: bagian Rundown hilang', async ({
+  test('baris tanpa data tidak tampil, jam acara dan tukar tiket kosong: bagian Rundown hilang', async ({
     page,
     db,
   }) => {
     await db.setEvent({ show_at: '2026-12-16 18:00+07' })
     await openInvite(page)
     await expect(rundown(page).getByRole('listitem')).toHaveText([
-      /^Rabu, 16 Desember 2026, 18\.00 WIB\s*Watch Party & Fashion Showcase$/,
+      /^16\.00 WIB\s*Fashion Showcase/,
+      /^18\.00 WIB\s*Avengers: Doomsday/,
     ])
     await db.setEvent({ show_at: null })
     await page.reload()

@@ -7,7 +7,8 @@ import { acceptButton, envelopeButton, letterDialog, readLetterButton } from './
 const V_TIP = 0.564
 
 const FIRST_PARAGRAPH = "Agent, we've received intel on an incoming threat."
-const PRESENCE = 'Your presence is required'
+const MISSION = 'Your mission is simple: show up, take your position, and witness the event.'
+const PRESENCE = 'Your presence is'
 
 const miniStamp = (page: Page) => page.locator('[inert] p', { hasText: 'CONFIDENTIAL' })
 
@@ -37,29 +38,45 @@ async function animationsDone(page: Page) {
   )
 }
 
-// Kotak setiap elemen di surat mini yang punya teks langsung dan tampil, selain cap dan teks sr-only.
+// Kotak tiap baris teks yang tampil di surat mini (dari Range, jadi selebar hurufnya, bukan selebar paragraf),
+// selain cap dan teks sr-only.
 function textBoxes(page: Page): Promise<(Box & { text: string })[]> {
-  return page.locator('[inert] article').evaluate((article) =>
-    [...article.querySelectorAll<HTMLElement>('*')]
-      .filter(
-        (el) =>
-          !el.closest('.sr-only') &&
-          el.textContent?.trim() !== 'CONFIDENTIAL' &&
-          el.getClientRects().length > 0 &&
-          [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()),
-      )
-      .map((el) => {
-        const r = el.getBoundingClientRect()
-        return { x: r.x, y: r.y, width: r.width, height: r.height, text: el.textContent!.trim() }
-      }),
-  )
+  return page.locator('[inert] article').evaluate((article) => {
+    const out: (Box & { text: string })[] = []
+    const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement!
+      if (
+        !n.textContent?.trim() ||
+        el.closest('.sr-only') ||
+        el.textContent?.trim() === 'CONFIDENTIAL'
+      ) {
+        continue
+      }
+      const range = document.createRange()
+      range.selectNodeContents(n)
+      for (const r of range.getClientRects()) {
+        if (r.width > 0 && r.height > 0) {
+          out.push({ x: r.x, y: r.y, width: r.width, height: r.height, text: n.textContent.trim() })
+        }
+      }
+    }
+    return out
+  })
 }
 
 const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
-for (const width of [320, 360, 375, 390, 414, 430, 768, 1440]) {
-  test(`lebar ${width}px: cap surat mini utuh di atas kantong dan tidak menimpa teks`, async ({
+const corners = (b: Box) => [
+  [b.x, b.y],
+  [b.x + b.width, b.y],
+  [b.x, b.y + b.height],
+  [b.x + b.width, b.y + b.height],
+]
+
+for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1440]) {
+  test(`lebar ${width}px: surat mini utuh, cap di kanan "Your presence is required", tidak tertutup kantong`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: width >= 768 ? 1000 : 800 })
@@ -72,21 +89,30 @@ for (const width of [320, 360, 375, 390, 414, 430, 768, 1440]) {
 
     const stamp = (await miniStamp(page).boundingBox())!
     const pocket = (await page.locator('img[src*="envelope-front"]').boundingBox())!
-    const corners = [
-      [stamp.x, stamp.y],
-      [stamp.x + stamp.width, stamp.y],
-      [stamp.x, stamp.y + stamp.height],
-      [stamp.x + stamp.width, stamp.y + stamp.height],
-    ]
-    for (const [x, y] of corners) {
-      expect(y, `sudut cap (${x}, ${y}) di bawah garis V`).toBeLessThan(vLineY(pocket, x!))
-    }
-
     const texts = await textBoxes(page)
-    expect(texts.length).toBeGreaterThan(5)
+    for (const t of [FIRST_PARAGRAPH, MISSION, PRESENCE]) {
+      expect(
+        texts.some((b) => b.text.startsWith(t.slice(0, 20))),
+        `"${t}" tampil`,
+      ).toBe(true)
+    }
+    // Semua teks dan cap di atas garis V kantong depan dan di dalam layar.
+    for (const box of [...texts, { ...stamp, text: 'CONFIDENTIAL' }]) {
+      for (const [x, y] of corners(box)) {
+        expect(y, `"${box.text}" (${x}, ${y}) tertutup kantong`).toBeLessThan(vLineY(pocket, x!))
+        expect(y, `"${box.text}" keluar layar`).toBeGreaterThanOrEqual(0)
+      }
+    }
     for (const t of texts) {
       expect(overlaps(stamp, t), `cap menimpa "${t.text}"`).toBe(false)
     }
+    // Cap di kanan kalimat presence, pada baris yang sama.
+    const presence = texts.filter((b) => /^Your presence is|^required$/.test(b.text))
+    const right = Math.max(...presence.map((b) => b.x + b.width))
+    const mid = presence[0]!.y + presence[0]!.height / 2
+    expect(stamp.x).toBeGreaterThan(right)
+    expect(mid).toBeGreaterThan(stamp.y)
+    expect(mid).toBeLessThan(stamp.y + stamp.height)
     // Font cap tetap terbaca di HP: tidak di bawah 12px setelah surat diperkecil.
     if (width >= 375) {
       const scale = await miniStamp(page).evaluate((el) => {
@@ -101,32 +127,27 @@ for (const width of [320, 360, 375, 390, 414, 430, 768, 1440]) {
   })
 }
 
-test('surat mini ringkas, surat lengkap utuh dengan cap di kanan bawah', async ({ page }) => {
+test('surat mini memuat semua teks Inggris, surat lengkap utuh dengan cap di kanan bawah', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await envelopeButton(page).click()
   await expect(acceptButton(page)).toBeVisible()
-  // Mini: salam, misi, dan judul tampil. Paragraf pertama, presence, terjemahan, masa berlaku display none.
   const mini = page.locator('[inert] article')
   await expect(mini.getByText('Dear Special Agent(s)...')).toBeVisible()
-  await expect(mini.getByText('Your mission is simple:', { exact: false })).toBeVisible()
-  await expect(mini.locator('h1')).toBeVisible()
-  for (const text of [FIRST_PARAGRAPH, PRESENCE]) {
-    await expect(mini.getByText(text, { exact: false })).toBeHidden()
+  for (const text of [FIRST_PARAGRAPH, MISSION, PRESENCE]) {
+    await expect(mini.getByText(text, { exact: false })).toBeVisible()
   }
-  for (const el of await mini.locator('.translation, .valid, .mini-hide').all()) {
+  await expect(mini.locator('h1')).toBeVisible()
+  // Terjemahan dan masa berlaku hanya di surat lengkap.
+  for (const el of await mini.locator('.translation, .valid').all()) {
     await expect(el).toHaveCSS('display', 'none')
   }
-  // Cap mini di bawah judul.
-  const [title, stamp] = await Promise.all([
-    mini.locator('h1').boundingBox(),
-    miniStamp(page).boundingBox(),
-  ])
-  expect(stamp!.y).toBeGreaterThan(title!.y + title!.height - 4)
 
   await readLetterButton(page).click()
   const dialog = letterDialog(page)
-  for (const text of [FIRST_PARAGRAPH, PRESENCE]) {
+  for (const text of [FIRST_PARAGRAPH, MISSION, PRESENCE]) {
     await expect(dialog.getByText(text, { exact: false })).toBeVisible()
   }
   await expect(dialog.locator('.translation')).toHaveCount(4)

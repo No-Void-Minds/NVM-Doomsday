@@ -36,7 +36,7 @@ export interface AttendeeInput {
   full_name: string
   email: string
   account_name: string
-  // Hanya pendaftar utama, untuk sample saat tukar tiket. Tamu tidak mengirimnya.
+  // Hanya pendaftar utama, untuk appreciation product saat tukar tiket. Tamu tidak mengirimnya.
   size?: string
 }
 

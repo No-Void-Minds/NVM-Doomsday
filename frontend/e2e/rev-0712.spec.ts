@@ -133,15 +133,13 @@ test('VIP dengan max 1 tamu: kalimat tanpa "sampai" di catatan dan bagian Tamu',
     page.getByText('Kamu boleh membawa 1 tamu. Tamu cukup mengisi nama, email, dan nama akun.'),
   ).toBeVisible()
   await expect(page.getByText(/sampai 1 tamu/)).toHaveCount(0)
-  await expect(page.getByText(/Undangan Regular berlaku/)).toHaveCount(0)
+  await expect(page.getByText(/^\*Undangan berlaku untuk 1 orang/)).toHaveCount(0)
 })
 
 test('Regular: catatan 1 orang di atas Data Kamu', async ({ page }) => {
   await openInvite(page)
   await submitAccount(page, 'budi_regular')
-  const note = page.getByText(
-    '*Undangan Regular berlaku untuk 1 orang (1 kursi) dan tidak bisa membawa tamu.',
-  )
+  const note = page.getByText('*Undangan berlaku untuk 1 orang (1 kursi)', { exact: true })
   await expect(note).toBeVisible()
   const [noteBox, groupBox] = await Promise.all([
     note.boundingBox(),
