@@ -32,8 +32,6 @@ type Product struct {
 type RundownItem struct {
 	Time  string `json:"time"`
 	Title string `json:"title"`
-	// Kalimat pendek di bawah judul. Opsional.
-	Description string `json:"description,omitempty"`
 }
 
 type Catalog struct {

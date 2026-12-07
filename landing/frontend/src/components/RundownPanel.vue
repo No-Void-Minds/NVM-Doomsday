@@ -35,10 +35,6 @@ defineProps<{ items: RundownItem[] }>()
           "
           >{{ item.title }}</span
         >
-        <!-- Kalimat lengkap, jadi tetap huruf biasa. -->
-        <span v-if="item.description" class="text-sm break-words text-muted">{{
-          item.description
-        }}</span>
       </li>
     </ol>
     <!-- Belum ada jadwal: panel dibuat pendek, jangan menyisakan kotak kosong setinggi daftar. -->

@@ -23,11 +23,11 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(carousel(page)).toBeVisible()
   const rundown = page.getByRole('region', { name: 'Rundown' })
   await expect(rundown.getByRole('listitem')).toHaveText([
-    /^15\.00 WIB\s*Ticket Exchange\s*Exchange your ticket and claim your special Doomsday Collection package\.$/,
-    /^16\.00 WIB\s*Fashion Showcase\s*Enjoy the Fashion Showcase\.$/,
-    /^18\.00 WIB\s*Avengers: Doomsday\s*Witness Avengers: Doomsday\.$/,
+    /^15\.00 WIB\s*Tukar tiket dan dapatkan special package Doomsday Collection$/,
+    /^16\.00 WIB\s*Enjoy the Fashion Showcase$/,
+    /^18\.00 WIB\s*Witness Avengers: Doomsday$/,
   ])
-  await expect(rundown.getByText('Avengers: Doomsday', { exact: true })).toHaveCSS(
+  await expect(rundown.getByText('Witness Avengers: Doomsday', { exact: true })).toHaveCSS(
     'color',
     'rgb(58, 157, 67)',
   )
