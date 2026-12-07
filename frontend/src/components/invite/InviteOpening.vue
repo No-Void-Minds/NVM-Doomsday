@@ -1,10 +1,25 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
+import type { InviteStatus } from '@/api/types'
 import InviteLetter from '@/components/invite/InviteLetter.vue'
+import InviteStateNote from '@/components/invite/InviteStateNote.vue'
+import { inviteStateText } from '@/lib/inviteStatus'
 
-defineProps<{ recipient: string | null; showAt: string | null }>()
-const emit = defineEmits<{ open: [] }>()
+const props = defineProps<{
+  recipient: string | null
+  showAt: string | null
+  // Status undangan dari kode batch di link. null selama memuat.
+  status: InviteStatus | null
+  // Status diambil ulang saat amplop diketuk, karena jam tutup bisa lewat selama halaman terbuka.
+  recheck: () => Promise<InviteStatus>
+}>()
+// lookup: pengunjung undangan yang sudah tutup ingin melihat kartu yang sudah ada.
+const emit = defineEmits<{ open: []; lookup: [] }>()
+
+// Undangan yang tidak terbuka: amplop tetap tersegel, dengan cap dan teks keadaannya.
+const sealed = computed(() => inviteStateText(props.status))
+const note = useTemplateRef<InstanceType<typeof InviteStateNote>>('note')
 
 // closed: amplop tertutup. unseal: segel terangkat. flap: tutup berputar terbuka. rise: surat naik.
 // done: surat menyembul di posisi akhir, judul dan cap dianimasikan, lalu tombol muncul.
@@ -44,6 +59,8 @@ const hinting = ref(false)
 const stamp = ref<'hidden' | 'animate' | 'static'>('hidden')
 const landed = ref(false)
 let hintTimers: number[] = []
+// Goyang baru dijadwalkan setelah status terbukti open, dan tidak pernah dijadwalkan lagi setelah berhenti.
+let hintDone = false
 const openTimers: number[] = []
 
 const envelope = useTemplateRef<HTMLElement>('envelope')
@@ -102,6 +119,7 @@ function runHint(left: number) {
 
 // Begitu pengunjung berinteraksi, goyang berhenti dan tidak pernah jalan lagi.
 function stopHint() {
+  hintDone = true
   hintTimers.forEach((t) => window.clearTimeout(t))
   hintTimers = []
   hinting.value = false
@@ -118,13 +136,25 @@ onMounted(() => {
     resizeObserver.observe(envelope.value)
   }
   if (reducedMotion()) {
+    hintDone = true
     return
   }
   window.addEventListener('pointerdown', stopHint)
   window.addEventListener('keydown', stopHint)
   window.addEventListener('scroll', stopHint, { passive: true })
-  hintTimers.push(window.setTimeout(() => runHint(HINT_RUNS), HINT_DELAY_MS))
 })
+
+// Selama memuat dan saat undangan tidak terbuka, amplop tidak bisa diketuk, jadi tidak perlu digoyang.
+watch(
+  () => props.status?.state,
+  (state) => {
+    if (state === 'open' && !hintDone && hintTimers.length === 0) {
+      hintTimers.push(window.setTimeout(() => runHint(HINT_RUNS), HINT_DELAY_MS))
+    } else if (state !== 'open' && state !== undefined) {
+      stopHint()
+    }
+  },
+)
 
 onBeforeUnmount(() => {
   stopHint()
@@ -155,12 +185,24 @@ async function land() {
   readButton.value?.focus()
 }
 
-// Ketukan kedua selama animasi diabaikan dengan flag, bukan disabled, supaya fokus tidak hilang.
-function open() {
-  if (phase.value !== 'closed') {
+// Ketukan kedua selama animasi atau selama cek ulang diabaikan dengan flag, bukan disabled, supaya fokus
+// tidak hilang.
+let rechecking = false
+
+async function open() {
+  if (phase.value !== 'closed' || rechecking) {
     return
   }
   stopHint()
+  rechecking = true
+  const status = await props.recheck()
+  rechecking = false
+  if (status.state !== 'open') {
+    // Tombol amplop hilang bersama fokusnya, jadi fokus pindah ke teks keadaan yang baru.
+    await nextTick()
+    note.value?.focus()
+    return
+  }
   if (reducedMotion()) {
     animated.value = false
     finish()
@@ -212,8 +254,10 @@ function accept() {
       <div class="relative w-[min(calc(100vw-48px),360px)] sm:w-[min(calc(100vw-48px),420px)]">
         <!-- Tombol transparan menutupi amplop. Visual sengaja di luar tombol, karena elemen blok di dalam
              <button> tidak sah. Hover dan tekan dibaca dari tombol lewat peer. -->
+        <!-- Undangan tidak terbuka: tanpa tombol sama sekali, jadi amplop tidak bisa diketuk atau difokus. -->
+        <template v-if="sealed" />
         <button
-          v-if="phase !== 'done'"
+          v-else-if="phase !== 'done'"
           type="button"
           class="peer absolute inset-0 z-10 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg"
           @click="open"
@@ -238,7 +282,7 @@ function accept() {
         <div
           class="transition-[translate,scale] duration-200 [filter:drop-shadow(0_10px_16px_rgb(0_0_0/0.45))]"
           :class="[
-            phase === 'closed' && 'peer-hover:-translate-y-1 peer-active:scale-[0.98]',
+            phase === 'closed' && !sealed && 'peer-hover:-translate-y-1 peer-active:scale-[0.98]',
             hinting && 'hint-wobble',
           ]"
           aria-hidden="true"
@@ -318,14 +362,37 @@ function accept() {
             />
           </div>
         </div>
+
+        <!-- Cap di atas amplop tersegel, gaya cap CONFIDENTIAL di surat. Teksnya juga dibacakan lewat kalimat
+             di bawah amplop, jadi capnya disembunyikan dari pembaca layar. classified di atas letter-paper: 8,4:1. -->
+        <div
+          v-if="sealed"
+          class="pointer-events-none absolute inset-0 z-50 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <p
+            class="sealed-stamp -rotate-12 border-4 border-double border-classified bg-letter-paper/95 px-3 py-1 text-2xl font-bold tracking-[0.2em] text-classified shadow-[0_4px_12px_rgb(0_0_0/0.35)] sm:text-3xl"
+          >
+            {{ sealed.stamp }}
+          </p>
+        </div>
       </div>
 
       <!-- Petunjuk dan tombol berbagi satu sel grid, supaya amplop tidak bergeser saat tombol muncul. -->
       <div class="mt-3 grid min-h-11 justify-items-center">
+        <InviteStateNote
+          v-if="sealed"
+          ref="note"
+          class="[grid-area:1/1]"
+          :text="sealed"
+          @lookup="emit('lookup')"
+        />
+        <!-- Selama status dimuat petunjuknya belum tampil, supaya tidak berganti teks begitu status datang. -->
         <p
+          v-else
           lang="en"
           class="[grid-area:1/1] text-[13px] text-invite-hint transition-opacity duration-300"
-          :class="phase !== 'closed' && 'opacity-0'"
+          :class="(phase !== 'closed' || status === null) && 'opacity-0'"
         >
           Tap to open
         </p>
@@ -415,6 +482,20 @@ function accept() {
 @keyframes hint-wobble {
   50% {
     rotate: -4.6deg;
+  }
+}
+
+/* Cap EXPIRED, SEALED, atau CLOSED dihantamkan sekali, seperti cap CONFIDENTIAL di surat: besar dan transparan,
+   lalu mendarat tajam. Gerak dikurangi memendekkannya jadi langsung tampil lewat main.css. */
+.sealed-stamp {
+  animation: sealed-stamp-in 220ms ease-in both;
+  animation-delay: 150ms;
+}
+
+@keyframes sealed-stamp-in {
+  from {
+    opacity: 0;
+    scale: 1.8;
   }
 }
 

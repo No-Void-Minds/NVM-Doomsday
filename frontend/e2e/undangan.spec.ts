@@ -11,9 +11,11 @@ import {
   letterDialog,
   miniLetterButton,
   openInvite,
+  openingStarted,
   person,
   registerViaApi,
   readLetterButton,
+  statusLoaded,
 } from './helpers'
 
 test.describe('amplop pembuka', () => {
@@ -34,11 +36,13 @@ test.describe('amplop pembuka', () => {
     ).toBeVisible()
     await expect(page.getByText('For Budi Santoso')).toBeVisible()
     await expect(page.getByText('Tap to open')).toBeVisible()
+    await statusLoaded(page)
 
     const envelope = envelopeButton(page)
     await envelope.click()
-    // Ketukan kedua selama animasi diabaikan, jadi surat tidak dibuka dua kali.
+    // Ketukan kedua selama cek ulang dan animasi diabaikan, jadi surat tidak dibuka dua kali.
     await envelope.click({ force: true })
+    await openingStarted(page)
     await page.clock.runFor(OPEN_MS)
     await expect(envelope).toHaveCount(0)
 
@@ -59,8 +63,10 @@ test.describe('amplop pembuka', () => {
     test(`${key} pada amplop membuka surat`, async ({ page }) => {
       await page.clock.install()
       await page.goto('/')
+      await statusLoaded(page)
       await envelopeButton(page).focus()
       await page.keyboard.press(key)
+      await openingStarted(page)
       await page.clock.runFor(OPEN_MS + TITLE_MS + STAMP_MS + 300)
       await expect(readLetterButton(page)).toBeFocused()
       await page.keyboard.press('Tab')
@@ -73,6 +79,8 @@ test.describe('amplop pembuka', () => {
     await page.goto('/')
     const wobble = page.locator('.hint-wobble')
     await expect(wobble).toHaveCount(0)
+    // Goyang dijadwalkan setelah status open dimuat.
+    await statusLoaded(page)
     for (let run = 0; run < 2; run++) {
       await page.clock.runFor(run === 0 ? 1500 : 2500)
       await expect(wobble).toHaveCount(1)
@@ -88,6 +96,7 @@ test.describe('amplop pembuka', () => {
   }) => {
     await page.clock.install()
     await page.goto('/')
+    await statusLoaded(page)
     // Di layar tinggi halaman amplop tidak bisa digulir, jadi event scroll dikirim langsung.
     await page.evaluate(() => window.dispatchEvent(new Event('scroll')))
     for (let i = 0; i < 6; i++) {
@@ -289,7 +298,7 @@ test.describe('halaman undangan', () => {
 
     await db.setEvent({ is_open: false })
     await page.reload()
-    await expect(page.getByText('Pendaftaran sudah ditutup.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Pendaftaran sedang ditutup.', { exact: true })).toBeVisible()
     await expect(confirmButton(page)).toHaveCount(0)
   })
 
@@ -301,7 +310,7 @@ test.describe('halaman undangan', () => {
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    await expect(page.getByText('Pendaftaran sudah ditutup.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Pendaftaran sedang ditutup.', { exact: true })).toBeVisible()
   })
 
   test('hero memakai video, dan gambar diam saat gerak dikurangi', async ({ page, browser }) => {

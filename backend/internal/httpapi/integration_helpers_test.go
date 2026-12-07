@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -30,6 +31,48 @@ type api struct {
 	router *gin.Engine
 	reg    *registration.Service
 	cookie *http.Cookie
+	// Jam yang dipakai service. Nol berarti waktu nyata. Diatur lewat setNow.
+	now time.Time
+}
+
+// setNow menyuntikkan jam ke service pendaftaran dan daftar undangan sekaligus.
+func (a *api) setNow(t time.Time) { a.now = t }
+
+func (a *api) clock() time.Time {
+	if a.now.IsZero() {
+		return time.Now()
+	}
+	return a.now
+}
+
+// Nama batch uji yang dibuat helper. Jadwalnya sangat lebar, jadi selalu terbuka dengan jam nyata.
+const testBatch = "Batch uji"
+
+// ensureTestBatch membuat batch uji kalau belum ada, lewat migrator supaya tidak bergantung API admin.
+func (a *api) ensureTestBatch() {
+	a.t.Helper()
+	a.env.Exec(a.t, `INSERT INTO invite_batches (name, opens_at, closes_at)
+		VALUES ($1, '2000-01-01 00:00+07', '2100-01-01 00:00+07') ON CONFLICT (lower(name)) DO NOTHING`, testBatch)
+}
+
+// batchID mencari id batch lewat API admin, dengan sesi admin sementara kalau belum masuk.
+func (a *api) batchID(name string) string {
+	a.t.Helper()
+	saved := a.cookie
+	if saved == nil {
+		a.login()
+	}
+	defer func() { a.cookie = saved }()
+	list := decode[struct {
+		Batches []batchResponse `json:"batches"`
+	}](a.t, a.send(http.MethodGet, "/api/admin/batches", nil))
+	for _, b := range list.Batches {
+		if b.Name == name {
+			return b.ID
+		}
+	}
+	a.t.Fatalf("batch %q tidak ada", name)
+	return ""
 }
 
 var ipSeq atomic.Uint32
@@ -44,17 +87,24 @@ func newAPI(t *testing.T) *api {
 	env := testdb.Setup(t)
 	env.Reset(t)
 	pool := env.AppPool(t)
+	a := &api{t: t, env: env}
+	// Satu service bersama untuk router dan test, keduanya membaca jam dari a.clock.
+	a.reg = registration.NewService(pool)
+	a.reg.Now = a.clock
+	invites := invite.NewService(pool)
+	invites.Now = a.clock
 	r, err := NewRouter(testConfig(t), Deps{
 		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 		DB:            pool,
 		Queries:       sqlc.New(pool),
-		Registrations: registration.NewService(pool),
-		Invites:       invite.NewService(pool),
+		Registrations: a.reg,
+		Invites:       invites,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &api{t: t, env: env, router: r, reg: registration.NewService(pool)}
+	a.router = r
+	return a
 }
 
 type reqOpt func(*http.Request)
@@ -104,11 +154,8 @@ type person struct {
 	FullName    string `json:"full_name"`
 	Email       string `json:"email"`
 	AccountName string `json:"account_name"`
-	Address     string `json:"address,omitempty"`
 	Size        string `json:"size,omitempty"`
 }
-
-const testAddress = "Jl. Merdeka No. 1, Gambir, Jakarta Pusat 10110"
 
 type regBody struct {
 	Attendees      []person `json:"attendees"`
@@ -136,16 +183,11 @@ func p(name, account string) person {
 	return person{FullName: name, Email: name + "@email.com", AccountName: account}
 }
 
-// newReg melengkapi alamat dan size pendaftar utama kalau kosong, karena keduanya wajib sejak Sprint 13.
-// Test yang menguji keduanya kosong menyusun regBody sendiri.
+// newReg melengkapi size pendaftar utama kalau kosong, karena wajib sejak Sprint 13.
+// Test yang menguji size kosong menyusun regBody sendiri.
 func newReg(people ...person) regBody {
-	if len(people) > 0 {
-		if people[0].Address == "" {
-			people[0].Address = testAddress
-		}
-		if people[0].Size == "" {
-			people[0].Size = "M"
-		}
+	if len(people) > 0 && people[0].Size == "" {
+		people[0].Size = "M"
 	}
 	return regBody{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()}
 }
@@ -156,14 +198,17 @@ func (a *api) register(body regBody, opts ...reqOpt) *httptest.ResponseRecorder 
 }
 
 // mustRegister untuk menyiapkan keadaan: gagal di sini berarti test-nya sendiri yang salah susun.
-// Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular, supaya test yang
-// hanya butuh registrasi tidak perlu menyiapkan undangan. Test VIP memanggil addVip lebih dulu.
+// Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular di batch uji (selalu
+// terbuka), supaya test yang hanya butuh registrasi tidak perlu menyiapkan undangan. Test VIP memanggil addVip
+// lebih dulu.
 func (a *api) mustRegister(people ...person) regResult {
 	a.t.Helper()
 	if len(people) > 0 {
 		name := people[0].AccountName
-		a.env.Exec(a.t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ($1, $2, 'regular')
-			ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name))
+		a.ensureTestBatch()
+		a.env.Exec(a.t, `INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
+			VALUES ($1, $2, 'regular', (SELECT id FROM invite_batches WHERE name = $3))
+			ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name), testBatch)
 	}
 	w := a.register(newReg(people...))
 	if w.Code != http.StatusCreated {
@@ -172,14 +217,20 @@ func (a *api) mustRegister(people ...person) regResult {
 	return decode[regResult](a.t, w)
 }
 
-// invite menambah nama ke daftar lewat API admin asli, seperti yang dilakukan admin.
+// invite menambah nama ke daftar lewat API admin asli, seperti yang dilakukan admin, ke batch uji.
 func (a *api) invite(tier string, names ...string) inviteAdd {
+	a.t.Helper()
+	a.ensureTestBatch()
+	return a.inviteTo(tier, a.batchID(testBatch), names...)
+}
+
+func (a *api) inviteTo(tier, batchID string, names ...string) inviteAdd {
 	a.t.Helper()
 	saved := a.cookie
 	if saved == nil {
 		a.login()
 	}
-	w := a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": tier, "names": names})
+	w := a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": tier, "batch_id": batchID, "names": names})
 	if w.Code != http.StatusOK {
 		a.t.Fatalf("tambah %s %v = %d %s", tier, names, w.Code, w.Body)
 	}

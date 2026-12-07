@@ -52,6 +52,8 @@ func withStdin(t *testing.T, input string) {
 	t.Cleanup(func() { os.Stdin = old })
 }
 
+const testBatch = "Batch uji"
+
 type cliEnv struct {
 	*testdb.Env
 	svc *registration.Service
@@ -63,17 +65,17 @@ func setupCLI(t *testing.T) cliEnv {
 	env.Reset(t)
 	// CLI login sebagai doomsday_app, sama seperti di container produksi.
 	t.Setenv("DATABASE_URL", env.AppURL)
+	// Batch uji dengan jadwal sangat lebar: selalu terbuka dengan jam nyata, yang dipakai CLI.
+	env.Exec(t, `INSERT INTO invite_batches (name, opens_at, closes_at) VALUES ($1, '2000-01-01 00:00+07', '2100-01-01 00:00+07')`, testBatch)
 	return cliEnv{Env: env, svc: registration.NewService(env.AppPool(t))}
 }
 
 // Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular.
 func (e cliEnv) register(t *testing.T, people ...registration.AttendeeRequest) registration.Result {
 	t.Helper()
-	name := people[0].AccountName
-	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ($1, $2, 'regular')
-		ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name))
-	if people[0].Address == "" {
-		people[0].Address, people[0].Size = "Jl. Merdeka No. 1, Jakarta 10110", "M"
+	e.invite(t, people[0].AccountName, "regular")
+	if people[0].Size == "" {
+		people[0].Size = "M"
 	}
 	in, errs := registration.Validate(registration.Request{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()})
 	if len(errs) > 0 {
@@ -84,6 +86,14 @@ func (e cliEnv) register(t *testing.T, people ...registration.AttendeeRequest) r
 		t.Fatal(err)
 	}
 	return res
+}
+
+// invite memasukkan nama ke batch uji (selalu terbuka). Nama yang sudah ada di daftar mana pun tidak diubah.
+func (e cliEnv) invite(t *testing.T, name, tier string) {
+	t.Helper()
+	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
+		VALUES ($1, $2, $3, (SELECT id FROM invite_batches WHERE name = $4))
+		ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name), tier, testBatch)
 }
 
 func person(name string) registration.AttendeeRequest {
@@ -114,7 +124,8 @@ func TestCLI_PemakaianSalah(t *testing.T) {
 		nil, {"tidak-ada"}, {"event"}, {"event", "set", "is_open"}, {"vip"}, {"vip", "list", "x"},
 		{"vip", "add"}, {"vip", "off"}, {"promote", "NVM-DD-ABC234"}, {"cancel", "a", "b"}, {"rename", "NVM-DD-ABC234", "0"},
 		{"invite"}, {"invite", "list", "x"}, {"invite", "add", "--tier"}, {"invite", "move", "budi"},
-		{"invite", "on"}, {"vip", "move", "budi"},
+		{"invite", "on"}, {"vip", "move", "budi"}, {"batch"}, {"batch", "list", "x"}, {"batch", "add"},
+		{"batch", "set", "Batch uji", "opens_at"}, {"invite", "move-batch", "budi"}, {"vip", "move-batch", "a", "b"},
 	} {
 		if _, err := runCLI(t, args...); !errors.Is(err, errUsage) {
 			t.Errorf("%v: error = %v, mau errUsage", args, err)
@@ -224,7 +235,7 @@ func TestCLI_EventSet(t *testing.T) {
 
 func TestCLI_Cancel(t *testing.T) {
 	e := setupCLI(t)
-	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ('vipb', 'vipb', 'vip')`)
+	e.invite(t, "vipb", "vip")
 	e.register(t, person("andi"))
 	b := e.register(t, registration.AttendeeRequest{FullName: "Bayu", Email: "bayu@email.com", AccountName: "vipb"}, person("bella"))
 
@@ -288,11 +299,11 @@ func TestCLI_Rename(t *testing.T) {
 // Perintah lama vip tetap jalan sebagai alias invite --tier vip.
 func TestCLI_VIPAlias(t *testing.T) {
 	e := setupCLI(t)
-	out, err := runCLI(t, "vip", "add", "Satu", "@dua", "@", "SATU")
+	out, err := runCLI(t, "vip", "add", "--batch", testBatch, "Satu", "@dua", "@", "SATU")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Daftar VIP.", "ditambah: Satu, @dua", `ditolak: "@", Nama akun wajib diisi.`)
+	mustContain(t, out, "Daftar VIP, batch Batch uji.", "ditambah: Satu, @dua", `ditolak: "@", Nama akun wajib diisi.`)
 	if n := e.QueryInt(t, `SELECT count(*) FROM invited_accounts WHERE tier = 'vip'`); n != 2 {
 		t.Errorf("%d nama VIP, mau 2", n)
 	}
@@ -307,7 +318,7 @@ func TestCLI_VIPAlias(t *testing.T) {
 	}
 	mustContain(t, out, "@dua", reg.Code, "Satu", "2 nama, 2 aktif.")
 
-	_, err = runCLI(t, "vip", "add", "--tier", "regular", "tiga")
+	_, err = runCLI(t, "vip", "add", "--batch", testBatch, "--tier", "regular", "tiga")
 	wantErr(t, err, "perintah vip selalu memakai daftar VIP")
 
 	out, err = runCLI(t, "vip", "off", " @SATU ")
@@ -324,7 +335,7 @@ func TestCLI_VIPAlias(t *testing.T) {
 	}
 	mustContain(t, out, "Satu (VIP) sekarang aktif.")
 
-	out, err = runCLI(t, "vip", "add", "satu")
+	out, err = runCLI(t, "vip", "add", "satu", "--batch", testBatch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,21 +351,25 @@ func TestCLI_Invite(t *testing.T) {
 	wantErr(t, err, "--tier regular atau --tier vip")
 	_, err = runCLI(t, "invite", "add", "budi", "--tier", "solo")
 	wantErr(t, err, "--tier harus regular atau vip")
+	_, err = runCLI(t, "invite", "add", "budi", "--tier", "regular")
+	wantErr(t, err, "sebutkan batch-nya")
+	_, err = runCLI(t, "invite", "add", "budi", "--tier", "regular", "--batch", "Tidak Ada")
+	wantErr(t, err, "batch \"Tidak Ada\" tidak ditemukan")
 
 	// --tier boleh ditulis sebelum atau sesudah nama.
-	out, err := runCLI(t, "invite", "add", "--tier", "regular", "Reguler", "@dipakai")
+	out, err := runCLI(t, "invite", "add", "--tier", "regular", "--batch", "batch UJI", "Reguler", "@dipakai")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Daftar Regular.", "ditambah: Reguler, @dipakai")
-	out, err = runCLI(t, "invite", "add", "Vina", "--tier=vip")
+	mustContain(t, out, "Daftar Regular, batch Batch uji.", "ditambah: Reguler, @dipakai")
+	out, err = runCLI(t, "invite", "add", "Vina", "--tier=vip", "--batch="+testBatch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Daftar VIP.", "ditambah: Vina")
+	mustContain(t, out, "Daftar VIP, batch Batch uji.", "ditambah: Vina")
 
 	// Nama yang ada di daftar lain disebut daftarnya.
-	out, err = runCLI(t, "invite", "add", "--tier", "vip", "reguler")
+	out, err = runCLI(t, "invite", "add", "--tier", "vip", "--batch", testBatch, "reguler")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +383,7 @@ func TestCLI_Invite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Reguler Regular aktif -", "@dipakai Regular aktif "+reg.Code, "Vina VIP aktif -", "3 nama, 3 aktif.")
+	mustContain(t, out, "Reguler Regular Batch uji aktif -", "@dipakai Regular Batch uji aktif "+reg.Code, "Vina VIP Batch uji aktif -", "3 nama, 3 aktif.")
 	out, _ = runCLI(t, "invite", "list", "--tier", "vip")
 	mustContain(t, out, "Vina", "1 nama, 1 aktif.")
 
@@ -425,18 +440,21 @@ func TestCLI_EventExchangeAt(t *testing.T) {
 	}
 }
 
-func TestCLI_RenameAlamatSize(t *testing.T) {
+func TestCLI_RenameSize(t *testing.T) {
 	e := setupCLI(t)
-	e.Exec(t, `INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ('vipku', 'vipku', 'vip')`)
+	e.invite(t, "vipku", "vip")
 	res := e.register(t, registration.AttendeeRequest{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku"}, person("tamu"))
 
-	out, err := runCLI(t, "rename", res.Code, "0", "--address", "  Jl. Sudirman No. 5, Jakarta 10220 ", "--size", "XXL")
+	out, err := runCLI(t, "rename", res.Code, "0", "--size", "XXL")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "alamat Jl. Merdeka No. 1, Jakarta 10110 Jl. Sudirman No. 5, Jakarta 10220", "size M XXL")
-	if n := e.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 0 AND address = 'Jl. Sudirman No. 5, Jakarta 10220' AND size = 'XXL'`); n != 1 {
-		t.Error("rename alamat dan size tidak tersimpan")
+	mustContain(t, out, "size M XXL")
+	if strings.Contains(out, "alamat") {
+		t.Errorf("rename masih menampilkan alamat:\n%s", out)
+	}
+	if n := e.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 0 AND size = 'XXL'`); n != 1 {
+		t.Error("rename size tidak tersimpan")
 	}
 
 	bad := []struct {
@@ -444,15 +462,16 @@ func TestCLI_RenameAlamatSize(t *testing.T) {
 		msg  string
 	}{
 		{[]string{res.Code, "0", "--size", "XXXL"}, "Pilih size badan."},
-		{[]string{res.Code, "0", "--address", "Jl. Mawar"}, "Isi alamat lengkap"},
-		{[]string{res.Code, "1", "--address", "Jl. Merdeka No. 1, Jakarta 10110"}, "Alamat hanya diisi pendaftar utama."},
 		{[]string{res.Code, "1", "--size", "M"}, "Size hanya diisi pendaftar utama."},
 	}
 	for _, c := range bad {
 		_, err := runCLI(t, append([]string{"rename"}, c.args...)...)
 		wantErr(t, err, c.msg)
 	}
-	// Mengganti nama tamu tetap jalan tanpa alamat.
+	// --address sudah dihapus, jadi dibaca sebagai flag tidak dikenal.
+	if _, err := runCLI(t, "rename", res.Code, "0", "--address", "Jl. Mawar No. 1"); !errors.Is(err, errUsage) {
+		t.Errorf("--address: %v", err)
+	}
 	if _, err := runCLI(t, "rename", res.Code, "1", "--name", "Tamu Baru"); err != nil {
 		t.Errorf("rename tamu: %v", err)
 	}
@@ -499,5 +518,79 @@ func TestCLI_EventExchangeUntil(t *testing.T) {
 	}
 	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE exchange_at IS NULL AND exchange_until IS NULL`); n != 1 {
 		t.Error("jadwal tukar kartu tidak kosong")
+	}
+}
+
+func TestCLI_Batch(t *testing.T) {
+	e := setupCLI(t)
+	out, err := runCLI(t, "batch", "add", "  Gelombang 2  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Batch Gelombang 2 dibuat, belum ada jadwal.")
+	_, err = runCLI(t, "batch", "add", "gelombang 2")
+	wantErr(t, err, "Nama batch sudah dipakai.")
+
+	// Jam dibaca sebagai WIB dan berlaku per menit.
+	out, err = runCLI(t, "batch", "set", "GELOMBANG 2", "opens_at", "2099-12-10 09:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "buka 2099-12-10 09:00 WIB, tutup (kosong)")
+	if _, err := runCLI(t, "batch", "set", "Gelombang 2", "closes_at", "2099-12-14 23:59"); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.QueryInt(t, `SELECT count(*) FROM invite_batches WHERE name = 'Gelombang 2'
+		AND opens_at = '2099-12-10 02:00Z' AND closes_at = '2099-12-14 16:59Z'`); n != 1 {
+		t.Error("jadwal batch tidak tersimpan dalam WIB")
+	}
+	_, err = runCLI(t, "batch", "set", "Gelombang 2", "closes_at", "2099-12-01 00:00")
+	wantErr(t, err, "Jam buka harus sebelum jam tutup.")
+	_, err = runCLI(t, "batch", "set", "Gelombang 2", "closes_at", "14-12-2099")
+	wantErr(t, err, "YYYY-MM-DD HH:MM")
+	_, err = runCLI(t, "batch", "set", "Gelombang 2", "warna", "x")
+	wantErr(t, err, "field batch hanya name, opens_at, atau closes_at")
+	_, err = runCLI(t, "batch", "set", "Tidak Ada", "name", "x")
+	wantErr(t, err, "tidak ditemukan")
+
+	if _, err := runCLI(t, "invite", "add", "--tier", "regular", "--batch", "Gelombang 2", "rani"); err != nil {
+		t.Fatal(err)
+	}
+	out, err = runCLI(t, "batch", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Batch uji", "terbuka", "Gelombang 2 2099-12-10 09:00 WIB 2099-12-14 23:59 WIB belum buka 1 0",
+		"23:59 berarti sampai 23:59:59 WIB")
+	// Link batch ikut tampil, dengan kode yang sama dengan database.
+	_, link, found := strings.Cut(out[strings.Index(out, "Gelombang 2"):], "https://letter.novoidminds.com/?b=")
+	if !found || len(link) < 8 ||
+		e.QueryInt(t, `SELECT count(*) FROM invite_batches WHERE name = 'Gelombang 2' AND link_code = $1`, link[:8]) != 1 {
+		t.Errorf("link Gelombang 2 tidak tampil atau kodenya salah:\n%s", out)
+	}
+
+	// Pindah batch lewat nama, ditolak kalau nama sedang dipakai registrasi aktif.
+	out, err = runCLI(t, "invite", "move-batch", "@RANI", "batch uji")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "rani sekarang di batch Batch uji.")
+	reg := e.register(t, person("rani"))
+	_, err = runCLI(t, "invite", "move-batch", "rani", "Gelombang 2")
+	wantErr(t, err, "tidak bisa dipindah ke batch lain")
+	if _, err := e.svc.Cancel(context.Background(), reg.Code); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runCLI(t, "invite", "move-batch", "rani", "Gelombang 2"); err != nil {
+		t.Errorf("pindah setelah batal: %v", err)
+	}
+
+	out, err = runCLI(t, "batch", "set", "Gelombang 2", "name", "Gelombang Dua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "Batch Gelombang Dua:")
+	if _, err := runCLI(t, "batch", "set", "Gelombang Dua", "opens_at", "-"); err != nil {
+		t.Errorf("kosongkan jadwal: %v", err)
 	}
 }

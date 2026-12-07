@@ -7,11 +7,11 @@ Situs: https://letter.novoidminds.com
 ## Fitur
 
 - Pendaftaran dua langkah: cek nama akun, lalu formulir VIP atau Regular. Di database dan API tipe Regular tetap bernilai `solo`.
-- Pendaftar utama (Regular maupun VIP) mengisi alamat pengiriman dan size badan untuk merchandise. Tamu tidak.
-- Hanya nama aktif di daftar undangan (Regular atau VIP) yang bisa mendaftar. Satu nama hanya ada di satu daftar, dan hanya bisa dipakai satu registrasi aktif. Pemiliknya bisa membuka kartunya lagi dengan email waktu mendaftar.
+- Pendaftar utama (Regular maupun VIP) memilih size badan untuk sample yang dibagikan saat tukar tiket. Tamu tidak. Alamat tidak lagi diminta.
+- Hanya nama aktif di daftar undangan (Regular atau VIP) yang bisa mendaftar, dan hanya selama batch-nya terbuka. Satu nama hanya ada di satu daftar, dan hanya bisa dipakai satu registrasi aktif. Pemiliknya bisa membuka kartunya lagi dengan email waktu mendaftar.
 - Tanpa batas kursi dan tanpa daftar tunggu: setiap registrasi baru langsung terkonfirmasi.
 - Kartu akses yang bisa dibagikan atau diunduh sebagai PNG.
-- Halaman admin: ringkasan peserta dan jumlah size badan, ekspor Excel, dan dua daftar undangan (Regular dan VIP) dengan tambah, cari, nonaktifkan, dan pindah daftar.
+- Halaman admin: ringkasan peserta per batch dan jumlah size badan, ekspor Excel, batch undangan dengan jadwal buka dan tutup, dan dua daftar undangan (Regular dan VIP) dengan tambah, cari, nonaktifkan, pindah daftar, dan pindah batch.
 - CLI admin untuk konfigurasi acara, cancel, rename, dan daftar undangan.
 
 ## Teknologi
@@ -38,7 +38,7 @@ Field acara (`event_config`, diubah lewat `doomsday-admin event set <field> <nil
 
 Tidak ada field kapasitas: batas kursi dihapus di migrasi 0009.
 
-Data per peserta: nama lengkap, email, nama akun. Pendaftar utama juga menyimpan alamat pengiriman (10 sampai 300 karakter) dan size badan (S, M, L, XL, XXL). Kartu akses tidak menampilkan alamat dan size karena sering dibagikan. Rename lewat CLI: `doomsday-admin rename <kode> 0 --address ".." --size M`.
+Data per peserta: nama lengkap, email, nama akun. Pendaftar utama juga menyimpan size badan (S, M, L, XL, XXL). Alamat dihapus di migrasi 0010. Field `address` dari klien lama diabaikan, tidak disimpan. Kartu akses tidak menampilkan size karena sering dibagikan. Rename lewat CLI: `doomsday-admin rename <kode> 0 --size M`.
 
 ## Daftar undangan
 
@@ -46,12 +46,47 @@ Admin mengelola dua daftar nama akun lewat halaman admin atau CLI: Regular dan V
 
 ```bash
 doomsday-admin invite list [--tier regular|vip]
-doomsday-admin invite add --tier regular budi @sari      # --tier wajib saat menambah
+doomsday-admin invite add --tier regular --batch "Batch 1" budi @sari   # --tier dan --batch wajib
 doomsday-admin invite off budi                            # registrasi yang sudah memakainya tetap berlaku
 doomsday-admin invite on budi
 doomsday-admin invite move budi --tier vip                # ditolak kalau nama sedang dipakai registrasi aktif
+doomsday-admin invite move-batch budi "Batch 2"           # ditolak kalau nama sedang dipakai registrasi aktif
 doomsday-admin vip list|add|off|on ...                    # alias lama, sama dengan --tier vip
 ```
+
+### Batch undangan
+
+Setiap nama, Regular maupun VIP, wajib masuk satu batch (`invite_batches`: nama, `opens_at`, `closes_at`, timestamptz). Nama bisa mendaftar kalau nama aktif, batch-nya terbuka (`opens_at <= sekarang <= closes_at`), dan acara `is_open`. Jam diisi dalam WIB per menit, dan jam tutup berlaku sampai akhir menitnya (23.59 berarti sampai 23.59.59). Batch tanpa jadwal dianggap belum buka.
+
+| Keadaan | Kode | Pesan di kolom nama akun |
+|---|---|---|
+| Belum buka | `invite_not_open` (403) | Undangan kamu dibuka Jumat, 18 Desember 2026 pukul 19.00 WIB. |
+| Sudah tutup | `invite_expired` (403) | Batas konfirmasi undangan ini sudah lewat (Jumat, 18 Desember 2026 pukul 19.00 WIB). Hubungi admin NVM. |
+
+Nama yang sudah terdaftar tetap dibalas `account_taken`, jadi "Lihat kartu saya" jalan kapan pun. Jadwal dicek lagi saat registrasi dikirim, di dalam lock yang sama dengan cek nama. `account-check` membalas `closes_at`, dan langkah 2 formulir menampilkan "Konfirmasi sebelum ...". Pindah batch ditolak kalau nama sedang dipakai registrasi aktif. Admin: `GET/POST/PATCH /api/admin/batches`, `POST /api/admin/invites` wajib `batch_id`, `PATCH /api/admin/invites/:id` dengan `batch_id` untuk pindah batch.
+
+```bash
+doomsday-admin batch list
+doomsday-admin batch add "Batch 2"                        # tanpa jadwal: belum buka
+doomsday-admin batch set "Batch 2" opens_at "2026-12-10 09:00"
+doomsday-admin batch set "Batch 2" closes_at "2026-12-12 23:59"
+doomsday-admin batch set "Batch 2" name "Gelombang 2"     # nilai "-" mengosongkan jadwal
+```
+
+### Link undangan per batch
+
+Setiap batch punya kode link 8 karakter (alfabet kode registrasi, tanpa O, I, L, 0, 1) yang dibuat otomatis. Kirim link batch ke nama-nama di batch itu: `https://letter.novoidminds.com/?b=KODE`, boleh digabung dengan nama penerima: `/?b=KODE&to=Budi`. Link ada di halaman admin bagian Batch undangan (tombol "Salin link") dan di `doomsday-admin batch list`.
+
+Amplop memanggil `GET /api/invite-status?b=KODE` (no-store, rate limit per IP) dan membalas `{ state, opens_at, closes_at }`:
+
+| state | Kapan | Amplop |
+|---|---|---|
+| `open` | Batch dari kode sedang terbuka | Bisa diketuk seperti biasa |
+| `not_open` | Batch belum buka, atau tanpa jadwal | Tersegel, cap SEALED, tanggal buka |
+| `expired` | Batch sudah lewat | Tersegel, cap EXPIRED, tanggal tutup, tombol lihat kartu |
+| `closed` | `is_open` false, mengalahkan semua state lain | Tersegel, cap CLOSED, tombol lihat kartu |
+
+Tanpa kode, atau kode tidak dikenal: `closed` kalau `is_open` false, `open` kalau ada batch yang sedang terbuka, `not_open` kalau ada batch yang akan buka (yang paling dekat), selain itu `expired` (batch yang paling akhir tutup, atau tanpa tanggal kalau belum ada batch berjadwal). Kalau status gagal dimuat, amplop dianggap terbuka, karena formulir tetap diperiksa server. Kartu yang tersimpan di perangkat selalu tampil, apa pun state-nya. Status dicek ulang saat amplop diketuk. Tombol "Sudah konfirmasi? Lihat kartu saya" membuka pencarian kartu dengan nama akun dan email tanpa cek nama akun.
 
 Migrasi 0009 sengaja gagal kalau masih ada registrasi tanpa nama undangan (data uji dari sebelum daftar Regular ada), dan seluruh migrasi dibatalkan. Bersihkan data itu, lalu jalankan `migrate force 8` dan `migrate up` lagi.
 

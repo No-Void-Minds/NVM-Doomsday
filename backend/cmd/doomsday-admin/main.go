@@ -48,6 +48,8 @@ func run(ctx context.Context, args []string) error {
 		return withPool(ctx, func(pool *pgxpool.Pool) error {
 			return inviteCmd(ctx, invite.NewService(pool), args[1:], "")
 		})
+	case "batch":
+		return withPool(ctx, func(pool *pgxpool.Pool) error { return batchCmd(ctx, invite.NewService(pool), args[1:]) })
 	// Alias lama dari sebelum ada daftar Regular: sama dengan invite --tier vip.
 	case "vip":
 		return withPool(ctx, func(pool *pgxpool.Pool) error {
@@ -66,18 +68,25 @@ Perintah:
   event show                tampilkan konfigurasi acara dan jumlah peserta
   event set <field> <nilai> ubah satu field, nilai "-" mengosongkan field yang boleh kosong
   cancel <kode>             batalkan registrasi, nama akun undangannya bisa dipakai lagi
-  rename <kode> <posisi> [--name ..] [--email ..] [--account ..] [--address ..] [--size ..]
+  rename <kode> <posisi> [--name ..] [--email ..] [--account ..] [--size ..]
                             ubah data satu peserta, posisi 0 pendaftar, 1 sampai 3 tamu.
-                            --address dan --size (S, M, L, XL, XXL) hanya untuk posisi 0
+                            --size (S, M, L, XL, XXL) hanya untuk posisi 0
+  batch list                tampilkan batch undangan, jadwal, status, dan jumlah nama
+  batch add <nama-batch>    buat batch tanpa jadwal (belum buka sampai jadwalnya diisi)
+  batch set <nama-batch> <field> <nilai>
+                            field: name, opens_at, closes_at. Jam tutup berlaku sampai akhir
+                            menitnya. Nilai "-" mengosongkan jadwal
   invite list [--tier regular|vip]
-                            tampilkan daftar undangan dan registrasi yang memakai tiap nama
-  invite add --tier regular|vip <nama>...
-                            tambah nama ke daftar Regular atau VIP. Nama di luar kedua daftar
-                            tidak bisa mendaftar
+                            tampilkan daftar undangan, batch, dan registrasi tiap nama
+  invite add --tier regular|vip --batch <nama-batch> <nama>...
+                            tambah nama ke daftar Regular atau VIP di satu batch. Nama di luar
+                            kedua daftar tidak bisa mendaftar
   invite off <nama>         nonaktifkan nama, registrasi yang sudah memakainya tetap berlaku
   invite on <nama>          aktifkan lagi nama yang pernah dinonaktifkan
   invite move <nama> --tier regular|vip
                             pindah nama ke daftar lain, ditolak kalau nama sedang dipakai
+  invite move-batch <nama> <nama-batch>
+                            pindah nama ke batch lain, ditolak kalau nama sedang dipakai
   vip list|add|off|on ...   alias lama, sama dengan invite ... --tier vip
 
 Field event: title, film_title, cinema_name, address, city, studio, gather_at, show_at,

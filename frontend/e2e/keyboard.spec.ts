@@ -59,9 +59,6 @@ test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({
   await page.keyboard.type('Vina')
   await page.keyboard.press('Tab')
   await page.keyboard.type('vina@email.com')
-  await page.keyboard.press('Tab')
-  await expect(primary.getByRole('textbox', { name: 'Alamat Pengiriman' })).toBeFocused()
-  await page.keyboard.type('Jl. Merdeka No. 1, Jakarta 10110')
 
   // Tombol Size chart ada sebelum radio, lalu grup radio: Tab masuk ke pilihan pertama, panah berpindah
   // pilihan, Space memilih.
@@ -137,7 +134,10 @@ test('FAQ: Enter membuka, Escape menutup dan fokus tetap di pertanyaan', async (
 
 test('admin hanya dengan keyboard di 320px: masuk, unduh, daftar undangan, keluar', async ({
   page,
+  db,
 }) => {
+  // Nama baru wajib masuk batch.
+  await db.addBatch('Batch 1', null, null)
   await page.goto('/admin')
   const password = page.getByLabel('Sandi admin')
   await expect(password).toBeFocused()
@@ -155,7 +155,7 @@ test('admin hanya dengan keyboard di 320px: masuk, unduh, daftar undangan, kelua
   const names = page
     .getByRole('region', { name: 'Daftar VIP' })
     .getByRole('textbox', { name: 'Nama akun VIP', exact: true })
-  await tabTo(page, names)
+  await tabTo(page, names, 150)
   await page.keyboard.type('budi')
   await tabTo(page, page.getByRole('button', { name: 'Tambah ke daftar VIP' }))
   await page.keyboard.press('Enter')
@@ -166,7 +166,7 @@ test('admin hanya dengan keyboard di 320px: masuk, unduh, daftar undangan, kelua
 
   // Keluar ada di atas kedua daftar undangan, jadi dicapai mundur dengan Shift+Tab.
   const logout = page.getByRole('button', { name: 'Keluar' })
-  await tabTo(page, logout, 80, 'Shift+Tab')
+  await tabTo(page, logout, 150, 'Shift+Tab')
   await page.keyboard.press('Enter')
   await expect(page.getByText('Kamu sudah keluar.')).toBeVisible()
   await expect(password).toBeFocused()

@@ -119,13 +119,13 @@ func TestAdmin_EksporCSV(t *testing.T) {
 	}
 	for i, wl := range want {
 		r := records[i+1]
-		got := line{r[1], r[2], r[3], r[4], r[5], r[9]}
+		got := line{r[1], r[2], r[3], r[4], r[5], r[8]}
 		if got != wl {
 			t.Errorf("baris %d = %+v, mau %+v", i+1, got, wl)
 		}
 	}
-	if !regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$`).MatchString(records[1][10]) {
-		t.Errorf("waktu daftar = %q", records[1][10])
+	if !regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$`).MatchString(records[1][9]) {
+		t.Errorf("waktu daftar = %q", records[1][9])
 	}
 }
 
@@ -152,8 +152,8 @@ func TestAdmin_EksporXLSX(t *testing.T) {
 	if len(rows) != 5 {
 		t.Fatalf("%d baris, mau 5", len(rows))
 	}
-	if rows[1][5] != "=1+1" || rows[1][9] != "@uji2" {
-		t.Errorf("isian rumus diubah: %q %q", rows[1][5], rows[1][9])
+	if rows[1][5] != "=1+1" || rows[1][8] != "@uji2" {
+		t.Errorf("isian rumus diubah: %q %q", rows[1][5], rows[1][8])
 	}
 	if formula, _ := f.GetCellFormula("Peserta", "F2"); formula != "" {
 		t.Errorf("=1+1 tersimpan sebagai rumus %q", formula)
@@ -264,9 +264,10 @@ func TestAdminInvites_TambahDanTempel(t *testing.T) {
 		t.Errorf("%d nama tersimpan, mau 5", n)
 	}
 
+	batch := a.batchID(testBatch)
 	for _, body := range []any{
-		map[string]any{"tier": "vip", "names": []string{}},
-		map[string]any{"tier": "vip", "names": []string{"", "  "}},
+		map[string]any{"tier": "vip", "batch_id": batch, "names": []string{}},
+		map[string]any{"tier": "vip", "batch_id": batch, "names": []string{"", "  "}},
 	} {
 		e := expectError(t, a.send(http.MethodPost, "/api/admin/invites", body), http.StatusUnprocessableEntity, CodeValidation)
 		if fieldMessage(e, "names") != "Isi minimal satu nama akun." {
@@ -283,7 +284,7 @@ func TestAdminInvites_TambahDanTempel(t *testing.T) {
 	for i := range many {
 		many[i] = "nama" + uuid.NewString()[:8]
 	}
-	e := expectError(t, a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": "vip", "names": many}), http.StatusUnprocessableEntity, CodeValidation)
+	e := expectError(t, a.send(http.MethodPost, "/api/admin/invites", map[string]any{"tier": "vip", "batch_id": batch, "names": many}), http.StatusUnprocessableEntity, CodeValidation)
 	if fieldMessage(e, "names") != "Maksimal 500 nama sekali tambah. Bagi jadi beberapa kali." {
 		t.Errorf("501 nama = %+v", e.Error)
 	}
@@ -350,7 +351,7 @@ func TestAdminInvites_NonaktifkanDanAktifkanLagi(t *testing.T) {
 	expectError(t, a.patchInvite(uuid.NewString(), map[string]bool{"is_active": false}), http.StatusNotFound, CodeNotFound)
 	for _, body := range []string{`{}`, `{"is_active":"tidak"}`, `{"is_active":null}`, `bukan json`, `{"is_active":true,"tier":"vip"}`} {
 		e := expectError(t, a.patchInvite(used.ID, body), http.StatusUnprocessableEntity, CodeValidation)
-		if fieldMessage(e, "is_active") != "Pilih aktif, nonaktif, atau pindah daftar." {
+		if fieldMessage(e, "is_active") != "Pilih aktif, nonaktif, pindah daftar, atau pindah batch." {
 			t.Errorf("%s = %+v", body, e.Error)
 		}
 	}

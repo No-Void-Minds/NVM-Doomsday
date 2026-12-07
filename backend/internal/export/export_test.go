@@ -148,21 +148,21 @@ func TestWriteCSV_IsiDanUrutan(t *testing.T) {
 		t.Errorf("kode/status = %s\nmau %s", got, want)
 	}
 	// 10.00 UTC sama dengan 17.00 WIB.
-	if records[1][10] != "2026-11-05 17:00:00" {
-		t.Errorf("waktu daftar = %q", records[1][10])
+	if records[1][9] != "2026-11-05 17:00:00" {
+		t.Errorf("waktu daftar = %q", records[1][9])
 	}
 }
 
 func TestWriteCSV_FormulaInjection(t *testing.T) {
 	rows := []Row{{
 		Code: "NVM-DD-AAAAAA", Status: "Terkonfirmasi", Type: "Regular", Role: "Pendaftar",
-		PrimaryName: "=1+1", FullName: "+HYPERLINK(\"x\")", Email: "-1@email.com", Address: "=Jl. Merdeka No. 1", Size: "M",
+		PrimaryName: "=1+1", FullName: "+HYPERLINK(\"x\")", Email: "-1@email.com", Size: "M",
 		AccountName:  "@uji2",
 		RegisteredAt: t0,
 	}}
 	records := readCSV(t, writeCSV(t, rows))
 	got := records[1]
-	want := map[int]string{4: "'=1+1", 5: "'+HYPERLINK(\"x\")", 6: "'-1@email.com", 7: "'=Jl. Merdeka No. 1", 8: "M", 9: "'@uji2"}
+	want := map[int]string{4: "'=1+1", 5: "'+HYPERLINK(\"x\")", 6: "'-1@email.com", 7: "M", 8: "'@uji2"}
 	for i, w := range want {
 		if got[i] != w {
 			t.Errorf("kolom %s = %q, mau %q", header[i], got[i], w)
@@ -172,8 +172,8 @@ func TestWriteCSV_FormulaInjection(t *testing.T) {
 	rows[0].FullName, rows[0].AccountName = "\tTab", "\rCR"
 	got = readCSV(t, writeCSV(t, rows))[1]
 	// csv.Writer dengan UseCRLF membuang CR tunggal di dalam sel, jadi yang tersisa cukup diawali apostrof.
-	if got[5] != "'\tTab" || !strings.HasPrefix(got[7], "'") {
-		t.Errorf("tab atau CR di awal sel tidak diberi apostrof: %q, %q", got[5], got[7])
+	if got[5] != "'\tTab" || !strings.HasPrefix(got[8], "'") {
+		t.Errorf("tab atau CR di awal sel tidak diberi apostrof: %q, %q", got[5], got[8])
 	}
 }
 
@@ -255,7 +255,7 @@ func TestWriteXLSX_RumusTersimpanSebagaiTeks(t *testing.T) {
 	if v, _ := f.GetCellValue("Peserta", "F2"); v != "=1+1" {
 		t.Errorf("nama = %q", v)
 	}
-	if v, _ := f.GetCellValue("Peserta", "J2"); v != "@uji2" {
+	if v, _ := f.GetCellValue("Peserta", "I2"); v != "@uji2" {
 		t.Errorf("nama akun = %q", v)
 	}
 }
@@ -271,35 +271,33 @@ func TestWriteXLSX_Kosong(t *testing.T) {
 	}
 }
 
-// Tipe ditulis "Regular" untuk solo. Alamat dan size hanya ada di baris pendaftar utama.
-func TestFromDB_TipeDanAlamat(t *testing.T) {
-	address := "Jl. Merdeka No. 1, Jakarta 10110"
+// Tipe ditulis "Regular" untuk solo. Size hanya ada di baris pendaftar utama, dan tidak ada lagi kolom Alamat.
+func TestFromDB_TipeDanSize(t *testing.T) {
 	primary := dbRow("NVM-DD-AAAAAA", sqlc.RegistrationStatusConfirmed, 0, "Andi", t0)
 	primary.Type = sqlc.RegistrationTypeSolo
-	primary.Address = &address
 	primary.Size = sqlc.NullClothingSize{ClothingSize: sqlc.ClothingSizeXL, Valid: true}
 	guest := dbRow("NVM-DD-BBBBBB", sqlc.RegistrationStatusConfirmed, 1, "Ayu", t0)
 
 	rows := FromDB([]sqlc.ListExportRowsRow{primary, guest})
-	if rows[0].Type != "Regular" || rows[0].Address != address || rows[0].Size != "XL" {
+	if rows[0].Type != "Regular" || rows[0].Size != "XL" {
 		t.Errorf("pendaftar utama = %+v", rows[0])
 	}
-	if rows[1].Type != "VIP" || rows[1].Address != "" || rows[1].Size != "" {
+	if rows[1].Type != "VIP" || rows[1].Size != "" {
 		t.Errorf("tamu = %+v", rows[1])
 	}
 
 	records := readCSV(t, writeCSV(t, rows))
-	if records[0][7] != "Alamat" || records[0][8] != "Size" || records[0][6] != "Email" {
+	if strings.Join(records[0][6:9], "|") != "Email|Size|Nama akun" || strings.Contains(strings.Join(records[0], "|"), "Alamat") {
 		t.Errorf("judul kolom = %v", records[0])
 	}
-	if records[1][7] != address || records[1][8] != "XL" || records[1][2] != "Regular" {
+	if records[1][7] != "XL" || records[1][2] != "Regular" {
 		t.Errorf("baris CSV = %v", records[1])
 	}
 	f := openXLSX(t, rows)
-	if v, _ := f.GetCellValue("Peserta", "H2"); v != address {
-		t.Errorf("alamat di XLSX = %q", v)
+	if v, _ := f.GetCellValue("Peserta", "H2"); v != "XL" {
+		t.Errorf("size di XLSX = %q", v)
 	}
-	if v, _ := f.GetCellValue("Peserta", "I3"); v != "" {
+	if v, _ := f.GetCellValue("Peserta", "H3"); v != "" {
 		t.Errorf("size tamu di XLSX = %q", v)
 	}
 }

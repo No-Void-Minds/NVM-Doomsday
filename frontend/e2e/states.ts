@@ -136,6 +136,50 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await submitAccount(page, 'nama_yang_tidak_ada_di_daftar_undangan', { invite: false })
     await expect(page.getByText('Nama akun ini belum ada di daftar undangan.')).toBeVisible()
   },
+  // Pesan jadwal batch di kolom nama akun, dengan nama hari dan bulan terpanjang.
+  'batch-belum-buka': async ({ page, db }) => {
+    await db.addBatch('Gelombang 2', "'2099-09-30 21:30+07'", "'2099-10-31 21:30+07'")
+    await db.inviteTo('Gelombang 2', 'regular', 'budi_nanti')
+    await openInvite(page)
+    await submitAccount(page, 'budi_nanti', { invite: false })
+    await expect(page.getByText('Undangan kamu dibuka')).toBeVisible()
+  },
+  'batch-tutup': async ({ page, db }) => {
+    await db.addBatch('Lama', "'1999-12-01 10:00+07'", "'2000-09-30 10:05+07'")
+    await db.inviteTo('Lama', 'regular', 'budi_lama')
+    await openInvite(page)
+    await submitAccount(page, 'budi_lama', { invite: false })
+    await expect(page.getByText('Batas konfirmasi undangan ini sudah lewat')).toBeVisible()
+  },
+  // Bagian Batch undangan dengan nama batch panjang dan form pindah batch yang terbuka.
+  'admin-batch': async ({ page, db }) => {
+    const long = 'Gelombang_kedua_untuk_nama_yang_cukup_panjang_xx'
+    await db.addBatch(long, "now() - interval '1 day'", "now() + interval '30 days'")
+    await db.inviteTo(long, 'regular', 'nama_akun_regular_yang_cukup_panjang_untuk_layar')
+    await loginAdmin(page)
+    const regular = page.getByRole('region', { name: 'Daftar Regular' })
+    await regular.getByRole('button', { name: /^Pindah batch/ }).click()
+    await expect(regular.getByRole('button', { name: /^Simpan batch/ })).toBeVisible()
+  },
+  // Amplop tersegel dengan cap, teks keadaan, dan tombol lihat kartu (kecuali SEALED).
+  'amplop-expired': async ({ page, db }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await db.addBatch('Lama', "'1999-12-01 10:00+07'", "'2000-09-30 10:05+07'")
+    await page.goto(`/?b=${await db.linkCode('Lama')}&to=Budi%20Santoso%20Wicaksono%20Panjang`)
+    await expect(page.getByText('EXPIRED', { exact: true })).toBeVisible()
+  },
+  'amplop-sealed': async ({ page, db }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await db.addBatch('Nanti', "'2099-09-30 21:30+07'", "'2099-10-31 21:30+07'")
+    await page.goto(`/?b=${await db.linkCode('Nanti')}`)
+    await expect(page.getByText('SEALED', { exact: true })).toBeVisible()
+  },
+  'amplop-closed': async ({ page, db }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await db.setEvent({ is_open: false })
+    await page.goto('/')
+    await expect(page.getByText('CLOSED', { exact: true })).toBeVisible()
+  },
   'admin-masuk': async ({ page }) => {
     await page.goto('/admin')
     await page.getByLabel('Sandi admin').fill(`${E2E_ADMIN_PASSWORD}-salah`)

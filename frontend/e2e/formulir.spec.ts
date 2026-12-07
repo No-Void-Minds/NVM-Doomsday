@@ -1,7 +1,6 @@
 import { randomIp, expect, test, watchConsole } from './fixtures'
 import {
   accountField,
-  ADDRESS,
   cardCode,
   cardHeading,
   confirmButton,
@@ -27,13 +26,13 @@ const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN =
   'Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar.'
 const NOT_INVITED = 'Nama akun ini belum ada di daftar undangan. Hubungi admin NVM.'
-const MSG_ADDRESS = 'Isi alamat lengkap untuk pengiriman merchandise.'
 const MSG_SIZE = 'Pilih size badan.'
+const SIZE_HINT = 'Untuk sample yang dibagikan saat tukar tiket.'
 
 const addGuestButton = (page: import('@playwright/test').Page) =>
   page.getByRole('button', { name: 'Tambah Tamu' })
 
-test('Regular: alamat dan size wajib, error di kolomnya, lalu kartu Regular dengan cap CONFIRMED', async ({
+test('Regular: tanpa alamat, size wajib, error di kolomnya, lalu kartu Regular dengan cap CONFIRMED', async ({
   page,
   db,
 }) => {
@@ -46,18 +45,16 @@ test('Regular: alamat dan size wajib, error di kolomnya, lalu kartu Regular deng
 
   await fillPerson(primaryGroup(page), { name: '  Budi Santoso ', email: ' Budi@Email.COM ' })
   await submitRegistration(page)
-  const address = primaryGroup(page).getByRole('textbox', { name: 'Alamat Pengiriman' })
-  await expect(address).toHaveAccessibleDescription(
-    `Untuk pengiriman merchandise. Tulis lengkap sampai kode pos. ${MSG_ADDRESS}`,
-  )
-  await expect(address).toBeFocused()
+  // Kolom alamat sudah dihapus: kolom salah pertama adalah size.
+  await expect(page.getByRole('textbox', { name: 'Alamat Pengiriman' })).toHaveCount(0)
+  await expect(primaryGroup(page).getByRole('radio', { name: 'S', exact: true })).toBeFocused()
   await expect(page.getByText(MSG_SIZE)).toBeVisible()
   await expect(page.getByRole('group', { name: 'Size Badan' })).toHaveAccessibleDescription(
-    MSG_SIZE,
+    `${SIZE_HINT} ${MSG_SIZE}`,
   )
+  await expect(page.getByRole('checkbox', { name: CONSENT })).toBeVisible()
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(0)
 
-  await address.fill(`  ${ADDRESS}  `)
   // Radio bawaan browser: panah kanan berpindah pilihan.
   await primaryGroup(page)
     .locator('label')
@@ -73,15 +70,13 @@ test('Regular: alamat dan size wajib, error di kolomnya, lalu kartu Regular deng
   await expect(card.locator('dl > div').filter({ hasText: 'Tipe' })).toContainText('Regular')
   await expect(card.getByText('CONFIRMED', { exact: true })).toBeVisible()
   await expect(card.getByText('Budi Santoso', { exact: true })).toBeVisible()
-  // Kartu sering dibagikan, jadi alamat dan size tidak tampil.
-  await expect(card).not.toContainText(ADDRESS)
 
   expect(
     await db.count(
       `SELECT count(*) FROM registrations r JOIN attendees a ON a.registration_id = r.id
        WHERE r.code = $1 AND r.type = 'solo' AND r.status = 'confirmed' AND a.email = 'budi@email.com'
-       AND a.account_name = 'budi_solo' AND a.address = $2 AND a.size = 'L'`,
-      [code, ADDRESS],
+       AND a.account_name = 'budi_solo' AND a.size = 'L'`,
+      [code],
     ),
   ).toBe(1)
 })
@@ -101,7 +96,7 @@ test('validasi di browser: pesan per kolom, ringkasan, fokus ke kolom salah pert
   await submitAccount(page, 'budi')
   await primaryGroup(page).getByRole('textbox', { name: 'E-mail' }).fill('budi@email')
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
-  await expect(page.getByText('Ada 5 isian yang perlu dicek.')).toBeVisible()
+  await expect(page.getByText('Ada 4 isian yang perlu dicek.')).toBeVisible()
   await expect(page.getByText('Nama lengkap wajib diisi.')).toBeVisible()
   await expect(page.getByText('Format email belum benar, contoh: nama@email.com.')).toBeVisible()
   await expect(
@@ -114,7 +109,7 @@ test('validasi di browser: pesan per kolom, ringkasan, fokus ke kolom salah pert
   ).toHaveAccessibleDescription('Format email belum benar, contoh: nama@email.com.')
 })
 
-test('VIP: pendaftar utama wajib alamat dan size, tamu tanpa kolom itu, tambah dan hapus tamu', async ({
+test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus tamu', async ({
   page,
   db,
 }) => {
@@ -123,16 +118,13 @@ test('VIP: pendaftar utama wajib alamat dan size, tamu tanpa kolom itu, tambah d
   await submitAccount(page, ' @vipku ')
   await expect(page.getByText(`${VIP_NOTE} Kamu boleh membawa sampai 3 tamu.`)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Tamu (0 dari 3)' })).toBeVisible()
-  await expect(primaryGroup(page).getByRole('textbox', { name: 'Alamat Pengiriman' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Alamat Pengiriman' })).toHaveCount(0)
 
   const add = addGuestButton(page)
   for (let n = 1; n <= 3; n++) {
     await add.click()
     await expect(guestGroup(page, n).getByRole('textbox', { name: 'Nama Lengkap' })).toBeFocused()
     // Tamu cukup nama, email, dan nama akun.
-    await expect(
-      guestGroup(page, n).getByRole('textbox', { name: 'Alamat Pengiriman' }),
-    ).toHaveCount(0)
     await expect(guestGroup(page, n).getByRole('radio')).toHaveCount(0)
   }
   // Tombol tambah hilang saat sudah maksimal.
@@ -148,7 +140,7 @@ test('VIP: pendaftar utama wajib alamat dan size, tamu tanpa kolom itu, tambah d
   await fillPerson(primaryGroup(page), person('Vina'))
   await fillPerson(guestGroup(page, 1), person('Tono', 'tono_nvm'))
   await submitRegistration(page)
-  await expect(primaryGroup(page).getByRole('textbox', { name: 'Alamat Pengiriman' })).toBeFocused()
+  await expect(primaryGroup(page).getByRole('radio', { name: 'S', exact: true })).toBeFocused()
   await expect(page.getByText(MSG_SIZE)).toBeVisible()
 
   await fillPerson(primaryGroup(page), withShipping({ ...person('Vina'), size: 'XXL' }))
@@ -162,8 +154,7 @@ test('VIP: pendaftar utama wajib alamat dan size, tamu tanpa kolom itu, tambah d
     await db.count(
       `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
        WHERE r.code = $1 AND r.type = 'vip' AND r.invited_account_id IS NOT NULL
-       AND ((a.position = 0 AND a.size = 'XXL' AND a.address IS NOT NULL)
-         OR (a.position = 1 AND a.size IS NULL AND a.address IS NULL))`,
+       AND ((a.position = 0 AND a.size = 'XXL') OR (a.position = 1 AND a.size IS NULL))`,
       [code],
     ),
   ).toBe(2)

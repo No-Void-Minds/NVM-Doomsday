@@ -14,6 +14,7 @@ import LockedAccount from '@/components/invite/LockedAccount.vue'
 import PillButton from '@/components/invite/PillButton.vue'
 import SizeChart from '@/components/invite/SizeChart.vue'
 import UsernameHelp from '@/components/invite/UsernameHelp.vue'
+import { formatDeadlineWIB } from '@/lib/datetime'
 import {
   cleanAttendee,
   emailProblem,
@@ -36,8 +37,10 @@ const props = withDefaults(
     serverErrors?: FieldErrors
     // Error dari server tanpa kolom, misalnya sinyal putus atau terlalu banyak percobaan.
     formError?: string | null
+    // Hanya lihat kartu: nama akun dan email di satu langkah, tanpa cek nama akun yang menolak batch tutup.
+    lookupOnly?: boolean
   }>(),
-  { submitting: false, serverErrors: () => ({}), formError: null },
+  { submitting: false, serverErrors: () => ({}), formError: null, lookupOnly: false },
 )
 // found: kartu yang sudah ada ditemukan lewat nama akun dan email, ditampilkan seperti setelah mendaftar.
 const emit = defineEmits<{
@@ -59,6 +62,7 @@ function emptyPerson(): PersonDraft {
 
 const titleId = useId()
 const sizeErrorId = useId()
+const sizeHintId = useId()
 
 // Langkah pertama: nama akun. Hasil cek hanya menentukan tampilan formulir, karena server memutuskan
 // ulang VIP atau Regular saat formulir dikirim.
@@ -70,16 +74,17 @@ const accountField = useTemplateRef<InstanceType<typeof InviteField>>('accountFi
 
 // Lihat kartu saya: hanya ditawarkan saat nama akun sudah terdaftar.
 const taken = ref(false)
-const lookupOpen = ref(false)
+const lookupOpen = ref(props.lookupOnly)
 const lookupEmail = ref('')
 const lookupError = ref<string | null>(null)
 const lookingUp = ref(false)
 const lookupField = useTemplateRef<InstanceType<typeof InviteField>>('lookupField')
 
 const primary = reactive(emptyPerson())
-// Alamat dan size hanya milik pendaftar utama, untuk pengiriman merchandise.
-const address = ref('')
+// Size hanya milik pendaftar utama, untuk sample yang dibagikan saat tukar tiket.
 const size = ref('')
+// Batas konfirmasi batch nama ini, dari cek nama akun. Ditampilkan di atas Data Kamu.
+const deadline = ref<string | null>(null)
 const guests = ref<PersonDraft[]>([])
 const consent = ref(false)
 // Honeypot: kolom tersembunyi yang hanya diisi bot pengisi formulir otomatis.
@@ -118,6 +123,7 @@ async function checkAccount() {
   primary.account_name = name
   // Nama di daftar Regular mendapat formulir Regular (tipe 'solo' di API), daftar VIP mendapat formulir VIP.
   type.value = res.data.tier === 'vip' ? 'vip' : 'solo'
+  deadline.value = formatDeadlineWIB(res.data.closes_at)
   errors.value = {}
   await nextTick()
   focusables.get('attendees[0].full_name')?.focus()
@@ -147,6 +153,14 @@ async function openLookup() {
 }
 
 async function findCard() {
+  if (props.lookupOnly) {
+    const msg = validateAccount(accountInput.value)
+    if (msg) {
+      accountError.value = msg
+      accountField.value?.focus()
+      return
+    }
+  }
   const email = lookupEmail.value.trim().toLowerCase()
   const problem = emailProblem(email)
   if (problem) {
@@ -166,6 +180,13 @@ async function findCard() {
     return
   }
   // 404 dan 429 punya pesan sendiri dari server. Error per kolom (misalnya format) diambil dari kolomnya.
+  const accountProblem = res.error.fields.find((f) => f.field === 'account_name')
+  if (props.lookupOnly && accountProblem) {
+    accountError.value = accountProblem.message
+    await nextTick()
+    accountField.value?.focus()
+    return
+  }
   const field = res.error.fields.find((f) => f.field === 'email' || f.field === 'account_name')
   lookupError.value = field?.message ?? res.error.message
   // Kolom masih disabled sampai Vue memperbarui DOM.
@@ -240,7 +261,6 @@ async function focusFirstError() {
   await nextTick()
   const order = [
     ...personFields.map((f) => `attendees[0].${f.name}`),
-    'attendees[0].address',
     'attendees[0].size',
     ...guests.value.flatMap((_, i) => guestFields.map((f) => `attendees[${i + 1}].${f.name}`)),
     'consent',
@@ -281,7 +301,7 @@ watch(
 function onSubmit() {
   const attendees: AttendeeInput[] = people.value.map(({ full_name, email, account_name }, i) =>
     i === 0
-      ? { full_name, email, account_name, address: address.value, size: size.value }
+      ? { full_name, email, account_name, size: size.value }
       : { full_name, email, account_name },
   )
   errors.value = validateRegistration({ attendees, consent: consent.value })
@@ -302,9 +322,14 @@ function onSubmit() {
 <template>
   <section :aria-labelledby="titleId" class="flex flex-col gap-5">
     <div class="text-center">
-      <h2 :id="titleId" class="text-[1.75rem] font-medium">Konfirmasi Kehadiran</h2>
+      <h2 :id="titleId" class="text-[1.75rem] font-medium">
+        {{ lookupOnly ? 'Lihat Kartu Saya' : 'Konfirmasi Kehadiran' }}
+      </h2>
     </div>
-    <p class="text-fg">
+    <p v-if="lookupOnly" class="text-fg">
+      Isi nama akun dan email yang kamu pakai waktu mendaftar.
+    </p>
+    <p v-else class="text-fg">
       Mulai dari nama akunmu. Formulir berikutnya menyesuaikan dengan nama akun itu
     </p>
 
@@ -349,7 +374,20 @@ function onSubmit() {
       novalidate
       @submit.prevent="findCard"
     >
-      <LockedAccount :name="accountInput.trim()" @change="changeAccount()" />
+      <InviteField
+        v-if="lookupOnly"
+        ref="accountField"
+        v-model="accountInput"
+        label="Nama Akun"
+        hint="Pakai username TikTok kamu, persis seperti di profil."
+        autocomplete="off"
+        :maxlength="50"
+        placeholder="@username"
+        :error="accountError ?? undefined"
+        :disabled="lookingUp"
+        @update:model-value="accountError = null"
+      />
+      <LockedAccount v-else :name="accountInput.trim()" @change="changeAccount()" />
       <InviteField
         ref="lookupField"
         v-model="lookupEmail"
@@ -377,6 +415,8 @@ function onSubmit() {
           Nama akun ini ada di daftar VIP. Kamu boleh membawa sampai {{ maxGuests }} tamu.
         </p>
 
+        <p v-if="deadline" class="text-sm">Konfirmasi sebelum {{ deadline }}.</p>
+
         <fieldset class="flex min-w-0 flex-col gap-5">
           <legend class="mb-5 text-xl">Data Kamu</legend>
           <InviteField
@@ -394,24 +434,12 @@ function onSubmit() {
             required
             @update:model-value="clearError(`attendees[0].${f.name}`)"
           />
-          <InviteField
-            :ref="(el) => register('attendees[0].address', el)"
-            v-model="address"
-            label="Alamat Pengiriman"
-            hint="Untuk pengiriman merchandise. Tulis lengkap sampai kode pos."
-            autocomplete="street-address"
-            :rows="3"
-            :maxlength="300"
-            placeholder="Jalan, nomor, kecamatan, kota, kode pos"
-            :error="errors['attendees[0].address']"
-            required
-            @update:model-value="clearError('attendees[0].address')"
-          />
-
           <!-- Radio bawaan browser, supaya tombol panah langsung berpindah pilihan tanpa kode tambahan. -->
           <fieldset
             class="min-w-0"
-            :aria-describedby="errors['attendees[0].size'] ? sizeErrorId : undefined"
+            :aria-describedby="
+              [sizeHintId, errors['attendees[0].size'] && sizeErrorId].filter(Boolean).join(' ')
+            "
           >
             <!-- Legend dan tombol Size chart berdampingan lewat float. Tombol di luar legend supaya tidak ikut
                  menjadi nama grup radio, dan baris radio mulai di bawah keduanya (clear) supaya area ketuknya
@@ -422,7 +450,10 @@ function onSubmit() {
             <div class="float-right">
               <SizeChart />
             </div>
-            <div class="clear-both flex flex-wrap gap-2 pt-1">
+            <p :id="sizeHintId" class="clear-both pb-2 text-[13px] text-invite-hint">
+              Untuk sample yang dibagikan saat tukar tiket.
+            </p>
+            <div class="flex flex-wrap gap-2 pt-1">
               <label
                 v-for="s in SIZES"
                 :key="s"
@@ -523,8 +554,7 @@ function onSubmit() {
               @change="clearError('consent')"
             />
             <span>
-              Data ini dipakai untuk acara nonton bareng ini dan pengiriman merchandise ke
-              alamatmu.<span aria-hidden="true">*</span>
+              Data ini hanya dipakai untuk acara nonton bareng ini.<span aria-hidden="true">*</span>
             </span>
           </label>
           <p v-if="errors.consent" id="consent-error" class="text-sm text-error">

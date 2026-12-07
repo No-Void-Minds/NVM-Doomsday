@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
 	"github.com/jackc/pgx/v5"
@@ -50,17 +51,27 @@ func ValidateAccount(raw string) (string, []FieldError) {
 
 // CheckAccount hanya petunjuk untuk tampilan formulir. Register mengambil keputusan ulang di bawah
 // kunci event, karena di antara cek dan kirim nama itu bisa dinonaktifkan, dipindah, atau dipakai orang lain.
-func (s *Service) CheckAccount(ctx context.Context, account string) (sqlc.InviteTier, error) {
+// Urutannya: tidak diundang, sudah dipakai (supaya Lihat kartu saya tetap ditawarkan kapan pun), baru jadwal batch.
+func (s *Service) CheckAccount(ctx context.Context, account string) (AccountCheck, error) {
 	inv, err := sqlc.New(s.pool).FindInvitedAccount(ctx, NormalizeAccount(account))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return "", ErrNotInvited
+		return AccountCheck{}, ErrNotInvited
 	case err != nil:
-		return "", fmt.Errorf("cari nama undangan: %w", err)
+		return AccountCheck{}, fmt.Errorf("cari nama undangan: %w", err)
 	case inv.Used:
-		return "", ErrAccountTaken
+		return AccountCheck{}, ErrAccountTaken
 	}
-	return inv.Tier, nil
+	if err := checkBatch(inv.OpensAt, inv.ClosesAt, s.Now()); err != nil {
+		return AccountCheck{}, err
+	}
+	return AccountCheck{Tier: inv.Tier, ClosesAt: *inv.ClosesAt}, nil
+}
+
+type AccountCheck struct {
+	Tier sqlc.InviteTier
+	// Akhir menit batas konfirmasi batch, ditampilkan formulir di langkah 2.
+	ClosesAt time.Time
 }
 
 // RegistrationType: di database dan API registrasi tetap 'solo' dan 'vip' (ditampilkan Regular dan VIP),

@@ -80,8 +80,8 @@ func (q *Queries) GetRegistrationByIdempotencyKey(ctx context.Context, idempoten
 }
 
 const insertAttendee = `-- name: InsertAttendee :exec
-INSERT INTO attendees (registration_id, role, position, full_name, email, account_name, address, size)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO attendees (registration_id, role, position, full_name, email, account_name, size)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertAttendeeParams struct {
@@ -91,11 +91,10 @@ type InsertAttendeeParams struct {
 	FullName       string
 	Email          string
 	AccountName    string
-	Address        *string
 	Size           NullClothingSize
 }
 
-// address dan size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_address_size).
+// size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_size).
 func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) error {
 	_, err := q.db.Exec(ctx, insertAttendee,
 		arg.RegistrationID,
@@ -104,7 +103,6 @@ func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) 
 		arg.FullName,
 		arg.Email,
 		arg.AccountName,
-		arg.Address,
 		arg.Size,
 	)
 	return err
@@ -148,7 +146,7 @@ func (q *Queries) InsertRegistration(ctx context.Context, arg InsertRegistration
 }
 
 const listAttendees = `-- name: ListAttendees :many
-SELECT id, registration_id, role, position, full_name, email, account_name, is_active, created_at, address, size FROM attendees WHERE registration_id = $1 ORDER BY position
+SELECT id, registration_id, role, position, full_name, email, account_name, is_active, created_at, size FROM attendees WHERE registration_id = $1 ORDER BY position
 `
 
 func (q *Queries) ListAttendees(ctx context.Context, registrationID uuid.UUID) ([]Attendee, error) {
@@ -170,7 +168,6 @@ func (q *Queries) ListAttendees(ctx context.Context, registrationID uuid.UUID) (
 			&i.AccountName,
 			&i.IsActive,
 			&i.CreatedAt,
-			&i.Address,
 			&i.Size,
 		); err != nil {
 			return nil, err
@@ -223,17 +220,16 @@ func (q *Queries) LookupRegistration(ctx context.Context, email string) (LookupR
 const updateAttendee = `-- name: UpdateAttendee :one
 UPDATE attendees
 SET full_name = $1, email = $2, account_name = $3,
-    address = $4, size = $5
-WHERE registration_id = (SELECT id FROM registrations WHERE code = $6)
-  AND position = $7
-RETURNING id, registration_id, role, position, full_name, email, account_name, is_active, created_at, address, size
+    size = $4
+WHERE registration_id = (SELECT id FROM registrations WHERE code = $5)
+  AND position = $6
+RETURNING id, registration_id, role, position, full_name, email, account_name, is_active, created_at, size
 `
 
 type UpdateAttendeeParams struct {
 	FullName    string
 	Email       string
 	AccountName string
-	Address     *string
 	Size        NullClothingSize
 	Code        string
 	Position    int16
@@ -244,7 +240,6 @@ func (q *Queries) UpdateAttendee(ctx context.Context, arg UpdateAttendeeParams) 
 		arg.FullName,
 		arg.Email,
 		arg.AccountName,
-		arg.Address,
 		arg.Size,
 		arg.Code,
 		arg.Position,
@@ -260,7 +255,6 @@ func (q *Queries) UpdateAttendee(ctx context.Context, arg UpdateAttendeeParams) 
 		&i.AccountName,
 		&i.IsActive,
 		&i.CreatedAt,
-		&i.Address,
 		&i.Size,
 	)
 	return i, err

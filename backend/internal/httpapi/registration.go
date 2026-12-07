@@ -47,9 +47,14 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 		res, err := deps.Registrations.Register(c.Request.Context(), in)
 		var vErr *registration.ValidationError
 		var dErr *registration.DuplicateEmailError
+		var timeErr *registration.InviteTimeError
 		switch {
 		case errors.Is(err, registration.ErrClosed):
 			writeError(c, http.StatusConflict, CodeClosed, "Pendaftaran sudah ditutup.", nil)
+			return
+		case errors.As(err, &timeErr):
+			// Biasanya batch tutup di antara cek nama dan tombol Kirim.
+			writeInviteTimeError(c, timeErr, "attendees[0].account_name")
 			return
 		case errors.Is(err, registration.ErrNotInvited):
 			// Nama dinonaktifkan admin di antara cek dan kirim.

@@ -198,7 +198,7 @@ func TestRegistrasi_TipeDitentukanServer(t *testing.T) {
 
 	// Field type dari browser diabaikan: tipe mengikuti tier nama di daftar.
 	a.addRegular("lainnya", "bukanvip")
-	body := `{"type":"vip","attendees":[{"full_name":"Lain","email":"lain@email.com","account_name":"lainnya","address":"Jl. Merdeka No. 1, Jakarta 10110","size":"M"}],"consent":true,"idempotency_key":"` + newReg().IdempotencyKey + `"}`
+	body := `{"type":"vip","attendees":[{"full_name":"Lain","email":"lain@email.com","account_name":"lainnya","size":"M"}],"consent":true,"idempotency_key":"` + newReg().IdempotencyKey + `"}`
 	if w := a.send(http.MethodPost, "/api/registrations", body); w.Code != http.StatusCreated || decode[regResult](t, w).Type != "solo" {
 		t.Errorf("type dari browser dipakai: %d %s", w.Code, w.Body)
 	}

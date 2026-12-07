@@ -808,6 +808,48 @@ Catatan operasional:
 - Migrasi 0009 gagal dan dibatalkan seluruhnya kalau masih ada registrasi tanpa nama undangan. Bersihkan data uji dulu (sebagai `doomsday_migrator`), lalu `migrate force 8` dan `migrate up`.
 - Sebelum link disebar, isi daftar Regular. Tanpa itu hanya nama VIP yang bisa mendaftar.
 
+## Sprint 15: Batch undangan dengan jadwal, alamat dihapus
+
+Tujuan: setiap nama undangan hanya bisa mendaftar di jendela waktu batch-nya, dan formulir tidak lagi meminta alamat.
+
+| Bagian | Hasil |
+|---|---|
+| Migrasi 0010 | Tabel `invite_batches` (nama unik tanpa beda huruf besar kecil, `opens_at`, `closes_at`, CHECK buka sebelum tutup), grant `doomsday_app`. `invited_accounts.batch_id` NOT NULL, nama lama masuk "Batch 1". `attendees.address` dihapus, CHECK size per peran diganti `attendees_primary_size` (divalidasi penuh). Down mengembalikan kolom alamat (kosong) dan CHECK lama |
+| Aturan | Belum buka `invite_not_open`, sudah tutup `invite_expired`, keduanya 403 di kolom nama akun dengan jam WIB. Cek diulang saat kirim di dalam lock. Nama terdaftar tetap `account_taken` |
+| API | `account-check` membalas `closes_at`. `GET/POST/PATCH /api/admin/batches` dengan status, jumlah nama aktif, registrasi aktif. Tambah nama wajib `batch_id`, pindah batch per nama. Ringkasan admin per batch. Ekspor tanpa kolom Alamat |
+| CLI | `batch list|add|set`, `invite add --batch`, `invite move-batch`. `rename --address` dihapus |
+| Halaman | Kolom Alamat Pengiriman dihapus. Hint size "Untuk sample yang dibagikan saat tukar tiket." Persetujuan "Data ini hanya dipakai untuk acara nonton bareng ini." Langkah 2: "Konfirmasi sebelum ...". Admin: bagian Batch undangan, pilihan batch saat tambah nama, kolom dan aksi pindah batch, tabel peserta per batch |
+
+Langkah deploy:
+1. Backup database.
+2. `migrate up` ke versi 10. Semua nama yang ada masuk "Batch 1" tanpa jadwal, artinya belum buka: tidak ada yang bisa mendaftar sampai jadwal diisi.
+3. Langsung isi jadwal: `doomsday-admin batch set "Batch 1" opens_at "..."` dan `closes_at "..."`, atau lewat halaman admin. Cek dengan `doomsday-admin batch list`.
+4. Deploy backend dan frontend baru bersamaan. Frontend lama yang masih mengirim `address` tetap diterima, alamatnya diabaikan.
+5. Kalau migrasi gagal di CHECK size (ada pendaftar utama tanpa size, data uji lama): migrasi dibatalkan seluruhnya. Isi size dengan `doomsday-admin rename <kode> 0 --size M` atau hapus data uji sebagai `doomsday_migrator`, lalu `migrate force 9` dan `migrate up`.
+
+Alamat yang sudah tersimpan hilang permanen setelah migrasi, dan down tidak mengembalikannya. Ekspor dulu kalau masih dibutuhkan.
+
+## Sprint 16: Amplop ikut kedaluwarsa per batch
+
+Tujuan: link undangan per batch, dan amplop tersegel kalau batch-nya belum buka, sudah lewat, atau pendaftaran ditutup.
+
+| Bagian | Hasil |
+|---|---|
+| Migrasi 0011 | `invite_batches.link_code` varchar(16) NOT NULL UNIQUE, CHECK 8 karakter dari alfabet kode registrasi. Default fungsi `invite_batch_link_code()`, jadi batch lama, batch baru dari API dan CLI, dan baris yang ditulis langsung lewat SQL otomatis dapat kode. Down menghapus kolom dan fungsi |
+| API | `GET /api/invite-status?b=` dengan state `open`, `not_open`, `expired`, `closed` (aturan di README). Admin `GET /api/admin/batches` membalas `link_code`. `POST /api/admin/batches` membalas `{id}` |
+| Amplop | Status dimuat saat halaman dibuka. Selama memuat, amplop tertutup tanpa goyang dan tanpa "Tap to open". Bukan open: tanpa tombol, cap EXPIRED, SEALED, atau CLOSED yang dihantamkan sekali, teks Inggris ditambah satu baris Indonesia, dan "Sudah konfirmasi? Lihat kartu saya" untuk expired dan closed. Dicek ulang saat diketuk |
+| Halaman | Dibuka langsung tanpa amplop dengan state bukan open: tombol Konfirmasi Kehadiran diganti teks state dan tombol lihat kartu. "Pendaftaran sudah ditutup." diganti "Confirmations are closed." dan "Pendaftaran sedang ditutup." |
+| Admin dan CLI | Link per batch dengan "Salin link" dan pesan "Link disalin.". `batch list` menampilkan kolom link |
+
+Mengirim link: salin link batch dari halaman admin, kirim ke nama-nama di batch itu. Satu batch satu link. Link tanpa `?b=` tetap jalan dengan aturan umum.
+
+Langkah deploy 0010 dan 0011 sekaligus:
+1. Backup database.
+2. `migrate up` sampai versi 11. Kalau 0010 gagal (pendaftar utama tanpa size), ikuti langkah 5 Sprint 15, lalu `migrate up` lagi sampai 11. Kalau 0011 gagal (sangat kecil kemungkinannya, kode acak kembar), `migrate force 10` lalu `migrate up`.
+3. Isi jadwal "Batch 1" dan batch lain (`doomsday-admin batch set ...`). Sebelum ada batch yang terbuka, link tanpa kode menampilkan amplop EXPIRED, dan link batch tanpa jadwal menampilkan SEALED.
+4. Deploy backend dan frontend bersamaan. Frontend lama tetap jalan dengan backend baru.
+5. `doomsday-admin batch list`: cek jadwal dan ambil link setiap batch.
+
 ---
 
 ## Sebelum link disebar
@@ -817,6 +859,7 @@ Catatan operasional:
 | Jadwal resmi terisi, atau dikosongkan | `doomsday-admin event set show_at ...` atau `event set show_at -` |
 | Bioskop, alamat, kota, studio, link peta | `doomsday-admin event set ...` |
 | Pendaftaran terbuka | `doomsday-admin event show` |
+| Setiap batch punya jadwal buka dan tutup | `doomsday-admin batch list`, tidak ada yang "belum buka" tanpa jadwal |
 | Data uji terhapus | Dihapus sebagai `doomsday_migrator`, karena `doomsday_app` tidak punya DELETE. Backup dulu sebelum menghapus |
 | Daftar undangan final dari NVM | Halaman admin, kotak Daftar Regular dan Daftar VIP. Nama uji `rifky` dinonaktifkan atau tetap kalau memang diundang |
 | Aset Doomsday | Ganti ilustrasi sementara dengan materi resmi, atau tetap pakai ilustrasi dan hapus keterangan "Ilustrasi sementara" |
@@ -829,7 +872,6 @@ Catatan operasional:
 |---|---|
 | "Nama akun" itu akun apa (TikTok, Shopee, Instagram, atau lainnya) | Label dan petunjuk kolom, dan sekarang juga pencocokan VIP, karena ejaan nama harus sama dengan daftar admin |
 | Bioskop, alamat, kota, studio, jadwal | Isi `event_config` |
-| Batas akhir pendaftaran | Kolom deadline atau tutup manual |
 | Perlu identitas saat hari H | Teks FAQ dan kartu akses |
 | Kontak admin untuk FAQ | Teks FAQ dan pesan nama VIP sudah dipakai |
 | Subdomain (`letter.novoidminds.com` diusulkan) | Sprint 11 |

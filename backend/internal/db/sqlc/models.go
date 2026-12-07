@@ -236,7 +236,6 @@ type Attendee struct {
 	AccountName    string
 	IsActive       bool
 	CreatedAt      time.Time
-	Address        *string
 	Size           NullClothingSize
 }
 
@@ -258,6 +257,16 @@ type EventConfig struct {
 	ExchangeUntil *time.Time
 }
 
+type InviteBatch struct {
+	ID        uuid.UUID
+	Name      string
+	OpensAt   *time.Time
+	ClosesAt  *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	LinkCode  string
+}
+
 type InvitedAccount struct {
 	ID          uuid.UUID
 	AccountName string
@@ -266,6 +275,7 @@ type InvitedAccount struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Tier        InviteTier
+	BatchID     uuid.UUID
 }
 
 type Registration struct {

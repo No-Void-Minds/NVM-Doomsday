@@ -28,7 +28,6 @@ SELECT
     a.full_name,
     a.email,
     a.account_name,
-    a.address,
     a.size,
     p.full_name AS primary_name
 FROM registrations r

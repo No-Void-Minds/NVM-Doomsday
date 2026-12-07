@@ -2,11 +2,12 @@
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 
 import { api, exportUrl } from '@/api/client'
-import { SIZES, type AdminSummary } from '@/api/types'
+import { SIZES, type AdminSummary, type InviteBatch } from '@/api/types'
 import BaseButton from '@/components/BaseButton.vue'
 import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
 import BaseSkeleton from '@/components/BaseSkeleton.vue'
+import BatchList from '@/components/admin/BatchList.vue'
 import InviteList from '@/components/admin/InviteList.vue'
 
 type View = 'checking' | 'login' | 'ready'
@@ -39,6 +40,27 @@ const isEmpty = computed(
 const regularList = useTemplateRef<InstanceType<typeof InviteList>>('regularList')
 const vipList = useTemplateRef<InstanceType<typeof InviteList>>('vipList')
 
+// Batch dimuat sekali di sini, lalu dibagikan ke bagian Batch undangan dan kedua kotak daftar, supaya pilihan
+// batch di kotak daftar langsung ikut saat batch baru dibuat.
+const batches = shallowRef<InviteBatch[]>([])
+
+async function loadBatches() {
+  const res = await api.adminBatchList()
+  if (res.ok) {
+    batches.value = res.data.batches
+  } else if (res.error.code === 'unauthorized') {
+    toLogin(res.error.message)
+  } else {
+    actionError.value = res.error.message
+  }
+}
+
+// Jumlah nama dan registrasi per batch berubah setiap daftar diubah, begitu juga ringkasan.
+function refreshCounts() {
+  loadBatches()
+  loadSummary()
+}
+
 async function toLogin(message: string | null) {
   view.value = 'login'
   notice.value = message
@@ -67,6 +89,7 @@ async function enterDashboard() {
   await nextTick()
   heading.value?.focus()
   loadSummary()
+  loadBatches()
 }
 
 // Cookie admin berlaku 8 jam. Kalau masih berlaku, admin langsung ke ringkasan tanpa mengetik sandi lagi.
@@ -214,6 +237,30 @@ async function logout() {
             </div>
           </dl>
 
+          <table v-if="summary.summary.batches.length > 0" class="mt-6 w-full text-left">
+            <caption class="mb-2 text-left font-heading text-lg font-bold">
+              Peserta per batch
+            </caption>
+            <thead>
+              <tr class="border-b border-line/40 text-sm text-fg-muted">
+                <th scope="col" class="py-2 font-normal">Batch</th>
+                <th scope="col" class="py-2 text-right font-normal">Terkonfirmasi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="b in summary.summary.batches"
+                :key="b.name"
+                class="border-b border-line/40"
+              >
+                <th scope="row" class="py-2 font-normal break-all">{{ b.name }}</th>
+                <td class="py-2 text-right font-mono tabular-nums">
+                  {{ b.confirmed_attendees }} peserta
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
           <!-- Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise. -->
           <table class="mt-6 w-full text-left">
             <caption class="mb-2 text-left font-heading text-lg font-bold">
@@ -260,20 +307,25 @@ async function logout() {
           <p v-if="actionError" class="mt-4 text-sm text-error">{{ actionError }}</p>
         </div>
       </BasePanel>
+      <BatchList :batches="batches" @unauthorized="toLogin" @changed="refreshCounts" />
       <p class="text-fg-muted">Nama di luar kedua daftar tidak bisa mendaftar.</p>
       <InviteList
         ref="regularList"
         tier="regular"
         description="Nama akun di daftar ini mendapat formulir Regular."
+        :batches="batches"
         @unauthorized="toLogin"
         @moved="vipList?.reload()"
+        @changed="refreshCounts"
       />
       <InviteList
         ref="vipList"
         tier="vip"
         description="Nama akun di daftar ini mendapat formulir VIP dan boleh membawa tamu."
+        :batches="batches"
         @unauthorized="toLogin"
         @moved="regularList?.reload()"
+        @changed="refreshCounts"
       />
     </div>
   </main>

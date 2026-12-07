@@ -34,8 +34,7 @@ export interface AttendeeInput {
   full_name: string
   email: string
   account_name: string
-  // Hanya pendaftar utama, untuk pengiriman merchandise. Tamu tidak mengirimnya.
-  address?: string
+  // Hanya pendaftar utama, untuk sample saat tukar tiket. Tamu tidak mengirimnya.
   size?: string
 }
 
@@ -54,6 +53,8 @@ export interface AccountCheckResult {
   tier: InviteTier
   // Hanya untuk VIP: batas tamu saat ini.
   max_guests?: number
+  // Menit terakhir batch masih terbuka (berlaku sampai akhir menit itu), ISO 8601 UTC.
+  closes_at: string
 }
 
 export interface RegistrationResult {
@@ -70,12 +71,48 @@ export interface AdminSummary {
   cancelled_registrations: number
   // Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise.
   sizes: Record<ClothingSize, number>
+  // Peserta terkonfirmasi per batch undangan.
+  batches: { name: string; confirmed_attendees: number }[]
+}
+
+// Status dihitung server dengan aturan yang sama dengan pendaftaran.
+export type BatchState = 'not_open' | 'open' | 'closed'
+
+// Keadaan undangan untuk amplop. expired: batch sudah lewat. closed: pendaftaran ditutup admin (is_open).
+export type InviteState = 'open' | 'not_open' | 'expired' | 'closed'
+
+export interface InviteStatus {
+  state: InviteState
+  opens_at: string | null
+  closes_at: string | null
+}
+
+export interface InviteBatch {
+  id: string
+  name: string
+  // Kode di link undangan batch: /?b={link_code}.
+  link_code: string
+  opens_at: string | null
+  closes_at: string | null
+  state: BatchState
+  active_names: number
+  active_registrations: number
+  confirmed_attendees: number
+}
+
+// Dikirim saat membuat atau mengubah batch. Jadwal null berarti dikosongkan (batch belum buka).
+export interface BatchInput {
+  name: string
+  opens_at: string | null
+  closes_at: string | null
 }
 
 export interface InviteAccount {
   id: string
   account_name: string
   tier: InviteTier
+  batch_id: string
+  batch_name: string
   is_active: boolean
   // Kode registrasi yang belum batal dan memakai nama ini. null kalau belum dipakai.
   registration_code: string | null
@@ -98,6 +135,8 @@ export type ErrorCode =
   | 'account_taken'
   | 'account_not_invited'
   | 'invite_in_use'
+  | 'invite_not_open'
+  | 'invite_expired'
   | 'rate_limited'
   | 'internal_error'
   | 'unauthorized'

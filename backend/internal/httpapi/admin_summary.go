@@ -16,6 +16,13 @@ type summaryResponse struct {
 	// Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise. Semua size selalu
 	// dikirim, termasuk yang 0, supaya tabel di halaman admin tidak berubah bentuk.
 	Sizes map[string]int64 `json:"sizes"`
+	// Peserta terkonfirmasi per batch undangan, urut batch dibuat.
+	Batches []batchSummary `json:"batches"`
+}
+
+type batchSummary struct {
+	Name               string `json:"name"`
+	ConfirmedAttendees int64  `json:"confirmed_attendees"`
 }
 
 func summaryHandler(deps Deps) gin.HandlerFunc {
@@ -33,6 +40,16 @@ func summaryHandler(deps Deps) gin.HandlerFunc {
 			return
 		}
 
+		batches, err := deps.Invites.ListBatches(ctx)
+		if err != nil {
+			internalError(c, deps.Log, "hitung peserta per batch", err)
+			return
+		}
+		perBatch := make([]batchSummary, len(batches))
+		for i, b := range batches {
+			perBatch[i] = batchSummary{Name: b.Name, ConfirmedAttendees: b.ConfirmedAttendees}
+		}
+
 		sizes := make(map[string]int64, len(registration.Sizes))
 		for _, s := range registration.Sizes {
 			sizes[s] = 0
@@ -47,6 +64,7 @@ func summaryHandler(deps Deps) gin.HandlerFunc {
 			VipRegistrations:       sum.VipRegistrations,
 			CancelledRegistrations: sum.CancelledRegistrations,
 			Sizes:                  sizes,
+			Batches:                perBatch,
 		})
 	}
 }

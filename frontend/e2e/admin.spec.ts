@@ -131,6 +131,8 @@ test('dua kotak daftar undangan: tempel dari Excel, laporan, cari, nonaktifkan',
   page,
   db,
 }) => {
+  // Nama baru wajib masuk batch, jadi minimal satu batch harus ada.
+  await db.addBatch('Batch 1', null, null)
   await loginAdmin(page)
   await expect(page.getByText('Nama di luar kedua daftar tidak bisa mendaftar.')).toBeVisible()
   const regular = page.getByRole('region', { name: 'Daftar Regular' })
@@ -240,19 +242,14 @@ test('Daftar VIP menampilkan kode registrasi yang memakai nama itu', async ({
   ).toBeVisible()
 })
 
-test('ekspor berisi kolom Alamat dan Size, tipe Regular dan VIP', async ({
+test('ekspor berisi kolom Size tanpa Alamat, tipe Regular dan VIP', async ({
   page,
   db,
   request,
 }, testInfo) => {
   await db.addVip('vipku')
-  await registerViaApi(request, [
-    { ...person('andi'), address: 'Jl. Andi No. 1, Bandung 40111', size: 'S' },
-  ])
-  await registerViaApi(request, [
-    { ...person('vina', 'vipku'), address: 'Jl. Vina No. 2, Jakarta 10110', size: 'XL' },
-    person('tamu'),
-  ])
+  await registerViaApi(request, [{ ...person('andi'), size: 'S' }])
+  await registerViaApi(request, [{ ...person('vina', 'vipku'), size: 'XL' }, person('tamu')])
   await loginAdmin(page)
 
   const read = async (label: string) => {
@@ -265,17 +262,17 @@ test('ekspor berisi kolom Alamat dan Size, tipe Regular dan VIP', async ({
   }
 
   const xlsx = xlsxText(await read('Unduh Excel'))
-  for (const text of ['Alamat', 'Size', 'Regular', 'VIP', 'Jl. Andi No. 1, Bandung 40111', 'XL']) {
+  for (const text of ['Size', 'Regular', 'VIP', 'XL']) {
     expect(xlsx, `XLSX berisi ${text}`).toContain(`>${text}<`)
   }
   expect(xlsx).not.toContain('>Solo<')
+  expect(xlsx).not.toContain('>Alamat<')
 
   const csv = (await read('Unduh CSV')).subarray(3).toString('utf8').split('\r\n')
-  expect(csv[0]).toContain('Email,Alamat,Size,Nama akun')
+  expect(csv[0]).toContain('Email,Size,Nama akun')
   expect(csv.find((l) => l.includes('andi@email.com'))).toContain(',Regular,')
-  expect(csv.find((l) => l.includes('andi@email.com'))).toContain('Jl. Andi No. 1')
-  // Tamu tidak punya alamat dan size.
-  expect(csv.find((l) => l.includes('tamu@email.com'))).toContain('tamu@email.com,,,tamu')
+  // Tamu tidak punya size.
+  expect(csv.find((l) => l.includes('tamu@email.com'))).toContain('tamu@email.com,,tamu')
 })
 
 test('ringkasan menampilkan jumlah size badan dalam satu baris terkonfirmasi', async ({

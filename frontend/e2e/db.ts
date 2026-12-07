@@ -27,7 +27,7 @@ export class TestDb {
 
   // Sama dengan testdb.Reset di backend: data peserta dan daftar undangan kosong, event_config kembali ke seed.
   async reset(): Promise<void> {
-    await this.query('TRUNCATE attendees, registrations, invited_accounts')
+    await this.query('TRUNCATE attendees, registrations, invited_accounts, invite_batches')
     await this.query(`
       INSERT INTO event_config (id, title, film_title, max_guests_vip, is_open)
       VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 3, true)
@@ -36,6 +36,17 @@ export class TestDb {
         cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, exchange_at = NULL, exchange_until = NULL, map_url = NULL,
         max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
         updated_at = now()`)
+    // Tanpa batch yang terbuka, amplop tanpa kode tersegel (expired). Batch uji yang selalu terbuka membuat
+    // keadaan awal setiap test sama dengan undangan yang sedang dibuka. Test keadaan lain mengubah batch ini.
+    await this.addBatch(TEST_BATCH, "now() - interval '1 day'", "now() + interval '30 days'")
+  }
+
+  async linkCode(batch: string): Promise<string> {
+    const rows = await this.query<{ link_code: string }>(
+      'SELECT link_code FROM invite_batches WHERE lower(name) = lower($1)',
+      [batch],
+    )
+    return rows[0]?.link_code ?? ''
   }
 
   async setEvent(fields: {
@@ -55,15 +66,41 @@ export class TestDb {
     )
   }
 
+  // Jadwal batch dihitung dari jam database, karena backend yang memutuskan buka atau tutup dengan jam
+  // nyata. Contoh: "now() - interval '1 day'". Null berarti jadwal kosong (belum buka).
+  async addBatch(name: string, opensSql: string | null, closesSql: string | null): Promise<void> {
+    await this.query(
+      `INSERT INTO invite_batches (name, opens_at, closes_at)
+       VALUES ($1, ${opensSql ?? 'NULL'}, ${closesSql ?? 'NULL'}) ON CONFLICT (lower(name)) DO NOTHING`,
+      [name],
+    )
+  }
+
+  async setBatch(name: string, opensSql: string | null, closesSql: string | null): Promise<void> {
+    await this.query(
+      `UPDATE invite_batches SET opens_at = ${opensSql ?? 'NULL'}, closes_at = ${closesSql ?? 'NULL'}
+       WHERE lower(name) = lower($1)`,
+      [name],
+    )
+  }
+
   // Kunci dibentuk seperti NormalizeAccount untuk nama ASCII biasa yang dipakai di test. Nama yang sudah ada
   // di daftar mana pun tidak diubah (ON CONFLICT DO NOTHING), sama seperti helper integration test backend.
-  async invite(tier: 'regular' | 'vip', ...names: string[]): Promise<void> {
+  async inviteTo(batch: string, tier: 'regular' | 'vip', ...names: string[]): Promise<void> {
     for (const name of names) {
       await this.query(
-        'INSERT INTO invited_accounts (account_name, account_key, tier) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-        [name, accountKey(name), tier],
+        `INSERT INTO invited_accounts (account_name, account_key, tier, batch_id)
+         VALUES ($1, $2, $3, (SELECT id FROM invite_batches WHERE lower(name) = lower($4)))
+         ON CONFLICT DO NOTHING`,
+        [name, accountKey(name), tier, batch],
       )
     }
+  }
+
+  // Tanpa batch disebut, nama masuk batch uji yang selalu terbuka.
+  async invite(tier: 'regular' | 'vip', ...names: string[]): Promise<void> {
+    await this.addBatch(TEST_BATCH, "now() - interval '1 day'", "now() + interval '30 days'")
+    await this.inviteTo(TEST_BATCH, tier, ...names)
   }
 
   addVip(...names: string[]): Promise<void> {
@@ -81,6 +118,8 @@ export class TestDb {
     ])
   }
 }
+
+export const TEST_BATCH = 'Batch uji'
 
 export function accountKey(name: string): string {
   return name

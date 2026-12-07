@@ -6,6 +6,9 @@ import { buildFaq } from '@/content/faq'
 import PillButton from '@/components/invite/PillButton.vue'
 import EventSpecSheet from '@/components/invite/EventSpecSheet.vue'
 import InviteOpening from '@/components/invite/InviteOpening.vue'
+import InviteStateNote from '@/components/invite/InviteStateNote.vue'
+import { useInviteStatus } from '@/composables/useInviteStatus'
+import { inviteStateText } from '@/lib/inviteStatus'
 import { useEvent } from '@/composables/useEvent'
 import { useRecipient } from '@/composables/useRecipient'
 import RegistrationForm from '@/components/invite/RegistrationForm.vue'
@@ -20,12 +23,14 @@ const OPENED_KEY = 'doomsday_opened'
 
 const recipient = useRecipient()
 const { state: eventState, reload, refresh } = useEvent()
+// Status undangan dari kode batch di link. Dimuat sekali saat halaman dibuka dan dicek ulang saat amplop diketuk.
+const { status: inviteStatus, load: loadInviteStatus } = useInviteStatus()
+loadInviteStatus()
 const faq = computed(() =>
   buildFaq(eventState.value.kind === 'ready' ? eventState.value.event : null),
 )
 // Hanya path yang punya kolom di formulir yang ditempel ke kolom. Sisanya ditampilkan di atas tombol kirim.
-const FORM_FIELD =
-  /^(attendees\[\d+\]\.(full_name|email|account_name|address|size)|consent|attendees)$/
+const FORM_FIELD = /^(attendees\[\d+\]\.(full_name|email|account_name|size)|consent|attendees)$/
 
 const submitting = ref(false)
 const serverErrors = ref<FieldErrors>({})
@@ -89,6 +94,7 @@ const restoredAt = ref<string | null>(storedCard?.savedAt ?? null)
 async function registerAnother() {
   result.value = null
   restoredAt.value = null
+  lookupOnly.value = false
   await openForm()
 }
 
@@ -102,12 +108,27 @@ async function openForm() {
   form.value?.focus()
 }
 
-// Tanpa batas kursi, satu-satunya status yang perlu diumumkan adalah pendaftaran ditutup.
-const closedNote = computed(() =>
+// Keadaan undangan di halaman: data acara yang diperbarui (misalnya ditutup saat tab kembali terlihat) menang
+// atas status yang dimuat di awal. Selama status dimuat, tombol Konfirmasi Kehadiran tetap tampil, karena
+// server tetap memeriksa saat nama akun dicek.
+const pageState = computed(() =>
   eventState.value.kind === 'ready' && !eventState.value.event.is_open
-    ? 'Pendaftaran sudah ditutup.'
-    : null,
+    ? inviteStateText({ state: 'closed', opens_at: null, closes_at: null })
+    : inviteStateText(inviteStatus.value),
 )
+
+// Lihat kartu dari undangan yang sudah tutup: langsung ke nama akun dan email, tanpa cek nama akun yang akan
+// menolak karena batch-nya tutup.
+const lookupOnly = ref(false)
+
+async function openLookup() {
+  lookupOnly.value = true
+  if (!opened.value) {
+    opened.value = true
+    rememberOpened()
+  }
+  await openForm()
+}
 
 // Video hero tidak dirender sama sekali saat gerak dikurangi, jadi tidak ikut diunduh.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -212,7 +233,10 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
     v-if="!opened"
     :recipient="recipient"
     :show-at="eventState.kind === 'ready' ? eventState.event.show_at : null"
+    :status="inviteStatus"
+    :recheck="loadInviteStatus"
     @open="onOpen"
+    @lookup="openLookup"
   />
 
   <main v-else class="min-h-dvh bg-linear-to-b from-invite-night from-40% to-invite-forest pb-16">
@@ -290,19 +314,17 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
           <EventSpecSheet :event="eventState.event" />
 
           <div
-            v-if="!showForm || !eventState.event.is_open"
+            v-if="!showForm || (pageState && !lookupOnly)"
             class="flex flex-col items-center gap-4"
           >
-            <p v-if="closedNote" class="text-center">{{ closedNote }}</p>
-            <PillButton v-if="eventState.event.is_open" @click="openForm">
-              Konfirmasi Kehadiran
-            </PillButton>
+            <InviteStateNote v-if="pageState" :text="pageState" @lookup="openLookup" />
+            <PillButton v-else @click="openForm">Konfirmasi Kehadiran</PillButton>
           </div>
           <div v-else id="formulir" class="form-in">
-            <p v-if="closedNote" class="mb-6 text-center">{{ closedNote }}</p>
             <RegistrationForm
               ref="form"
               :event="eventState.event"
+              :lookup-only="lookupOnly"
               :submitting="submitting"
               :server-errors="serverErrors"
               :form-error="formError"

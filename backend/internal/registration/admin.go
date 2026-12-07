@@ -94,8 +94,7 @@ type AttendeePatch struct {
 	Email       *string
 	AccountName *string
 	// Hanya untuk posisi 0. Untuk tamu ditolak validasi.
-	Address *string
-	Size    *string
+	Size *string
 }
 
 type AttendeeChange struct {
@@ -141,7 +140,6 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 		FullName:    current.FullName,
 		Email:       current.Email,
 		AccountName: current.AccountName,
-		Address:     deref(current.Address),
 		Size:        string(current.Size.ClothingSize),
 	}
 	req := AttendeeRequest(before)
@@ -153,9 +151,6 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 	}
 	if patch.AccountName != nil {
 		req.AccountName = *patch.AccountName
-	}
-	if patch.Address != nil {
-		req.Address = *patch.Address
 	}
 	if patch.Size != nil {
 		req.Size = *patch.Size
@@ -177,7 +172,6 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 		FullName:    after.FullName,
 		Email:       after.Email,
 		AccountName: after.AccountName,
-		Address:     optional(after.Address),
 		Size:        sizeParam(after.Size),
 		Code:        code,
 		Position:    int16(position),

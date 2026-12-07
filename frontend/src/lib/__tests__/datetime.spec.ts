@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatExchangeWIB, formatSlashDateWIB } from '@/lib/datetime'
+import {
+  formatExchangeWIB,
+  formatSlashDateWIB,
+  formatDeadlineWIB,
+  fromWIBInputs,
+  toWIBInputs,
+} from '@/lib/datetime'
 
 describe('formatSlashDateWIB', () => {
   it('tanggal WIB dengan tahun penuh dan pendek', () => {
@@ -45,5 +51,32 @@ describe('formatExchangeWIB', () => {
   it('kosong jadi null, termasuk selesai tanpa mulai', () => {
     expect(formatExchangeWIB(null, null)).toBeNull()
     expect(formatExchangeWIB(null, '2026-12-16T13:00:00Z')).toBeNull()
+  })
+})
+
+describe('formatDeadlineWIB', () => {
+  it('hari, tanggal, dan jam WIB, sama dengan backend', () => {
+    expect(formatDeadlineWIB('2026-12-14T16:59:00Z')).toBe(
+      'Senin, 14 Desember 2026 pukul 23.59 WIB',
+    )
+    // Lewat tengah malam WIB, hari ikut berganti.
+    expect(formatDeadlineWIB('2026-12-31T17:05:00Z')).toBe('Jumat, 1 Januari 2027 pukul 00.05 WIB')
+    expect(formatDeadlineWIB(null)).toBeNull()
+  })
+})
+
+describe('isian jadwal batch dalam WIB', () => {
+  it('ISO ke tanggal dan jam WIB, lalu kembali ke ISO yang sama', () => {
+    const inputs = toWIBInputs('2026-12-10T02:00:00Z')
+    expect(inputs).toEqual({ date: '2026-12-10', time: '09:00' })
+    expect(new Date(fromWIBInputs(inputs.date, inputs.time)!).toISOString()).toBe(
+      '2026-12-10T02:00:00.000Z',
+    )
+  })
+
+  it('kosong tetap kosong', () => {
+    expect(toWIBInputs(null)).toEqual({ date: '', time: '' })
+    expect(fromWIBInputs('2026-12-10', '')).toBeNull()
+    expect(fromWIBInputs('', '09:00')).toBeNull()
   })
 })

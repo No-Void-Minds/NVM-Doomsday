@@ -7,16 +7,13 @@ import { E2E_ADMIN_PASSWORD } from './env'
 import { expect } from './fixtures'
 
 export const INVITE_HEADING = "You're Invited"
-export const CONSENT =
-  'Data ini dipakai untuk acara nonton bareng ini dan pengiriman merchandise ke alamatmu.'
-export const ADDRESS = 'Jl. Merdeka No. 1, Gambir, Jakarta Pusat 10110'
+export const CONSENT = 'Data ini hanya dipakai untuk acara nonton bareng ini.'
 
 export interface Person {
   name: string
   email: string
   account?: string
   // Hanya pendaftar utama. Diisi otomatis oleh registerSolo dan registerViaApi kalau kosong.
-  address?: string
   size?: string
 }
 
@@ -70,9 +67,6 @@ export async function fillPerson(scope: Locator, p: Person) {
   if (p.account !== undefined && (await account.count()) > 0) {
     await account.fill(p.account)
   }
-  if (p.address !== undefined) {
-    await scope.getByRole('textbox', { name: 'Alamat Pengiriman' }).fill(p.address)
-  }
   if (p.size !== undefined) {
     // Radio asli tersembunyi di dalam pil, jadi yang diklik pilnya, seperti pengunjung.
     await scope
@@ -83,9 +77,9 @@ export async function fillPerson(scope: Locator, p: Person) {
   }
 }
 
-// Pendaftar utama dengan alamat dan size yang sah, untuk test yang tidak menguji kedua kolom itu.
+// Pendaftar utama dengan size yang sah, untuk test yang tidak menguji kolom itu.
 export function withShipping(p: Person): Person {
-  return { address: ADDRESS, size: 'M', ...p }
+  return { size: 'M', ...p }
 }
 
 export async function submitRegistration(page: Page) {
@@ -119,7 +113,7 @@ export async function registerViaApi(request: APIRequestContext, people: Person[
         full_name: p.name,
         email: p.email,
         account_name: p.account ?? p.name,
-        ...(i === 0 ? { address: p.address ?? ADDRESS, size: p.size ?? 'M' } : {}),
+        ...(i === 0 ? { size: p.size ?? 'M' } : {}),
       })),
       consent: true,
       idempotency_key: randomUUID(),
@@ -157,6 +151,13 @@ export const readLetterButton = (page: Page) =>
 export const miniLetterButton = (page: Page) =>
   page.getByRole('button', { name: 'Read full letter' }).and(page.locator('[tabindex="-1"]'))
 export const acceptButton = (page: Page) => page.getByRole('button', { name: 'Accept' })
+
+// Amplop memuat status undangan dulu, dan mengeceknya ulang saat diketuk sebelum dianimasikan. Dengan
+// page.clock, waktu baru dimajukan setelah keadaan ini tercapai, karena timernya dijadwalkan sesudah jawaban
+// server datang. Petunjuk "Tap to open" tampil setelah status open dimuat, dan memudar saat animasi mulai.
+export const tapHint = (page: Page) => page.getByText('Tap to open')
+export const statusLoaded = (page: Page) => expect(tapHint(page)).not.toHaveClass(/opacity-0/)
+export const openingStarted = (page: Page) => expect(tapHint(page)).toHaveClass(/opacity-0/)
 export const letterDialog = (page: Page) => page.getByRole('dialog', { name: 'Full letter' })
 
 export const sizeChartButton = (page: Page) => page.getByRole('button', { name: 'Size chart' })

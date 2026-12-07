@@ -84,3 +84,50 @@ export function formatExchangeWIB(startIso: string | null, untilIso: string | nu
     ? `${startDate}, ${startTime} - ${untilTime} WIB`
     : `${startDate} ${startTime} - ${untilDate} ${untilTime} WIB`
 }
+
+const englishDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TIME_ZONE,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+// Amplop tersegel: "Friday, 18 December 2026, 19.00 WIB". Disusun dari bagian-bagiannya, karena koma setelah
+// nama hari berbeda antar versi ICU.
+export function formatEnglishWIB(iso: string | null): string | null {
+  const d = parse(iso)
+  if (!d) {
+    return null
+  }
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    englishDate.formatToParts(d).find((p) => p.type === type)?.value ?? ''
+  return `${part('weekday')}, ${part('day')} ${part('month')} ${part('year')}, ${timeFormat.format(d)} WIB`
+}
+
+// Batas konfirmasi batch: "Jumat, 18 Desember 2026 pukul 19.00 WIB", sama dengan timezone.Long di backend.
+export function formatDeadlineWIB(iso: string | null): string | null {
+  const d = parse(iso)
+  return d ? `${dateFormat.format(d)} pukul ${timeFormat.format(d)} WIB` : null
+}
+
+// Isian tanggal dan jam di halaman admin selalu WIB, apa pun zona waktu komputer admin.
+const isoDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+// ISO dari server menjadi isian <input type="date"> dan <input type="time">: { date: "2026-12-10", time: "09:00" }.
+export function toWIBInputs(iso: string | null): { date: string; time: string } {
+  const d = parse(iso)
+  return d
+    ? { date: isoDate.format(d), time: timeFormat.format(d).replace('.', ':') }
+    : { date: '', time: '' }
+}
+
+// Kebalikan toWIBInputs. Null kalau salah satu kosong, artinya jadwal dikosongkan.
+export function fromWIBInputs(date: string, time: string): string | null {
+  return date && time ? `${date}T${time}:00+07:00` : null
+}

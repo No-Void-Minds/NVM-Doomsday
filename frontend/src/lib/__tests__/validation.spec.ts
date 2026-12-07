@@ -84,7 +84,6 @@ describe('panjang dihitung per karakter seperti backend', () => {
     full_name: 'Budi',
     email: 'budi@email.com',
     account_name: 'budi',
-    address: 'Jl. Merdeka No. 1, Jakarta 10110',
     size: 'M',
   }
   const check = (a: Partial<AttendeeInput>) =>
@@ -122,23 +121,11 @@ describe('cleanAttendee', () => {
   })
 })
 
-describe('cleanAttendee untuk alamat', () => {
-  it('memangkas alamat pendaftar utama, tamu tanpa alamat tidak membawa field kosong', () => {
+describe('cleanAttendee untuk size', () => {
+  it('size pendaftar utama ikut terkirim, tamu tanpa size tidak membawa field kosong', () => {
     expect(
-      cleanAttendee({
-        full_name: 'Budi',
-        email: 'b@email.com',
-        account_name: 'b',
-        address: '  Jl. A 1  ',
-        size: 'L',
-      }),
-    ).toEqual({
-      full_name: 'Budi',
-      email: 'b@email.com',
-      account_name: 'b',
-      address: 'Jl. A 1',
-      size: 'L',
-    })
+      cleanAttendee({ full_name: 'Budi', email: 'b@email.com', account_name: 'b', size: 'L' }),
+    ).toEqual({ full_name: 'Budi', email: 'b@email.com', account_name: 'b', size: 'L' })
     expect(cleanAttendee({ full_name: 'Sari', email: 's@email.com', account_name: 's' })).toEqual({
       full_name: 'Sari',
       email: 's@email.com',

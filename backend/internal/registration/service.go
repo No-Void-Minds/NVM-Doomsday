@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -34,10 +35,12 @@ type Result struct {
 
 type Service struct {
 	pool *pgxpool.Pool
+	// Jam untuk cek buka dan tutup batch. Diganti di test supaya tidak bergantung waktu nyata.
+	Now func() time.Time
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
+	return &Service{pool: pool, Now: time.Now}
 }
 
 const maxCodeAttempts = 5
@@ -81,6 +84,11 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		return Result{}, fmt.Errorf("cari nama undangan: %w", err)
 	case inv.Used:
 		return Result{}, ErrAccountTaken
+	}
+	// Diulang di sini, di bawah kunci, supaya kiriman tepat setelah jam tutup ditolak walau cek nama di
+	// langkah pertama masih lolos.
+	if err := checkBatch(inv.OpensAt, inv.ClosesAt, s.Now()); err != nil {
+		return Result{}, err
 	}
 	regType := RegistrationType(inv.Tier)
 
@@ -135,7 +143,6 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 			FullName:       a.FullName,
 			Email:          a.Email,
 			AccountName:    a.AccountName,
-			Address:        optional(a.Address),
 			Size:           sizeParam(a.Size),
 		})
 		if isUniqueViolation(err, "attendees_email_active_key") {
@@ -226,23 +233,9 @@ func uniqueCode(ctx context.Context, q *sqlc.Queries) (string, error) {
 	return "", fmt.Errorf("gagal membuat kode unik setelah %d percobaan", maxCodeAttempts)
 }
 
-// Kolom alamat dan size NULL untuk tamu, bukan string kosong, supaya CHECK attendees_primary_address_size berlaku.
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
+// Size NULL untuk tamu, bukan string kosong, supaya CHECK attendees_primary_size berlaku.
 func sizeParam(s string) sqlc.NullClothingSize {
 	return sqlc.NullClothingSize{ClothingSize: sqlc.ClothingSize(s), Valid: s != ""}
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 func isUniqueViolation(err error, constraint string) bool {

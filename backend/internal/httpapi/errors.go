@@ -19,6 +19,8 @@ const (
 	CodeAccountTaken    = "account_taken"
 	CodeNotInvited      = "account_not_invited"
 	CodeInviteInUse     = "invite_in_use"
+	CodeInviteNotOpen   = "invite_not_open"
+	CodeInviteExpired   = "invite_expired"
 )
 
 type FieldError struct {

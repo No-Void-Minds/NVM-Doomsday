@@ -17,37 +17,21 @@ export function cleanAttendee(a: AttendeeInput): AttendeeInput {
     email: a.email.trim().toLowerCase(),
     account_name: a.account_name.trim(),
   }
-  // Tamu tidak punya kolom alamat dan size, jadi keduanya tidak ikut terkirim sama sekali.
-  if (a.address !== undefined) out.address = a.address.trim()
+  // Tamu tidak punya kolom size, jadi tidak ikut terkirim sama sekali.
   if (a.size !== undefined) out.size = a.size
   return out
 }
 
-const MSG_ADDRESS = 'Isi alamat lengkap untuk pengiriman merchandise.'
-const MSG_SIZE = 'Pilih size badan.'
-// Karakter kontrol selain baris baru, karena alamat ditulis di textarea.
-const CONTROL_EXCEPT_NEWLINE = /[^\P{Cc}\n\r]/u
-
-// Sama dengan checkShipping di backend: wajib untuk pendaftar utama, dilarang untuk tamu.
-function shippingProblems(a: AttendeeInput, primary: boolean, prefix: string, errors: FieldErrors) {
-  const address = a.address ?? ''
+// Sama dengan checkSize di backend: wajib untuk pendaftar utama, dilarang untuk tamu.
+function sizeProblems(a: AttendeeInput, primary: boolean, prefix: string, errors: FieldErrors) {
   if (!primary) {
-    if (address !== '') errors[`${prefix}.address`] = 'Alamat hanya diisi pendaftar utama.'
     if (a.size !== undefined && a.size !== '') {
       errors[`${prefix}.size`] = 'Size hanya diisi pendaftar utama.'
     }
     return
   }
-  const length = Array.from(address).length
-  if (CONTROL_EXCEPT_NEWLINE.test(address)) {
-    errors[`${prefix}.address`] = 'Alamat berisi karakter yang tidak valid.'
-  } else if (length < 10) {
-    errors[`${prefix}.address`] = MSG_ADDRESS
-  } else if (length > 300) {
-    errors[`${prefix}.address`] = 'Alamat maksimal 300 karakter.'
-  }
   if (!(SIZES as readonly string[]).includes(a.size ?? '')) {
-    errors[`${prefix}.size`] = MSG_SIZE
+    errors[`${prefix}.size`] = 'Pilih size badan.'
   }
 }
 
@@ -128,7 +112,7 @@ export function validateRegistration(input: {
     const accountMsg = textProblem(a.account_name, 50, 'Nama akun')
     if (accountMsg) errors[`${prefix}.account_name`] = accountMsg
 
-    shippingProblems(a, i === 0, prefix, errors)
+    sizeProblems(a, i === 0, prefix, errors)
   })
 
   if (!input.consent) {

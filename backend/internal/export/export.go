@@ -24,7 +24,6 @@ var header = []string{
 	"Nama pendaftar utama",
 	"Nama lengkap",
 	"Email",
-	"Alamat",
 	"Size",
 	"Nama akun",
 	"Waktu daftar (WIB)",
@@ -50,8 +49,7 @@ type Row struct {
 	PrimaryName string
 	FullName    string
 	Email       string
-	// Kosong untuk tamu, karena merchandise dikirim ke alamat pendaftar utama.
-	Address      string
+	// Kosong untuk tamu, karena size hanya diisi pendaftar utama.
 	Size         string
 	AccountName  string
 	RegisteredAt time.Time
@@ -69,7 +67,6 @@ func FromDB(rows []sqlc.ListExportRowsRow) []Row {
 			PrimaryName:  r.PrimaryName,
 			FullName:     r.FullName,
 			Email:        r.Email,
-			Address:      deref(r.Address),
 			Size:         string(r.Size.ClothingSize),
 			AccountName:  r.AccountName,
 			RegisteredAt: r.CreatedAt,
@@ -77,13 +74,6 @@ func FromDB(rows []sqlc.ListExportRowsRow) []Row {
 		out = append(out, row)
 	}
 	return out
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 func FileName(now time.Time, ext string) string {
@@ -114,7 +104,6 @@ func WriteCSV(w io.Writer, rows []Row) error {
 			safeCSVCell(r.PrimaryName),
 			safeCSVCell(r.FullName),
 			safeCSVCell(r.Email),
-			safeCSVCell(r.Address),
 			r.Size,
 			safeCSVCell(r.AccountName),
 			r.registeredCell(),
@@ -169,7 +158,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 		}
 		values := []any{
 			r.Code, r.Status, r.Type, r.Role,
-			r.PrimaryName, r.FullName, r.Email, r.Address, r.Size, r.AccountName, r.registeredCell(),
+			r.PrimaryName, r.FullName, r.Email, r.Size, r.AccountName, r.registeredCell(),
 		}
 		if err := f.SetSheetRow(sheet, cell, &values); err != nil {
 			return err
@@ -182,7 +171,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 	}); err != nil {
 		return err
 	}
-	widths := []float64{18, 15, 9, 11, 26, 26, 30, 40, 6, 20, 20}
+	widths := []float64{18, 15, 9, 11, 26, 26, 30, 6, 20, 20}
 	for i, width := range widths {
 		col, err := excelize.ColumnNumberToName(i + 1)
 		if err != nil {

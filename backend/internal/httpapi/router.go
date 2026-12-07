@@ -52,6 +52,8 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	api.GET("/event", eventHandler(deps))
 	api.POST("/registrations", rateLimit(newIPLimiter(6*time.Second, 10)), registerHandler(deps))
 	api.POST("/account-check", rateLimit(newIPLimiter(3*time.Second, 20)), accountCheckHandler(deps))
+	// Batas yang sama dengan account-check, dengan penghitung sendiri.
+	api.GET("/invite-status", rateLimit(newIPLimiter(3*time.Second, 20)), inviteStatusHandler(deps))
 	lookupPerIP, lookupPerAccount := newLookupLimiters()
 	api.POST("/registrations/lookup", lookupHandler(deps, lookupPerIP, lookupPerAccount))
 	admin := api.Group("/admin")
@@ -67,6 +69,9 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	authed.GET("/invites", inviteListHandler(deps))
 	authed.POST("/invites", inviteAddHandler(deps))
 	authed.PATCH("/invites/:id", inviteUpdateHandler(deps))
+	authed.GET("/batches", batchListHandler(deps))
+	authed.POST("/batches", batchCreateHandler(deps))
+	authed.PATCH("/batches/:id", batchUpdateHandler(deps))
 
 	return r, nil
 }

@@ -20,8 +20,7 @@ type AttendeeRequest struct {
 	Email       string `json:"email"`
 	AccountName string `json:"account_name"`
 	// Hanya untuk pendaftar utama. Tamu yang mengirimnya ditolak.
-	Address string `json:"address"`
-	Size    string `json:"size"`
+	Size string `json:"size"`
 }
 
 // Tipe Regular (solo) atau VIP tidak dikirim browser. Server menentukannya dari daftar VIP saat mendaftar.
@@ -38,8 +37,7 @@ type Attendee struct {
 	Email       string
 	AccountName string
 	// Kosong untuk tamu.
-	Address string
-	Size    string
+	Size string
 }
 
 // Input adalah hasil validasi yang sudah bersih: spasi dipangkas, email huruf kecil.
@@ -110,9 +108,8 @@ func Validate(req Request) (Input, []FieldError) {
 			seen[email] = i
 		}
 
-		address, size := checkShipping(a, i == 0, prefix, add)
 		in.Attendees = append(in.Attendees, Attendee{
-			FullName: name, Email: email, AccountName: account, Address: address, Size: size,
+			FullName: name, Email: email, AccountName: account, Size: checkSize(a, i == 0, prefix, add),
 		})
 	}
 
@@ -125,41 +122,21 @@ func Validate(req Request) (Input, []FieldError) {
 // Size badan yang tersedia, sama dengan enum clothing_size di migrasi 0007.
 var Sizes = []string{"S", "M", "L", "XL", "XXL"}
 
-const (
-	msgAddress = "Isi alamat lengkap untuk pengiriman merchandise."
-	msgSize    = "Pilih size badan."
-)
+const msgSize = "Pilih size badan."
 
-// checkShipping: alamat dan size wajib untuk pendaftar utama, karena merchandise dikirim ke satu alamat per
-// registrasi. Tamu tidak mengisinya, jadi kiriman tamu yang membawanya pasti bukan dari formulir.
-func checkShipping(a AttendeeRequest, primary bool, prefix string, add func(string, string)) (string, string) {
-	address := strings.TrimSpace(a.Address)
+// checkSize: size wajib untuk pendaftar utama (sample dibagikan saat tukar tiket). Tamu tidak mengisinya, jadi
+// kiriman tamu yang membawanya pasti bukan dari formulir.
+func checkSize(a AttendeeRequest, primary bool, prefix string, add func(string, string)) string {
 	if !primary {
-		if address != "" {
-			add(prefix+".address", "Alamat hanya diisi pendaftar utama.")
-		}
 		if a.Size != "" {
 			add(prefix+".size", "Size hanya diisi pendaftar utama.")
 		}
-		return "", ""
-	}
-
-	n := utf8.RuneCountInString(address)
-	switch {
-	// Baris baru (LF 0x0a, CR 0x0d) boleh, karena alamat ditulis di textarea. Karakter kontrol lain tidak.
-	case !utf8.ValidString(address) || strings.ContainsFunc(address, func(r rune) bool {
-		return unicode.IsControl(r) && r != 0x0a && r != 0x0d
-	}):
-		add(prefix+".address", "Alamat berisi karakter yang tidak valid.")
-	case n < 10:
-		add(prefix+".address", msgAddress)
-	case n > 300:
-		add(prefix+".address", "Alamat maksimal 300 karakter.")
+		return ""
 	}
 	if !slices.Contains(Sizes, a.Size) {
 		add(prefix+".size", msgSize)
 	}
-	return address, a.Size
+	return a.Size
 }
 
 func checkText(v string, max int, field, label string, add func(string, string)) {
@@ -204,7 +181,7 @@ func rowLabel(i int) string {
 }
 
 // ValidateAttendee memakai aturan yang sama dengan formulir, untuk jalur lain seperti CLI admin.
-// primary menentukan apakah alamat dan size wajib (pendaftar utama) atau dilarang (tamu).
+// primary menentukan apakah size wajib (pendaftar utama) atau dilarang (tamu).
 func ValidateAttendee(a AttendeeRequest, primary bool) (Attendee, []FieldError) {
 	var errs []FieldError
 	add := func(field, msg string) {
@@ -221,6 +198,6 @@ func ValidateAttendee(a AttendeeRequest, primary bool) (Attendee, []FieldError) 
 	if msg := emailProblem(out.Email); msg != "" {
 		add("email", msg)
 	}
-	out.Address, out.Size = checkShipping(a, primary, "", add)
+	out.Size = checkSize(a, primary, "", add)
 	return out, errs
 }

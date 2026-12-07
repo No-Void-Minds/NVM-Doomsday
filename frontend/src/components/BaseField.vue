@@ -4,7 +4,7 @@ import { computed, useId, useTemplateRef } from 'vue'
 const props = withDefaults(
   defineProps<{
     label: string
-    type?: 'text' | 'email' | 'password'
+    type?: 'text' | 'email' | 'password' | 'date' | 'time'
     hint?: string
     error?: string
     required?: boolean
@@ -36,7 +36,8 @@ defineExpose({ focus: () => input.value?.focus() })
 
 <template>
   <div class="flex min-w-0 flex-col gap-2">
-    <label :for="id" class="text-sm font-medium text-fg">
+    <!-- Label admin memuat nama batch atau akun tanpa spasi, jadi boleh patah di mana saja. -->
+    <label :for="id" class="text-sm font-medium wrap-anywhere text-fg">
       {{ label }}<span v-if="required" class="text-fg-muted" aria-hidden="true"> *</span>
     </label>
     <input

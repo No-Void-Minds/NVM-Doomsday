@@ -19,15 +19,20 @@ type inviteAccountResponse struct {
 	ID               string    `json:"id"`
 	AccountName      string    `json:"account_name"`
 	Tier             string    `json:"tier"`
+	BatchID          string    `json:"batch_id"`
+	BatchName        string    `json:"batch_name"`
 	IsActive         bool      `json:"is_active"`
 	RegistrationCode *string   `json:"registration_code"`
 	CreatedAt        time.Time `json:"created_at"`
 }
 
 type inviteAddRequest struct {
-	Tier  string   `json:"tier"`
-	Names []string `json:"names"`
+	Tier    string   `json:"tier"`
+	BatchID string   `json:"batch_id"`
+	Names   []string `json:"names"`
 }
+
+var batchField = []FieldError{{Field: "batch_id", Message: "Pilih batch untuk nama ini."}}
 
 type inviteRejectedResponse struct {
 	AccountName string `json:"account_name"`
@@ -41,10 +46,22 @@ type inviteAddResponse struct {
 	Rejected    []inviteRejectedResponse `json:"rejected"`
 }
 
-// Satu dari dua field diisi: is_active untuk aktif atau nonaktif, tier untuk pindah daftar.
+// Tepat satu field diisi: is_active untuk aktif atau nonaktif, tier untuk pindah daftar, batch_id untuk
+// pindah batch.
 type inviteUpdateRequest struct {
 	IsActive *bool   `json:"is_active"`
 	Tier     *string `json:"tier"`
+	BatchID  *string `json:"batch_id"`
+}
+
+func (r inviteUpdateRequest) fields() int {
+	n := 0
+	for _, set := range []bool{r.IsActive != nil, r.Tier != nil, r.BatchID != nil} {
+		if set {
+			n++
+		}
+	}
+	return n
 }
 
 var tierField = []FieldError{{Field: "tier", Message: "Pilih daftar Regular atau VIP."}}
@@ -62,6 +79,8 @@ func inviteListHandler(deps Deps) gin.HandlerFunc {
 				ID:          a.ID.String(),
 				AccountName: a.Name,
 				Tier:        string(a.Tier),
+				BatchID:     a.BatchID.String(),
+				BatchName:   a.BatchName,
 				IsActive:    a.Active,
 				CreatedAt:   a.CreatedAt.UTC(),
 			}
@@ -93,13 +112,22 @@ func inviteAddHandler(deps Deps) gin.HandlerFunc {
 			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.", tierField)
 			return
 		}
+		batchID, err := uuid.Parse(req.BatchID)
+		if err != nil {
+			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.", batchField)
+			return
+		}
 		if !hasNonBlank(req.Names) {
 			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.",
 				[]FieldError{{Field: "names", Message: "Isi minimal satu nama akun."}})
 			return
 		}
 
-		rep, err := deps.Invites.Add(c.Request.Context(), tier, req.Names)
+		rep, err := deps.Invites.Add(c.Request.Context(), tier, batchID, req.Names)
+		if errors.Is(err, invite.ErrBatchNotFound) {
+			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.", batchField)
+			return
+		}
 		if errors.Is(err, invite.ErrTooMany) {
 			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.",
 				[]FieldError{{Field: "names", Message: "Maksimal 500 nama sekali tambah. Bagi jadi beberapa kali."}})
@@ -137,29 +165,42 @@ func inviteUpdateHandler(deps Deps) gin.HandlerFunc {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<10)
 
 		var req inviteUpdateRequest
-		if err := c.ShouldBindJSON(&req); err != nil || (req.IsActive == nil) == (req.Tier == nil) {
+		if err := c.ShouldBindJSON(&req); err != nil || req.fields() != 1 {
 			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.",
-				[]FieldError{{Field: "is_active", Message: "Pilih aktif, nonaktif, atau pindah daftar."}})
+				[]FieldError{{Field: "is_active", Message: "Pilih aktif, nonaktif, pindah daftar, atau pindah batch."}})
 			return
 		}
 
 		ctx := c.Request.Context()
-		if req.Tier != nil {
+		switch {
+		case req.Tier != nil:
 			tier, ok := invite.ParseTier(*req.Tier)
 			if !ok {
 				writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.", tierField)
 				return
 			}
 			_, err = deps.Invites.Move(ctx, id, tier)
-		} else {
+		case req.BatchID != nil:
+			batchID, perr := uuid.Parse(*req.BatchID)
+			if perr != nil {
+				writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.", batchField)
+				return
+			}
+			_, err = deps.Invites.MoveBatch(ctx, id, batchID)
+		default:
 			_, err = deps.Invites.SetActive(ctx, id, *req.IsActive)
 		}
 		switch {
 		case errors.Is(err, invite.ErrNotFound):
 			writeError(c, http.StatusNotFound, CodeNotFound, "Nama akun tidak ditemukan.", nil)
+		case errors.Is(err, invite.ErrBatchNotFound):
+			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian yang perlu dicek.", batchField)
 		case errors.Is(err, invite.ErrInUse):
 			writeError(c, http.StatusConflict, CodeInviteInUse,
 				"Nama ini sedang dipakai registrasi aktif, jadi tidak bisa dipindah. Batalkan registrasinya dulu.", nil)
+		case errors.Is(err, invite.ErrBatchInUse):
+			writeError(c, http.StatusConflict, CodeInviteInUse,
+				"Nama ini sedang dipakai registrasi aktif, jadi tidak bisa dipindah ke batch lain. Batalkan registrasinya dulu.", nil)
 		case errors.Is(err, invite.ErrSameTier):
 			writeError(c, http.StatusConflict, CodeValidation, "Nama ini sudah ada di daftar itu.", nil)
 		case err != nil:

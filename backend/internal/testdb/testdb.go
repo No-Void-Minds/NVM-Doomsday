@@ -164,7 +164,7 @@ func (e *Env) Reset(t testing.TB) {
 	if err := lockConn.Ping(ctx); err != nil {
 		t.Fatalf("koneksi kunci database uji terputus: %v", err)
 	}
-	e.Exec(t, `TRUNCATE attendees, registrations, invited_accounts`)
+	e.Exec(t, `TRUNCATE attendees, registrations, invited_accounts, invite_batches`)
 	e.Exec(t, `
 		INSERT INTO event_config (id, title, film_title, max_guests_vip, is_open)
 		VALUES (1, 'No Void Minds Doomsday', 'Avengers: Doomsday', 3, true)
@@ -184,16 +184,22 @@ func (e *Env) Migrate(args ...string) error {
 // Exec menjalankan SQL sebagai doomsday_migrator, untuk menyiapkan keadaan yang tidak bisa dibuat lewat API.
 func (e *Env) Exec(t testing.TB, sql string, args ...any) {
 	t.Helper()
+	if err := e.ExecErr(sql, args...); err != nil {
+		t.Fatalf("exec %q: %v", firstLine(sql), err)
+	}
+}
+
+// ExecErr untuk SQL yang memang diharapkan gagal, misalnya ditolak CHECK atau NOT NULL.
+func (e *Env) ExecErr(sql string, args ...any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	conn, err := pgx.Connect(ctx, e.MigratorURL)
 	if err != nil {
-		t.Fatalf("konek sebagai migrator: %s", redact(err.Error(), e.MigratorURL))
+		return fmt.Errorf("konek sebagai migrator: %s", redact(err.Error(), e.MigratorURL))
 	}
 	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, sql, args...); err != nil {
-		t.Fatalf("exec %q: %v", firstLine(sql), err)
-	}
+	_, err = conn.Exec(ctx, sql, args...)
+	return err
 }
 
 // QueryInt untuk memeriksa isi tabel langsung, tanpa lewat kode yang sedang diuji.

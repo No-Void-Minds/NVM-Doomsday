@@ -85,7 +85,6 @@ SELECT
     a.full_name,
     a.email,
     a.account_name,
-    a.address,
     a.size,
     p.full_name AS primary_name
 FROM registrations r
@@ -107,7 +106,6 @@ type ListExportRowsRow struct {
 	FullName    string
 	Email       string
 	AccountName string
-	Address     *string
 	Size        NullClothingSize
 	PrimaryName string
 }
@@ -132,7 +130,6 @@ func (q *Queries) ListExportRows(ctx context.Context) ([]ListExportRowsRow, erro
 			&i.FullName,
 			&i.Email,
 			&i.AccountName,
-			&i.Address,
 			&i.Size,
 			&i.PrimaryName,
 		); err != nil {

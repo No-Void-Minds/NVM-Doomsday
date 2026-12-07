@@ -10,7 +10,10 @@ import type {
   AccountCheckResult,
   InviteAccount,
   InviteAddResult,
+  InviteBatch,
   InviteTier,
+  InviteStatus,
+  BatchInput,
 } from './types'
 
 // Lebih lama dari waktu wajar pendaftaran di jaringan seluler yang lemah, tapi cukup pendek supaya
@@ -108,6 +111,10 @@ function isFieldError(v: unknown): v is FieldError {
 
 export const api = {
   getEvent: () => request<EventInfo>('/api/event'),
+  inviteStatus: (linkCode: string | null) =>
+    request<InviteStatus>(
+      linkCode ? `/api/invite-status?b=${encodeURIComponent(linkCode)}` : '/api/invite-status',
+    ),
   checkAccount: (accountName: string) =>
     sendJSON<AccountCheckResult>('/api/account-check', { account_name: accountName }),
   register: (req: RegistrationRequest) => sendJSON<RegistrationResult>('/api/registrations', req),
@@ -121,12 +128,18 @@ export const api = {
   adminSession: () => request<void>('/api/admin/session'),
   adminSummary: () => request<AdminSummary>('/api/admin/summary'),
   adminInviteList: () => request<{ accounts: InviteAccount[] }>('/api/admin/invites'),
-  adminInviteAdd: (tier: InviteTier, names: string[]) =>
-    sendJSON<InviteAddResult>('/api/admin/invites', { tier, names }),
+  adminInviteAdd: (tier: InviteTier, batchId: string, names: string[]) =>
+    sendJSON<InviteAddResult>('/api/admin/invites', { tier, batch_id: batchId, names }),
   adminInviteSetActive: (id: string, active: boolean) =>
     sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { is_active: active }, 'PATCH'),
   adminInviteMove: (id: string, tier: InviteTier) =>
     sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { tier }, 'PATCH'),
+  adminInviteMoveBatch: (id: string, batchId: string) =>
+    sendJSON<void>(`/api/admin/invites/${encodeURIComponent(id)}`, { batch_id: batchId }, 'PATCH'),
+  adminBatchList: () => request<{ batches: InviteBatch[] }>('/api/admin/batches'),
+  adminBatchCreate: (input: BatchInput) => sendJSON<{ id: string }>('/api/admin/batches', input),
+  adminBatchUpdate: (id: string, input: BatchInput) =>
+    sendJSON<void>(`/api/admin/batches/${encodeURIComponent(id)}`, input, 'PATCH'),
 }
 
 // Unduhan memakai link biasa, bukan fetch, supaya browser menangani file dan nama dari Content-Disposition.

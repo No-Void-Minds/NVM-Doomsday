@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -21,6 +22,18 @@ type accountCheckResponse struct {
 	Tier string `json:"tier"`
 	// Hanya untuk VIP: batas tamu saat ini, supaya formulir tidak perlu menebak.
 	MaxGuests *int16 `json:"max_guests,omitempty"`
+	// Menit terakhir batch masih terbuka (berlaku sampai akhir menit itu). Ditampilkan formulir di langkah 2.
+	ClosesAt time.Time `json:"closes_at"`
+}
+
+// Batch belum buka atau sudah tutup: 403 dengan kode berbeda, supaya frontend bisa menampilkan pesannya di
+// kolom nama akun. Dipakai account-check dan pendaftaran.
+func writeInviteTimeError(c *gin.Context, e *registration.InviteTimeError, field string) {
+	code := CodeInviteNotOpen
+	if e.State == registration.BatchClosed {
+		code = CodeInviteExpired
+	}
+	writeError(c, http.StatusForbidden, code, e.Message(), []FieldError{{Field: field, Message: e.Message()}})
 }
 
 // POST, bukan GET, supaya nama akun tidak tercatat di URL. JSON wajib dengan alasan yang sama
@@ -48,8 +61,12 @@ func accountCheckHandler(deps Deps) gin.HandlerFunc {
 			return
 		}
 
-		tier, err := deps.Registrations.CheckAccount(c.Request.Context(), account)
+		check, err := deps.Registrations.CheckAccount(c.Request.Context(), account)
+		var timeErr *registration.InviteTimeError
 		switch {
+		case errors.As(err, &timeErr):
+			writeInviteTimeError(c, timeErr, "account_name")
+			return
 		case errors.Is(err, registration.ErrNotInvited):
 			writeError(c, http.StatusNotFound, CodeNotInvited, registration.MsgNotInvited,
 				[]FieldError{{Field: "account_name", Message: registration.MsgNotInvited}})
@@ -63,8 +80,8 @@ func accountCheckHandler(deps Deps) gin.HandlerFunc {
 			return
 		}
 
-		res := accountCheckResponse{Tier: string(tier)}
-		if tier == sqlc.InviteTierVip {
+		res := accountCheckResponse{Tier: string(check.Tier), ClosesAt: check.ClosesAt.UTC()}
+		if check.Tier == sqlc.InviteTierVip {
 			ev, err := deps.Queries.GetEvent(c.Request.Context())
 			if err != nil {
 				internalError(c, deps.Log, "ambil event_config", err)

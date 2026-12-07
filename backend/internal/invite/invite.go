@@ -26,13 +26,17 @@ var (
 	ErrTooMany  = fmt.Errorf("maksimal %d nama sekali tambah", MaxBatch)
 	ErrInUse    = errors.New("nama ini sedang dipakai registrasi aktif, jadi tidak bisa dipindah. Batalkan registrasinya dulu")
 	ErrSameTier = errors.New("nama ini sudah ada di daftar itu")
+	// Pesan untuk pindah batch saat nama sedang dipakai, sama alasannya dengan ErrInUse.
+	ErrBatchInUse = errors.New("nama ini sedang dipakai registrasi aktif, jadi tidak bisa dipindah ke batch lain. Batalkan registrasinya dulu")
 )
 
 type Account struct {
-	ID     uuid.UUID
-	Name   string
-	Tier   sqlc.InviteTier
-	Active bool
+	ID        uuid.UUID
+	Name      string
+	Tier      sqlc.InviteTier
+	BatchID   uuid.UUID
+	BatchName string
+	Active    bool
 	// Kosong kalau nama ini belum dipakai registrasi yang belum batal.
 	RegistrationCode string
 	CreatedAt        time.Time
@@ -69,10 +73,12 @@ func Label(t sqlc.InviteTier) string {
 
 type Service struct {
 	q *sqlc.Queries
+	// Jam untuk status batch di halaman admin. Diganti di test, sama seperti registration.Service.Now.
+	Now func() time.Time
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{q: sqlc.New(pool)}
+	return &Service{q: sqlc.New(pool), Now: time.Now}
 }
 
 func (s *Service) List(ctx context.Context) ([]Account, error) {
@@ -86,6 +92,8 @@ func (s *Service) List(ctx context.Context) ([]Account, error) {
 			ID:               r.ID,
 			Name:             r.AccountName,
 			Tier:             r.Tier,
+			BatchID:          r.BatchID,
+			BatchName:        r.BatchName,
 			Active:           r.IsActive,
 			RegistrationCode: r.RegistrationCode,
 			CreatedAt:        r.CreatedAt,
@@ -96,10 +104,16 @@ func (s *Service) List(ctx context.Context) ([]Account, error) {
 
 // Add memproses nama satu per satu tanpa satu transaksi besar, supaya satu baris salah dari Excel
 // tidak menggagalkan nama lain. Laporannya memberi tahu admin baris mana yang perlu diperbaiki.
-func (s *Service) Add(ctx context.Context, tier sqlc.InviteTier, names []string) (AddReport, error) {
+// Nama baru masuk batchID. Nama yang sudah ada tidak ikut pindah batch: memindahnya harus disengaja lewat MoveBatch.
+func (s *Service) Add(ctx context.Context, tier sqlc.InviteTier, batchID uuid.UUID, names []string) (AddReport, error) {
 	rep := AddReport{Added: []string{}, Reactivated: []string{}, Existing: []string{}, Rejected: []Rejected{}}
 	if len(names) > MaxBatch {
 		return rep, ErrTooMany
+	}
+	if _, err := s.q.GetInviteBatch(ctx, batchID); errors.Is(err, pgx.ErrNoRows) {
+		return rep, ErrBatchNotFound
+	} else if err != nil {
+		return rep, fmt.Errorf("cari batch: %w", err)
 	}
 
 	seen := make(map[string]struct{}, len(names))
@@ -135,7 +149,7 @@ func (s *Service) Add(ctx context.Context, tier sqlc.InviteTier, names []string)
 			}
 			rep.Reactivated = append(rep.Reactivated, cur.AccountName)
 		case errors.Is(err, pgx.ErrNoRows):
-			_, err := s.q.InsertInvitedAccount(ctx, sqlc.InsertInvitedAccountParams{AccountName: name, AccountKey: key, Tier: tier})
+			_, err := s.q.InsertInvitedAccount(ctx, sqlc.InsertInvitedAccountParams{AccountName: name, AccountKey: key, Tier: tier, BatchID: batchID})
 			switch {
 			case errors.Is(err, pgx.ErrNoRows):
 				// Masuk lebih dulu lewat jalur lain di saat yang sama.
@@ -205,7 +219,7 @@ func (s *Service) ByName(ctx context.Context, name string) (uuid.UUID, error) {
 }
 
 func toAccount(r sqlc.InvitedAccount) Account {
-	return Account{ID: r.ID, Name: r.AccountName, Tier: r.Tier, Active: r.IsActive, CreatedAt: r.CreatedAt}
+	return Account{ID: r.ID, Name: r.AccountName, Tier: r.Tier, BatchID: r.BatchID, Active: r.IsActive, CreatedAt: r.CreatedAt}
 }
 
 func isCheckViolation(err error) bool {
