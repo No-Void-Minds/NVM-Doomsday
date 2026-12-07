@@ -27,6 +27,9 @@ defineProps<{ product: Product; flat?: boolean; priority?: boolean }>()
         'transition-transform duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-offset-4',
     ]"
   >
+    <!-- Area gambar tetap persegi selebar kartu. Padding 9% tiap sisi membuat produk tampil 82% lebar area,
+         di tengah. Jarak bawah gambar ke nama sama dengan jarak atas, jadi padding atas teks (4px) pindah ke bawah
+         supaya tinggi kartu tetap. -->
     <img
       :src="product.image"
       alt=""
@@ -34,9 +37,9 @@ defineProps<{ product: Product; flat?: boolean; priority?: boolean }>()
       height="625"
       :loading="priority ? 'eager' : 'lazy'"
       decoding="async"
-      class="aspect-square w-full object-cover"
+      class="aspect-square w-full p-[9%] object-contain"
     />
-    <span class="flex flex-1 flex-col items-center justify-start px-3 pt-1 pb-4 leading-tight">
+    <span class="flex flex-1 flex-col items-center justify-start px-3 pb-5 leading-tight">
       <span v-if="product.label" class="text-sm font-bold tracking-wide">{{ product.label }}</span>
       <span class="text-sm" :class="product.category === 'retail' && 'font-bold'">{{
         product.name
