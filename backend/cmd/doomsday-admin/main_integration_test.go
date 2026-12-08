@@ -302,7 +302,7 @@ func TestCLI_VIPAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "Daftar VIP.", "ditambah: Satu, @dua", `ditolak: "@", Nama akun wajib diisi.`)
+	mustContain(t, out, "Daftar VIP.", "ditambah: Satu, @dua", `ditolak: "@", Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji.`)
 	if n := e.QueryInt(t, `SELECT count(*) FROM invited_accounts WHERE tier = 'vip'`); n != 2 {
 		t.Errorf("%d nama VIP, mau 2", n)
 	}

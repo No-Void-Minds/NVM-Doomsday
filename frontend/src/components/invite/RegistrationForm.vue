@@ -201,7 +201,7 @@ async function findCard() {
   lookupField.value?.focusError()
 }
 
-const addGuestButton = useTemplateRef<InstanceType<typeof PillButton>>('addGuest')
+const addGuestButton = useTemplateRef<InstanceType<typeof PillButton>>('addGuestEl')
 
 async function addGuest() {
   if (!canAddGuest.value) {
@@ -528,7 +528,7 @@ function onSubmit() {
 
           <PillButton
             v-if="canAddGuest"
-            ref="addGuest"
+            ref="addGuestEl"
             variant="thin"
             class="self-start"
             @click="addGuest"

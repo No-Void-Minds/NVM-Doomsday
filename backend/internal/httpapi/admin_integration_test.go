@@ -113,7 +113,7 @@ func TestAdmin_EksporCSV(t *testing.T) {
 	want := []line{
 		{"Terkonfirmasi", "Regular", "Pendaftar", "'=1+1", "'=1+1", "'@uji2"},
 		{"Batal", "VIP", "Pendaftar", "bayu", "bayu", "vipb"},
-		{"Batal", "VIP", "Tamu", "bayu", "bella", "x"},
+		{"Batal", "VIP", "Tamu", "bayu", "bella", ""}, // Nama akun tamu NULL sejak migrasi 0014.
 		{"Terkonfirmasi", "Regular", "Pendaftar", "citra", "citra", "c"},
 	}
 	if len(records) != len(want)+1 {

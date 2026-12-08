@@ -230,7 +230,7 @@ test('nama di luar daftar undangan ditolak di langkah 1, di kolom nama akun', as
   await openInvite(page)
   await submitAccount(page, 'orang_asing', { invite: false })
   await expect(accountField(page)).toHaveAccessibleDescription(
-    new RegExp(NOT_INVITED.replace(/\./g, '\\.')),
+    new RegExp(NOT_INVITED.replace(/[.?]/g, '\\$&')),
   )
   await expect(accountField(page)).toBeFocused()
   await expect(primaryGroup(page)).toHaveCount(0)

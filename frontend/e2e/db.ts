@@ -122,10 +122,11 @@ export class TestDb {
 
 export const TEST_BATCH = 'Batch uji'
 
+// Sama dengan NormalizeAccount untuk nama uji: NFKC, huruf kecil, lalu hanya huruf, angka, titik, dan garis
+// bawah. Kunci lain ditolak CHECK migrasi 0016.
 export function accountKey(name: string): string {
   return name
-    .trim()
-    .replace(/^[@\s]+/, '')
-    .trim()
+    .normalize('NFKC')
     .toLowerCase()
+    .replace(/[^\p{L}\p{N}._]/gu, '')
 }
