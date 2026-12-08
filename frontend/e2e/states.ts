@@ -107,7 +107,8 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await openInvite(page)
     await page.getByRole('button', { name: 'Konfirmasi Kehadiran' }).click()
     await usernameHelpButton(page).click()
-    await expect(usernameHelpDialog(page).getByRole('img')).toHaveCount(2)
+    // 2 gambar @username di Cara 1, 1 crop nama profil di Cara 2.
+    await expect(usernameHelpDialog(page).getByRole('img')).toHaveCount(3)
   },
   // Tabel size di 320px: harus muat, atau hanya tabelnya yang bergeser.
   'size-chart': async ({ page }) => {

@@ -21,6 +21,7 @@ import {
   withShipping,
 } from './helpers'
 import { BASE_URL } from './env'
+import { horizontalOverflow } from './states'
 
 const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN =
@@ -416,7 +417,7 @@ test('Size chart di VIP hanya untuk pendaftar utama, tidak di tamu', async ({ pa
   await expect(sizeChartDialog(page)).toBeVisible()
 })
 
-test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadangan di details, Escape dan Tutup mengembalikan fokus', async ({
+test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadangan di bawahnya, Escape dan Tutup mengembalikan fokus', async ({
   page,
 }) => {
   await openInvite(page)
@@ -426,17 +427,20 @@ test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadanga
   const dialog = usernameHelpDialog(page)
   await button.click()
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Cara 1: @username'])
-  // Cara 1: dua gambar @username tampil sekaligus, masing-masing dengan caption.
+  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
+    'Cara 1: @username',
+    'Cara 2: Nama profil (kalau cara 1 tidak ketemu)',
+  ])
+  // Cara 1: dua gambar @username tampil sekaligus, masing-masing dengan caption. Cara 2: satu gambar.
   const images = dialog.getByRole('img')
-  await expect(images).toHaveCount(2)
-  await expect(images.first()).toHaveAttribute(
+  await expect(images).toHaveCount(3)
+  await expect(images.nth(0)).toHaveAttribute(
     'src',
     '/doomsday/invite/contoh-username-tiktok-hp.webp',
   )
-  await expect(images.last()).toHaveAttribute('src', '/doomsday/invite/contoh-username-tiktok.webp')
-  await expect(images.first()).toHaveAccessibleName(/@novoidmindspixar di bawah nama NVM Pixar/)
-  await expect(images.last()).toHaveAccessibleName(/tiktok\.com\/@novoidmindspixar/)
+  await expect(images.nth(1)).toHaveAttribute('src', '/doomsday/invite/contoh-username-tiktok.webp')
+  await expect(images.nth(0)).toHaveAccessibleName(/@novoidmindspixar di bawah nama NVM Pixar/)
+  await expect(images.nth(1)).toHaveAccessibleName(/tiktok\.com\/@novoidmindspixar/)
   await expect(dialog.locator('figcaption')).toHaveText([
     'Tulisan setelah @ di bawah nama profil.',
     'Atau lihat di link profil tiktok.com/@username.',
@@ -444,10 +448,10 @@ test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadanga
   await expect(dialog).toContainText(
     'Tanda @ boleh ditulis atau tidak. Link profil juga boleh langsung ditempel.',
   )
-  await expect(dialog).not.toContainText('Kalau cara 1 tidak ketemu')
+  await expect(dialog).not.toContainText('Kalau cara 1 tidak ketemu, coba cara 2')
   // Tiap gambar bisa dibuka ukuran penuh di tab baru.
   const links = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' })
-  await expect(links).toHaveCount(2)
+  await expect(links).toHaveCount(3)
   await expect(links.first()).toHaveAttribute(
     'href',
     '/doomsday/invite/contoh-username-tiktok-hp.webp',
@@ -455,29 +459,21 @@ test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadanga
   await expect(links.first()).toHaveAttribute('target', '_blank')
   await expect(links.first()).toHaveAttribute('rel', 'noopener')
 
-  // Cara 2 tertutup sampai summary dibuka, lewat keyboard.
-  const backup = dialog.locator('details')
-  const summary = backup.locator('summary')
-  await expect(summary).toHaveText('Tidak ketemu? Coba pakai nama profil')
-  await expect(backup).not.toHaveAttribute('open')
-  const profileText =
-    'Nama besar di profil kamu. Bisa disalin dari Edit profil > Nama. Simbol, emoji, dan spasi boleh tidak ditulis.'
-  await expect(dialog.getByText(profileText)).toBeHidden()
-  // Tinggi layout, bukan boundingBox: dialog masih membesar dari scale 0.96 saat baru dibuka.
-  expect(await summary.evaluate((el: HTMLElement) => el.offsetHeight)).toBeGreaterThanOrEqual(44)
-  await summary.focus()
-  await page.keyboard.press('Enter')
-  await expect(backup).toHaveAttribute('open')
-  await expect(dialog.getByText(profileText)).toBeVisible()
-  await expect(images).toHaveCount(3)
-  await expect(images.last()).toHaveAccessibleName(
+  // Cara 2 langsung tampil, satu gambar HP dipotong ke baris nama profil, tanpa <details> dan <picture>.
+  await expect(dialog.locator('details, picture')).toHaveCount(0)
+  await expect(
+    dialog.locator('[src*="contoh-nama-tiktok.webp"], [href*="contoh-nama-tiktok.webp"]'),
+  ).toHaveCount(0)
+  const profileImage = images.nth(2)
+  await expect(profileImage).toBeVisible()
+  await expect(profileImage).toHaveAccessibleName(
     'Contoh profil TikTok, nama tampilan NVM Pixar dilingkari',
   )
-  await expect(images.last()).toHaveAttribute('src', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
-  // Gambar layar lebar nama profil dipilih lewat <source> mulai 640px.
-  const source = backup.locator('picture source')
-  await expect(source).toHaveAttribute('srcset', '/doomsday/invite/contoh-nama-tiktok.webp')
-  await expect(source).toHaveAttribute('media', '(min-width: 640px)')
+  await expect(profileImage).toHaveAttribute('src', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
+  await expect(links.nth(2)).toHaveAttribute('href', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
+  await expect(dialog).toContainText(
+    'Nama besar di profil. Simbol, emoji, dan spasi boleh tidak ditulis.',
+  )
   // Gambar benar-benar termuat, bukan link putus.
   for (const img of await images.all()) {
     expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
@@ -495,3 +491,43 @@ test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadanga
     await expect(button).toBeFocused()
   }
 })
+
+// Gambar Cara 2 dipotong ke baris nama profil: lebar penuh (cover mengikuti lebar), tinggi masih memuat lingkaran
+// merah yang di gambar asli berakhir di sekitar y 72 dari 540 lebar. Tanpa scroll horizontal di HP kecil.
+for (const width of [320, 375]) {
+  test(`gambar Cara 2 di ${width}px: lingkaran nama profil utuh, tanpa scroll horizontal`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 800 })
+    await openInvite(page)
+    await confirmButton(page).click()
+    await usernameHelpButton(page).click()
+    const dialog = usernameHelpDialog(page)
+    const crop = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' }).nth(2)
+    const img = crop.getByRole('img')
+    await expect(img).toBeVisible()
+    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+    const box = await crop.evaluate((a: HTMLElement) => {
+      const style = getComputedStyle(a.querySelector('img')!)
+      return {
+        w: a.clientWidth,
+        h: a.clientHeight,
+        fit: style.objectFit,
+        pos: style.objectPosition,
+        overflow: getComputedStyle(a).overflow,
+      }
+    })
+    testInfo.annotations.push({
+      type: 'tinggi gambar Cara 2',
+      description: `${box.h}px di ${width}px`,
+    })
+    expect(box).toMatchObject({ fit: 'cover', pos: '0% 0%', overflow: 'hidden' })
+    expect(box.h).toBeGreaterThanOrEqual(Math.ceil((box.w * 72) / 540))
+    expect(box.h).toBeLessThanOrEqual(Math.ceil((box.w * 110) / 540))
+    // Sama lebar dengan gambar Cara 1.
+    const first = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' }).first()
+    expect(await first.evaluate((a: HTMLElement) => a.clientWidth)).toBe(box.w)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  })
+}

@@ -5,7 +5,7 @@ const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const opener = useTemplateRef<HTMLButtonElement>('opener')
 
 // Data undangan dominan @username, jadi cara itu utama dan kedua gambarnya tampil sekaligus. Nama profil hanya
-// cadangan di <details> yang tertutup.
+// cadangan, ditampilkan lebih kecil di bawahnya.
 const usernameShots = [
   {
     src: '/doomsday/invite/contoh-username-tiktok-hp.webp',
@@ -89,55 +89,29 @@ const usernameShots = [
         </p>
       </section>
 
-      <details class="group mt-5">
-        <summary
-          class="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-invite-forest [&::-webkit-details-marker]:hidden"
-        >
-          <svg
-            class="size-4 shrink-0 transition-transform group-open:rotate-90"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M6 3.5 10.5 8 6 12.5"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          Tidak ketemu? Coba pakai nama profil
-        </summary>
-        <!-- Gambar HP dan layar lebar dipilih browser lewat <picture> mulai lebar 640px. -->
+      <section class="mt-5">
+        <h3 class="text-sm font-medium">Cara 2: Nama profil (kalau cara 1 tidak ketemu)</h3>
+        <!-- Satu gambar HP untuk semua lebar, dipotong ke baris nama yang dilingkari dan @username di bawahnya.
+             Link membuka gambar utuh. -->
         <a
-          href="/doomsday/invite/contoh-nama-tiktok.webp"
+          href="/doomsday/invite/contoh-nama-tiktok-hp.webp"
           target="_blank"
           rel="noopener"
           aria-label="Buka gambar contoh ukuran penuh"
-          class="mt-2 block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-invite-forest"
+          class="mt-2 block aspect-[540/110] overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-invite-forest"
         >
-          <picture>
-            <source
-              media="(min-width: 640px)"
-              srcset="/doomsday/invite/contoh-nama-tiktok.webp"
-              width="700"
-              height="278"
-            />
-            <img
-              src="/doomsday/invite/contoh-nama-tiktok-hp.webp"
-              alt="Contoh profil TikTok, nama tampilan NVM Pixar dilingkari"
-              width="540"
-              height="369"
-              class="h-auto w-full rounded-lg"
-            />
-          </picture>
+          <img
+            src="/doomsday/invite/contoh-nama-tiktok-hp.webp"
+            alt="Contoh profil TikTok, nama tampilan NVM Pixar dilingkari"
+            width="540"
+            height="369"
+            class="size-full object-cover object-top-left"
+          />
         </a>
         <p class="mt-2 text-sm">
-          Nama besar di profil kamu. Bisa disalin dari Edit profil &gt; Nama. Simbol, emoji, dan
-          spasi boleh tidak ditulis.
+          Nama besar di profil. Simbol, emoji, dan spasi boleh tidak ditulis.
         </p>
-      </details>
+      </section>
     </div>
     <div class="flex justify-center py-5">
       <button
