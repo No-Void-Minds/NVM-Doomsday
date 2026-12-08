@@ -31,15 +31,17 @@ const rows = [
     Size chart
   </button>
 
-  <!-- Pola sama dengan dialog surat: showModal mengunci fokus dan Escape menutup. Fokus kembali ke tombol
-       pembuka lewat event close, jadi berlaku untuk Escape, X, dan Tutup sekaligus. -->
+  <!-- Pola sama dengan dialog nama akun (UsernameHelp): showModal mengunci fokus dan Escape menutup, fokus kembali
+       ke tombol pembuka lewat event close. Dialog sendiri adalah panel kertas: kepala dan Tutup tetap terlihat,
+       hanya isi tengah yang digulir. Tinggi dan lebar memperhitungkan safe-area HP. open:flex, bukan flex, supaya
+       dialog tertutup tetap tersembunyi. -->
   <dialog
     ref="dialog"
     aria-labelledby="size-chart-title"
-    class="size-dialog m-auto max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] max-w-none overflow-y-auto bg-transparent p-0 backdrop:bg-void/80"
+    class="size-dialog m-auto max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[min(calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)),32rem)] max-w-none flex-col overflow-hidden bg-letter-paper p-0 text-invite-forest shadow-paper backdrop:bg-void/80 open:flex"
     @close="opener?.focus()"
   >
-    <div class="relative bg-letter-paper px-5 pt-6 pb-5 text-invite-forest shadow-paper sm:px-7">
+    <div class="relative shrink-0 px-5 pt-6 pb-3 sm:px-7">
       <button
         type="button"
         aria-label="Tutup"
@@ -61,7 +63,10 @@ const rows = [
         <span class="block">Panduan Ukuran</span>
       </p>
       <h2 id="size-chart-title" lang="en" class="mt-2 text-2xl font-medium">Regular T-Shirt</h2>
-      <p class="mt-1 text-sm">Semua ukuran dalam sentimeter (toleransi 1 sampai 2 cm).</p>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pb-4 sm:px-7">
+      <p class="text-sm">Semua ukuran dalam sentimeter (toleransi 1 sampai 2 cm).</p>
 
       <!-- Di layar sempit tabel digeser di dalam pembungkus ini, bukan halamannya. tabindex supaya pengguna
            keyboard bisa menggulirnya. -->
@@ -99,10 +104,10 @@ const rows = [
         Rekomendasi berdasarkan tinggi badan dalam cm. Sesuaikan lagi dengan ukuran pasti di tabel.
       </p>
     </div>
-    <div class="flex justify-center py-5">
+    <div class="flex shrink-0 justify-center border-t border-current/15 py-1">
       <button
         type="button"
-        class="min-h-11 px-6 text-base font-medium text-fg underline underline-offset-4 hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+        class="min-h-11 px-6 text-base font-medium underline underline-offset-4 hover:text-card-value focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-invite-forest"
         @click="dialog?.close()"
       >
         Tutup
