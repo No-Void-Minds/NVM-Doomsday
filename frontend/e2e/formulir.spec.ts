@@ -26,7 +26,7 @@ const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN =
   'Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar.'
 const NOT_INVITED =
-  'Nama akun belum ketemu di daftar undangan. Kalau tadi kamu isi @username, coba isi nama profil kamu, atau sebaliknya. Masih belum bisa? Hubungi admin NVM.'
+  'Nama akun belum ketemu di daftar undangan. Coba isi @username tanpa salah ketik, atau pakai nama profil kamu. Masih belum bisa? Hubungi admin NVM.'
 const MSG_SIZE = 'Pilih size badan.'
 const SIZE_HINT = 'Untuk appreciation product yang akan kamu dapatkan saat penukaran tiket.'
 
@@ -416,61 +416,72 @@ test('Size chart di VIP hanya untuk pendaftar utama, tidak di tamu', async ({ pa
   await expect(sizeChartDialog(page)).toBeVisible()
 })
 
-test('contoh nama akun TikTok di langkah 1: dua cara, gambar HP dan layar lebar, Escape dan Tutup mengembalikan fokus', async ({
+test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadangan di details, Escape dan Tutup mengembalikan fokus', async ({
   page,
 }) => {
   await openInvite(page)
   await confirmButton(page).click()
-  await expect(accountField(page)).toHaveAccessibleDescription(
-    'Isi nama profil atau @username TikTok kamu.',
-  )
+  await expect(accountField(page)).toHaveAccessibleDescription('Isi @username TikTok kamu.')
   const button = usernameHelpButton(page)
   const dialog = usernameHelpDialog(page)
   await button.click()
   await expect(dialog).toBeVisible()
-  // Nama profil di atas, @username di bawah.
-  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
-    'Cara 1: Nama profil',
-    'Cara 2: @username',
-  ])
+  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Cara 1: @username'])
+  // Cara 1: dua gambar @username tampil sekaligus, masing-masing dengan caption.
   const images = dialog.getByRole('img')
   await expect(images).toHaveCount(2)
-  await expect(images.first()).toHaveAccessibleName(
-    'Contoh profil TikTok, nama tampilan NVM Pixar dilingkari',
-  )
-  await expect(images.first()).toHaveAttribute('src', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
-  await expect(images.last()).toHaveAttribute(
+  await expect(images.first()).toHaveAttribute(
     'src',
     '/doomsday/invite/contoh-username-tiktok-hp.webp',
   )
-  // Gambar layar lebar dipilih lewat <source> mulai 640px.
-  const sources = dialog.locator('picture source')
-  await expect(sources.first()).toHaveAttribute(
-    'srcset',
-    '/doomsday/invite/contoh-nama-tiktok.webp',
+  await expect(images.last()).toHaveAttribute('src', '/doomsday/invite/contoh-username-tiktok.webp')
+  await expect(images.first()).toHaveAccessibleName(/@novoidmindspixar di bawah nama NVM Pixar/)
+  await expect(images.last()).toHaveAccessibleName(/tiktok\.com\/@novoidmindspixar/)
+  await expect(dialog.locator('figcaption')).toHaveText([
+    'Tulisan setelah @ di bawah nama profil.',
+    'Atau lihat di link profil tiktok.com/@username.',
+  ])
+  await expect(dialog).toContainText(
+    'Tanda @ boleh ditulis atau tidak. Link profil juga boleh langsung ditempel.',
   )
-  await expect(sources.last()).toHaveAttribute(
-    'srcset',
-    '/doomsday/invite/contoh-username-tiktok.webp',
+  await expect(dialog).not.toContainText('Kalau cara 1 tidak ketemu')
+  // Tiap gambar bisa dibuka ukuran penuh di tab baru.
+  const links = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' })
+  await expect(links).toHaveCount(2)
+  await expect(links.first()).toHaveAttribute(
+    'href',
+    '/doomsday/invite/contoh-username-tiktok-hp.webp',
   )
-  await expect(sources.first()).toHaveAttribute('media', '(min-width: 640px)')
+  await expect(links.first()).toHaveAttribute('target', '_blank')
+  await expect(links.first()).toHaveAttribute('rel', 'noopener')
+
+  // Cara 2 tertutup sampai summary dibuka, lewat keyboard.
+  const backup = dialog.locator('details')
+  const summary = backup.locator('summary')
+  await expect(summary).toHaveText('Tidak ketemu? Coba pakai nama profil')
+  await expect(backup).not.toHaveAttribute('open')
+  const profileText =
+    'Nama besar di profil kamu. Bisa disalin dari Edit profil > Nama. Simbol, emoji, dan spasi boleh tidak ditulis.'
+  await expect(dialog.getByText(profileText)).toBeHidden()
+  // Tinggi layout, bukan boundingBox: dialog masih membesar dari scale 0.96 saat baru dibuka.
+  expect(await summary.evaluate((el: HTMLElement) => el.offsetHeight)).toBeGreaterThanOrEqual(44)
+  await summary.focus()
+  await page.keyboard.press('Enter')
+  await expect(backup).toHaveAttribute('open')
+  await expect(dialog.getByText(profileText)).toBeVisible()
+  await expect(images).toHaveCount(3)
+  await expect(images.last()).toHaveAccessibleName(
+    'Contoh profil TikTok, nama tampilan NVM Pixar dilingkari',
+  )
+  await expect(images.last()).toHaveAttribute('src', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
+  // Gambar layar lebar nama profil dipilih lewat <source> mulai 640px.
+  const source = backup.locator('picture source')
+  await expect(source).toHaveAttribute('srcset', '/doomsday/invite/contoh-nama-tiktok.webp')
+  await expect(source).toHaveAttribute('media', '(min-width: 640px)')
   // Gambar benar-benar termuat, bukan link putus.
   for (const img of await images.all()) {
     expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
   }
-  // Tiap gambar bisa dibuka ukuran penuh di tab baru.
-  const links = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' })
-  await expect(links).toHaveCount(2)
-  await expect(links.first()).toHaveAttribute('href', '/doomsday/invite/contoh-nama-tiktok.webp')
-  await expect(links.first()).toHaveAttribute('target', '_blank')
-  await expect(links.first()).toHaveAttribute('rel', 'noopener')
-  await expect(dialog).toContainText(
-    'Nama besar di profil kamu. Bisa disalin dari Edit profil > Nama. Simbol, emoji, dan spasi boleh tidak ditulis.',
-  )
-  await expect(dialog).toContainText(
-    'Tulisan setelah @ di bawah nama profil, juga ada di link profil tiktok.com/@username. Tanda @ boleh ditulis atau tidak.',
-  )
-  await expect(dialog).toContainText('Kalau cara 1 tidak ketemu, coba cara 2, atau sebaliknya.')
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

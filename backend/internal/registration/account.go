@@ -22,7 +22,7 @@ var ErrNotInvited = errors.New("nama akun tidak ada di daftar undangan")
 
 // Daftar tim campuran @username dan nama profil, jadi pendaftar diarahkan mencoba bentuk lainnya. Pesan sama untuk
 // semua yang tidak cocok, supaya tidak membocorkan ada tidaknya nama yang mirip.
-const MsgNotInvited = "Nama akun belum ketemu di daftar undangan. Kalau tadi kamu isi @username, coba isi nama profil kamu, atau sebaliknya. Masih belum bisa? Hubungi admin NVM."
+const MsgNotInvited = "Nama akun belum ketemu di daftar undangan. Coba isi @username tanpa salah ketik, atau pakai nama profil kamu. Masih belum bisa? Hubungi admin NVM."
 
 // Dipakai API dan frontend. Pemilik akun bisa melihat kartunya lagi lewat /api/registrations/lookup.
 const MsgAccountTaken = "Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar."

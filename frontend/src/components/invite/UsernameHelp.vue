@@ -4,22 +4,22 @@ import { useTemplateRef } from 'vue'
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const opener = useTemplateRef<HTMLButtonElement>('opener')
 
-// Daftar undangan berisi campuran nama profil dan @username, jadi dua-duanya dijelaskan. Tiap cara punya gambar
-// HP dan gambar layar lebar, dipilih browser lewat <picture> mulai lebar 640px.
-const ways = [
+// Data undangan dominan @username, jadi cara itu utama dan kedua gambarnya tampil sekaligus. Nama profil hanya
+// cadangan di <details> yang tertutup.
+const usernameShots = [
   {
-    title: 'Nama profil',
-    narrow: { src: '/doomsday/invite/contoh-nama-tiktok-hp.webp', width: 540, height: 369 },
-    wide: { src: '/doomsday/invite/contoh-nama-tiktok.webp', width: 700, height: 278 },
-    alt: 'Contoh profil TikTok, nama tampilan NVM Pixar dilingkari',
-    text: 'Nama besar di profil kamu. Bisa disalin dari Edit profil > Nama. Simbol, emoji, dan spasi boleh tidak ditulis.',
+    src: '/doomsday/invite/contoh-username-tiktok-hp.webp',
+    width: 1080,
+    height: 350,
+    alt: 'Profil TikTok di aplikasi: @novoidmindspixar di bawah nama NVM Pixar ditandai kotak merah',
+    caption: 'Tulisan setelah @ di bawah nama profil.',
   },
   {
-    title: '@username',
-    narrow: { src: '/doomsday/invite/contoh-username-tiktok-hp.webp', width: 1080, height: 350 },
-    wide: { src: '/doomsday/invite/contoh-username-tiktok.webp', width: 1854, height: 540 },
-    alt: 'Contoh profil TikTok, @username novoidmindspixar ditandai kotak merah',
-    text: 'Tulisan setelah @ di bawah nama profil, juga ada di link profil tiktok.com/@username. Tanda @ boleh ditulis atau tidak.',
+    src: '/doomsday/invite/contoh-username-tiktok.webp',
+    width: 1854,
+    height: 540,
+    alt: 'Profil TikTok di browser: tiktok.com/@novoidmindspixar di kolom alamat ditandai kotak merah',
+    caption: 'Atau lihat di link profil tiktok.com/@username.',
   },
 ]
 </script>
@@ -63,11 +63,55 @@ const ways = [
         Cara melihat nama akun TikTok
       </h2>
 
-      <section v-for="(way, i) in ways" :key="way.title" class="mt-5">
-        <h3 class="font-medium">Cara {{ i + 1 }}: {{ way.title }}</h3>
-        <!-- Link ke gambar layar lebar supaya bisa dibuka ukuran penuh dan di-zoom di HP. -->
+      <section class="mt-5">
+        <h3 class="font-medium">Cara 1: @username</h3>
+        <!-- Link ke gambar ukuran penuh supaya bisa dibuka dan di-zoom di HP. -->
+        <figure v-for="shot in usernameShots" :key="shot.src" class="mt-3">
+          <a
+            :href="shot.src"
+            target="_blank"
+            rel="noopener"
+            aria-label="Buka gambar contoh ukuran penuh"
+            class="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-invite-forest"
+          >
+            <img
+              :src="shot.src"
+              :alt="shot.alt"
+              :width="shot.width"
+              :height="shot.height"
+              class="h-auto w-full rounded-lg"
+            />
+          </a>
+          <figcaption class="mt-1 text-sm">{{ shot.caption }}</figcaption>
+        </figure>
+        <p class="mt-3 text-sm">
+          Tanda @ boleh ditulis atau tidak. Link profil juga boleh langsung ditempel.
+        </p>
+      </section>
+
+      <details class="group mt-5">
+        <summary
+          class="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-invite-forest [&::-webkit-details-marker]:hidden"
+        >
+          <svg
+            class="size-4 shrink-0 transition-transform group-open:rotate-90"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M6 3.5 10.5 8 6 12.5"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          Tidak ketemu? Coba pakai nama profil
+        </summary>
+        <!-- Gambar HP dan layar lebar dipilih browser lewat <picture> mulai lebar 640px. -->
         <a
-          :href="way.wide.src"
+          href="/doomsday/invite/contoh-nama-tiktok.webp"
           target="_blank"
           rel="noopener"
           aria-label="Buka gambar contoh ukuran penuh"
@@ -76,23 +120,24 @@ const ways = [
           <picture>
             <source
               media="(min-width: 640px)"
-              :srcset="way.wide.src"
-              :width="way.wide.width"
-              :height="way.wide.height"
+              srcset="/doomsday/invite/contoh-nama-tiktok.webp"
+              width="700"
+              height="278"
             />
             <img
-              :src="way.narrow.src"
-              :alt="way.alt"
-              :width="way.narrow.width"
-              :height="way.narrow.height"
+              src="/doomsday/invite/contoh-nama-tiktok-hp.webp"
+              alt="Contoh profil TikTok, nama tampilan NVM Pixar dilingkari"
+              width="540"
+              height="369"
               class="h-auto w-full rounded-lg"
             />
           </picture>
         </a>
-        <p class="mt-2 text-sm">{{ way.text }}</p>
-      </section>
-
-      <p class="mt-5 text-sm">Kalau cara 1 tidak ketemu, coba cara 2, atau sebaliknya.</p>
+        <p class="mt-2 text-sm">
+          Nama besar di profil kamu. Bisa disalin dari Edit profil &gt; Nama. Simbol, emoji, dan
+          spasi boleh tidak ditulis.
+        </p>
+      </details>
     </div>
     <div class="flex justify-center py-5">
       <button

@@ -19,6 +19,6 @@ defineEmits<{ change: [] }>()
         Ganti Nama Akun
       </button>
     </div>
-    <p class="text-[13px] text-invite-hint">Isi nama profil atau @username TikTok kamu.</p>
+    <p class="text-[13px] text-invite-hint">Isi @username TikTok kamu.</p>
   </div>
 </template>
