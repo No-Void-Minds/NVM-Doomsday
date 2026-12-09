@@ -1,0 +1,13 @@
+{
+  "keterangan": "Kasus uji bersama LooseKey (Go), looseAccount (frontend), dan kolom loose_key (migrasi 0017). Kunci persis tiap pasangan berbeda, kunci longgarnya sama atau tidak sesuai kolom cocok.",
+  "pasangan": [
+    {"daftar": "Iben M.D.", "ketik": "iben_md", "longgar": "ibenmd", "cocok": true},
+    {"daftar": "iben_md", "ketik": "iben md", "longgar": "ibenmd", "cocok": true},
+    {"daftar": "medyrenaldi", "ketik": "medyrenaldi_", "longgar": "medyrenaldi", "cocok": true},
+    {"daftar": "medy renaldy", "ketik": "medy_renaldy", "longgar": "medyrenaldy", "cocok": true},
+    {"daftar": "Iben M.A.", "ketik": "iben_ma", "longgar": "ibenma", "cocok": true},
+    {"daftar": "fredi.praseptio", "ketik": "fredipraseptio", "longgar": "fredipraseptio", "cocok": true},
+    {"daftar": "Iben M.D.", "ketik": "iben_ma", "longgar": "ibenmd", "cocok": false},
+    {"daftar": "medyrenaldi", "ketik": "medyrenaldy", "longgar": "medyrenaldi", "cocok": false}
+  ]
+}

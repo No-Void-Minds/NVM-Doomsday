@@ -35,7 +35,9 @@ func (s *Service) Lookup(ctx context.Context, account, email string) (Result, er
 		return Result{}, ErrNoMatch
 	case err != nil:
 		return Result{}, fmt.Errorf("cari pendaftaran: %w", err)
-	case NormalizeAccount(row.AccountName) != NormalizeAccount(account):
+	// Email sudah menunjuk satu pendaftaran, jadi nama akun cukup cocok di kunci longgar, sama seperti saat
+	// mendaftar ("iben md" untuk pendaftaran atas nama "Iben M.D.").
+	case LooseKey(NormalizeAccount(row.AccountName)) != LooseKey(NormalizeAccount(account)):
 		return Result{}, ErrNoMatch
 	}
 	return Result{Code: row.Code, Type: row.Type, Status: row.Status, Names: row.Names}, nil

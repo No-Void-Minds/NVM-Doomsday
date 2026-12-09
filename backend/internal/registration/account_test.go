@@ -118,3 +118,42 @@ func TestCleanAccount_LinkProfil(t *testing.T) {
 		t.Errorf("CleanAccount nama profil = %q", got)
 	}
 }
+
+// File yang sama dibaca Vitest untuk looseAccount. Rumus SQL migrasi 0017 diuji di integration test.
+func TestLooseKey_KasusBersama(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "kunci-longgar.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Pasangan []struct {
+			Daftar  string `json:"daftar"`
+			Ketik   string `json:"ketik"`
+			Longgar string `json:"longgar"`
+			Cocok   bool   `json:"cocok"`
+		} `json:"pasangan"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	if len(file.Pasangan) == 0 {
+		t.Fatal("file kasus kosong")
+	}
+	for _, c := range file.Pasangan {
+		listed, typed := NormalizeAccount(c.Daftar), NormalizeAccount(c.Ketik)
+		// Semua pasangan menguji lapis kedua: kunci persisnya harus berbeda.
+		if listed == typed {
+			t.Errorf("%q dan %q sudah sama di kunci persis %q", c.Daftar, c.Ketik, listed)
+		}
+		if got := LooseKey(listed); got != c.Longgar {
+			t.Errorf("LooseKey(%q) = %q, mau %q", listed, got, c.Longgar)
+		}
+		if got := LooseKey(listed) == LooseKey(typed); got != c.Cocok {
+			t.Errorf("%q vs %q: cocok = %v, mau %v", c.Daftar, c.Ketik, got, c.Cocok)
+		}
+	}
+	// Nama dengan titik dan garis bawah saja punya kunci persis, tapi kunci longgarnya kosong dan tidak dipakai.
+	if got := LooseKey(NormalizeAccount("°_.")); got != "" {
+		t.Errorf("kunci longgar %q, mau kosong", got)
+	}
+}

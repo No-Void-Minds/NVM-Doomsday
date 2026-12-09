@@ -43,11 +43,19 @@ type Rejected struct {
 	Message string
 }
 
+// Similar: nama baru yang tetap ditambahkan, tapi kunci longgarnya sama dengan nama lain di daftar. Pendaftar yang
+// menulis tanpa titik atau garis bawah akan ditolak sebagai ambigu, jadi tim perlu tahu.
+type Similar struct {
+	Name   string
+	Others []string
+}
+
 type AddReport struct {
 	Added       []string
 	Reactivated []string
 	Existing    []string
 	Rejected    []Rejected
+	Similar     []Similar
 }
 
 // ParseTier untuk input dari CLI dan API. Kosong tidak diterima, supaya nama tidak masuk daftar yang salah.
@@ -99,7 +107,7 @@ func (s *Service) List(ctx context.Context) ([]Account, error) {
 // Add memproses nama satu per satu tanpa satu transaksi besar, supaya satu baris salah dari Excel
 // tidak menggagalkan nama lain. Laporannya memberi tahu admin baris mana yang perlu diperbaiki.
 func (s *Service) Add(ctx context.Context, tier sqlc.InviteTier, names []string) (AddReport, error) {
-	rep := AddReport{Added: []string{}, Reactivated: []string{}, Existing: []string{}, Rejected: []Rejected{}}
+	rep := AddReport{Added: []string{}, Reactivated: []string{}, Existing: []string{}, Rejected: []Rejected{}, Similar: []Similar{}}
 	if len(names) > MaxBatch {
 		return rep, ErrTooMany
 	}
@@ -160,6 +168,15 @@ func (s *Service) Add(ctx context.Context, tier sqlc.InviteTier, names []string)
 				return rep, fmt.Errorf("tambah %q: %w", name, err)
 			default:
 				rep.Added = append(rep.Added, name)
+				others, err := s.q.ListSimilarInvitedAccounts(ctx, sqlc.ListSimilarInvitedAccountsParams{
+					LooseKey: registration.LooseKey(key), AccountKey: key,
+				})
+				if err != nil {
+					return rep, fmt.Errorf("cek nama mirip %q: %w", name, err)
+				}
+				if len(others) > 0 {
+					rep.Similar = append(rep.Similar, Similar{Name: name, Others: others})
+				}
 			}
 		default:
 			return rep, fmt.Errorf("cek %q: %w", name, err)

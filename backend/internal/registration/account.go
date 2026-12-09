@@ -24,6 +24,12 @@ var ErrNotInvited = errors.New("nama akun tidak ada di daftar undangan")
 // semua yang tidak cocok, supaya tidak membocorkan ada tidaknya nama yang mirip.
 const MsgNotInvited = "Nama akun belum ketemu di daftar undangan. Coba isi @username tanpa salah ketik, atau pakai nama profil kamu. Masih belum bisa? Hubungi admin NVM."
 
+// ErrAmbiguous: kunci persis tidak ketemu, dan kunci longgar cocok dengan lebih dari satu nama aktif.
+var ErrAmbiguous = errors.New("nama akun cocok dengan lebih dari satu nama undangan")
+
+// Tidak menyebut nama-nama yang mirip, supaya isi daftar undangan tidak bocor.
+const MsgAmbiguous = "Ada lebih dari satu nama yang mirip. Tulis @username persis, termasuk titik atau garis bawahnya."
+
 // Dipakai API dan frontend. Pemilik akun bisa melihat kartunya lagi lewat /api/registrations/lookup.
 const MsgAccountTaken = "Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar."
 
@@ -41,6 +47,44 @@ func NormalizeAccount(s string) string {
 		}
 		return -1
 	}, s)
+}
+
+// LooseKey: kunci longgar dari kunci NormalizeAccount, tanpa titik dan garis bawah, jadi "Iben M.D." dan "iben_md"
+// sama-sama "ibenmd". Harus selaras dengan kolom generated loose_key (migrasi 0017) dan looseAccount di frontend.
+func LooseKey(key string) string {
+	return strings.NewReplacer(".", "", "_", "").Replace(key)
+}
+
+// findInvited mencocokkan nama dua lapis: kunci persis dulu, lalu kunci longgar hanya di nama aktif.
+// Kunci persis yang ketemu tapi nonaktif berhenti di situ sebagai tidak diundang, supaya tidak jatuh ke akun lain
+// yang kebetulan mirip. Kunci longgar yang cocok dengan lebih dari satu nama ditolak sebagai ambigu.
+func findInvited(ctx context.Context, q *sqlc.Queries, account string) (sqlc.FindInvitedAccountRow, error) {
+	key := NormalizeAccount(account)
+	inv, err := q.FindInvitedAccount(ctx, key)
+	switch {
+	case err == nil && !inv.IsActive:
+		return inv, ErrNotInvited
+	case err == nil:
+		return inv, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return inv, fmt.Errorf("cari nama undangan: %w", err)
+	}
+	// Kunci seperti "_." punya kunci longgar kosong, yang tidak boleh dicocokkan dengan apa pun.
+	loose := LooseKey(key)
+	if loose == "" {
+		return inv, ErrNotInvited
+	}
+	rows, err := q.FindInvitedAccountsLoose(ctx, loose)
+	if err != nil {
+		return inv, fmt.Errorf("cari nama undangan longgar: %w", err)
+	}
+	switch len(rows) {
+	case 0:
+		return inv, ErrNotInvited
+	case 1:
+		return sqlc.FindInvitedAccountRow(rows[0]), nil
+	}
+	return inv, ErrAmbiguous
 }
 
 // NFKC tidak menguraikan huruf kotak dan bulat hitam (U+1F150 sampai U+1F169, U+1F170 sampai U+1F189).
@@ -92,12 +136,10 @@ func ValidateAccount(raw string) (string, []FieldError) {
 // Urutannya: tidak diundang, sudah dipakai (supaya Lihat kartu saya tetap ditawarkan kapan pun), baru jadwal batch.
 func (s *Service) CheckAccount(ctx context.Context, account string) (AccountCheck, error) {
 	q := sqlc.New(s.pool)
-	inv, err := q.FindInvitedAccount(ctx, NormalizeAccount(account))
+	inv, err := findInvited(ctx, q, account)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return AccountCheck{}, ErrNotInvited
 	case err != nil:
-		return AccountCheck{}, fmt.Errorf("cari nama undangan: %w", err)
+		return AccountCheck{}, err
 	case inv.Used:
 		return AccountCheck{}, ErrAccountTaken
 	}

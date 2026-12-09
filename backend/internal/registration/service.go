@@ -76,12 +76,10 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 
 	// Tipe diputuskan di sini dari tier nama undangan, di bawah kunci event, bukan dari hasil cek di langkah
 	// pertama formulir. Klien tidak bisa memilih tipe sendiri.
-	inv, err := q.FindInvitedAccount(ctx, NormalizeAccount(in.Attendees[0].AccountName))
+	inv, err := findInvited(ctx, q, in.Attendees[0].AccountName)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return Result{}, ErrNotInvited
 	case err != nil:
-		return Result{}, fmt.Errorf("cari nama undangan: %w", err)
+		return Result{}, err
 	case inv.Used:
 		return Result{}, ErrAccountTaken
 	}
@@ -130,7 +128,7 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		BatchID:          &batchID,
 	})
 	if isUniqueViolation(err, "registrations_invited_account_active_key") {
-		// Seharusnya sudah tertangkap FindInvitedAccount di atas. Ini jaring terakhir dari index unik.
+		// Seharusnya sudah tertangkap findInvited di atas. Ini jaring terakhir dari index unik.
 		return Result{}, ErrAccountTaken
 	}
 	if err != nil {
