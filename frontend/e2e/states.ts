@@ -12,6 +12,7 @@ import {
   letterDialog,
   readLetterButton,
   loginAdmin,
+  openAdminTab,
   openInvite,
   person,
   primaryGroup,
@@ -174,12 +175,12 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await submitAccount(page, 'budi_lama', { invite: false })
     await expect(page.getByText('Batas konfirmasi sudah lewat')).toBeVisible()
   },
-  // Bagian Batch undangan dengan nama batch panjang, dan daftar Regular dengan nama panjang.
+  // Tab Batch dengan nama batch panjang.
   'admin-batch': async ({ page, db }) => {
     const long = 'Gelombang_kedua_untuk_nama_yang_cukup_panjang_xx'
     await db.addBatch(long, "now() - interval '1 day'", "now() + interval '30 days'")
-    await db.addNames('regular', 'nama_akun_regular_yang_cukup_panjang_untuk_layar')
     await loginAdmin(page)
+    await openAdminTab(page, 'Batch')
     await expect(page.locator(`li[data-batch="${long}"]`)).toBeVisible()
   },
   // Amplop tersegel dengan cap, teks keadaan, dan tombol lihat kartu (kecuali SEALED).
@@ -211,7 +212,7 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await db.addVip('vipku', 'nama_akun_vip_yang_cukup_panjang_untuk_layar_kecil')
     await registerViaApi(request, [person('vina', 'vipku')])
     await loginAdmin(page)
-    await expect(page.getByText('Dipakai NVM-DD-', { exact: false })).toBeVisible()
+    await expect(page.getByText('Peserta terkonfirmasi')).toBeVisible()
   },
   'tidak-ditemukan': async ({ page }) => {
     await page.goto('/halaman-yang-tidak-ada')

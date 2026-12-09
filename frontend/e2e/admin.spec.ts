@@ -5,7 +5,8 @@ import type { Page } from '@playwright/test'
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect, test } from './fixtures'
 import { xlsxText } from './xlsx'
-import { loginAdmin, person, registerViaApi } from './helpers'
+import { loginAdmin, openAdminTab, openInvite, person, registerViaApi } from './helpers'
+import { horizontalOverflow } from './states'
 
 const passwordField = (page: Page) => page.getByLabel('Sandi admin')
 const loginButton = (page: Page) => page.getByRole('button', { name: 'Masuk', exact: true })
@@ -132,6 +133,7 @@ test('dua kotak daftar undangan: tempel dari Excel, laporan, cari, nonaktifkan',
   db,
 }) => {
   await loginAdmin(page)
+  await openAdminTab(page, 'Undangan')
   await expect(page.getByText('Nama di luar kedua daftar tidak bisa mendaftar.')).toBeVisible()
   const regular = page.getByRole('region', { name: 'Daftar Regular' })
   const vip = page.getByRole('region', { name: 'Daftar VIP' })
@@ -198,6 +200,7 @@ test('pindah tier: nama bebas pindah ke kotak lain, nama yang dipakai ditolak', 
   await db.addVip('vip_dipakai')
   await registerViaApi(request, [person('vina', 'vip_dipakai')])
   await loginAdmin(page)
+  await openAdminTab(page, 'Undangan')
   const regular = page.getByRole('region', { name: 'Daftar Regular' })
   const vip = page.getByRole('region', { name: 'Daftar VIP' })
 
@@ -237,6 +240,7 @@ test('Daftar VIP menampilkan kode registrasi yang memakai nama itu', async ({
   await db.addVip('vipku')
   const reg = await registerViaApi(request, [person('vina', 'vipku')])
   await loginAdmin(page)
+  await openAdminTab(page, 'Undangan')
   await expect(
     page.getByRole('region', { name: 'Daftar VIP' }).getByText(`Dipakai ${reg.code}`),
   ).toBeVisible()
@@ -291,4 +295,120 @@ test('ringkasan menampilkan jumlah size badan dalam satu baris terkonfirmasi', a
   )
   // Baris judul dan satu baris terkonfirmasi.
   await expect(table.getByRole('row')).toHaveCount(2)
+})
+
+test.describe('navbar admin', () => {
+  const nav = (page: Page) => page.getByRole('navigation', { name: 'Menu admin' })
+  const tabLink = (page: Page, label: string) =>
+    nav(page).getByRole('link', { name: label, exact: true })
+
+  test('pindah tab lewat klik, keyboard, dan URL; tab tersimpan di ?tab=', async ({ page }) => {
+    await loginAdmin(page)
+    await expect(nav(page).getByRole('link')).toHaveText(['Rekap', 'Batch', 'Acara', 'Undangan'])
+    await expect(tabLink(page, 'Rekap')).toHaveAttribute('aria-current', 'page')
+    for (const link of await nav(page).getByRole('link').all()) {
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+
+    await openAdminTab(page, 'Batch')
+    await expect(page).toHaveURL(/\/admin\?tab=batch$/)
+    await expect(tabLink(page, 'Batch')).toHaveAttribute('aria-current', 'page')
+    await expect(tabLink(page, 'Rekap')).not.toHaveAttribute('aria-current', /.*/)
+    await expect(page.getByRole('region', { name: 'Batch undangan' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Daftar Regular' })).toHaveCount(0)
+
+    // Muat ulang tetap di Batch.
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Batch' })).toBeVisible()
+    await expect(tabLink(page, 'Batch')).toHaveAttribute('aria-current', 'page')
+
+    // Keyboard: fokus terlihat lalu Enter.
+    await tabLink(page, 'Acara').focus()
+    await expect(tabLink(page, 'Acara')).toHaveCSS('outline-style', 'solid')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\?tab=acara$/)
+    await expect(page.getByRole('region', { name: 'Detail acara' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Rundown' })).toBeVisible()
+
+    // Link langsung dan tab tak dikenal.
+    await page.goto('/admin?tab=undangan')
+    await expect(page.getByRole('heading', { level: 1, name: 'Undangan' })).toBeVisible()
+    await page.goto('/admin?tab=entah')
+    await expect(page.getByRole('heading', { level: 1, name: 'Rekap pendaftaran' })).toBeVisible()
+    await expect(tabLink(page, 'Rekap')).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('ubah lokasi di tab Acara, kartu undangan ikut berubah; link maps selain Google ditolak', async ({
+    page,
+  }) => {
+    await loginAdmin(page)
+    await openAdminTab(page, 'Acara')
+    const form = page.getByRole('region', { name: 'Detail acara' })
+    const save = form.getByRole('button', { name: 'Simpan detail acara' })
+
+    await form.getByLabel('Link Google Maps').fill('https://evil.example/maps')
+    await save.click()
+    await expect(form.getByLabel('Link Google Maps')).toHaveAttribute('aria-invalid', 'true')
+    await expect(form.getByText('Link harus dari Google Maps', { exact: false })).toBeVisible()
+
+    await form.getByLabel('Link Google Maps').fill('https://maps.app.goo.gl/cgv')
+    await form.getByLabel('Lokasi').fill('CGV Grand Indonesia')
+    await form.getByLabel('Tanggal').fill('2026-12-18')
+    await form.getByLabel('Waktu mulai').fill('19:00')
+    await form.getByLabel('Waktu selesai').fill('18:00')
+    await save.click()
+    await expect(form.getByText('Waktu selesai harus setelah waktu mulai.')).toBeVisible()
+
+    await form.getByLabel('Waktu selesai').fill('23:00')
+    await save.click()
+    await expect(form.getByText('Detail acara tersimpan.')).toBeVisible()
+
+    await openInvite(page)
+    const row = (label: string) =>
+      page.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) })
+    await expect(row('Lokasi').locator('dd')).toHaveText('CGV Grand Indonesia')
+    await expect(row('Waktu').locator('dd')).toHaveText('19.00 - 23.00 WIB')
+  })
+
+  test('Undangan dua kolom di 1280, ditumpuk di 375 dengan Regular di atas', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await loginAdmin(page)
+    await openAdminTab(page, 'Undangan')
+    const regular = page.getByRole('region', { name: 'Daftar Regular' })
+    const vip = page.getByRole('region', { name: 'Daftar VIP' })
+    let [r, v] = [(await regular.boundingBox())!, (await vip.boundingBox())!]
+    expect(r.x + r.width).toBeLessThanOrEqual(v.x)
+    expect(Math.abs(r.y - v.y)).toBeLessThan(2)
+
+    await page.setViewportSize({ width: 375, height: 800 })
+    ;[r, v] = [(await regular.boundingBox())!, (await vip.boundingBox())!]
+    expect(r.y + r.height).toBeLessThanOrEqual(v.y)
+    expect(Math.abs(r.x - v.x)).toBeLessThan(2)
+  })
+
+  test('tidak ada scroll horizontal di 320, 375, 768, dan 1280 untuk semua tab', async ({
+    page,
+    db,
+  }) => {
+    await db.addNames('regular', 'nama_akun_regular_yang_cukup_panjang_untuk_layar')
+    await db.addBatch(
+      'Gelombang_kedua_untuk_nama_yang_cukup_panjang_xx',
+      "now() - interval '1 day'",
+      "now() + interval '30 days'",
+    )
+    await loginAdmin(page)
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      for (const [tab, ready] of [
+        ['', 'Peserta terkonfirmasi'],
+        ['batch', 'Gelombang_kedua_untuk_nama_yang_cukup_panjang_xx'],
+        ['acara', 'Simpan detail acara'],
+        ['undangan', 'nama_akun_regular_yang_cukup_panjang_untuk_layar'],
+      ] as const) {
+        await page.goto(tab ? `/admin?tab=${tab}` : '/admin')
+        await expect(page.getByText(ready).first()).toBeVisible()
+        expect(await horizontalOverflow(page), `${width}px tab ${tab || 'rekap'}`).toBe(0)
+      }
+    }
+  })
 })

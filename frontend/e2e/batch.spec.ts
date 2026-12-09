@@ -5,6 +5,7 @@ import {
   cardHeading,
   fillPerson,
   loginAdmin,
+  openAdminTab,
   openInvite,
   person,
   primaryGroup,
@@ -117,6 +118,7 @@ test('admin: buat batch, atur jadwal, jumlah registrasi per batch, nama tanpa ba
   await db.addBatch('Batch 1', null, null)
   await registerViaApi(request, [person('Andi', 'andi')])
   await loginAdmin(page)
+  await openAdminTab(page, 'Batch')
   const section = page.getByRole('region', { name: 'Batch undangan' })
   const item = (name: string) => section.locator(`li[data-batch="${name}"]`)
   await expect(
@@ -161,6 +163,7 @@ test('admin: buat batch, atur jadwal, jumlah registrasi per batch, nama tanpa ba
   ).toBe(1)
 
   // Nama baru tidak memilih batch, dan keterangannya cukup status pemakaian.
+  await openAdminTab(page, 'Undangan')
   const regular = page.getByRole('region', { name: 'Daftar Regular' })
   await expect(regular.getByLabel('Batch untuk nama baru')).toHaveCount(0)
   await regular.getByRole('textbox', { name: 'Nama akun Regular', exact: true }).fill('budi')

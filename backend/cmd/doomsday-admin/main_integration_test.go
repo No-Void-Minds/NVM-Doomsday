@@ -191,7 +191,7 @@ func TestCLI_EventSet(t *testing.T) {
 		{"cinema_name", "-", "->  (kosong)", `SELECT count(*) FROM event_config WHERE cinema_name IS NULL`},
 		{"address", "  Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat  ", "address: (kosong)  ->  Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat", `SELECT count(*) FROM event_config WHERE address = 'Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat'`},
 		{"address", "-", "address: Jl. M.H. Thamrin No. 1, Menteng, Jakarta Pusat  ->  (kosong)", `SELECT count(*) FROM event_config WHERE address IS NULL`},
-		{"map_url", "https://maps.example/cgv", "->  https://maps.example/cgv", `SELECT count(*) FROM event_config WHERE map_url = 'https://maps.example/cgv'`},
+		{"map_url", "https://maps.app.goo.gl/cgv", "->  https://maps.app.goo.gl/cgv", `SELECT count(*) FROM event_config WHERE map_url = 'https://maps.app.goo.gl/cgv'`},
 		{"map_url", "-", "->  (kosong)", `SELECT count(*) FROM event_config WHERE map_url IS NULL`},
 		{"is_open", "false", "is_open: true  ->  false", `SELECT count(*) FROM event_config WHERE NOT is_open`},
 		{"title", "  Nobar NVM  ", "->  Nobar NVM", `SELECT count(*) FROM event_config WHERE title = 'Nobar NVM'`},
@@ -214,10 +214,13 @@ func TestCLI_EventSet(t *testing.T) {
 		{"max_guests_vip", "4", "harus angka 1 sampai 3"},
 		{"max_guests_vip", "0", "harus angka 1 sampai 3"},
 		{"show_at", "16-12-2026 19:00", "YYYY-MM-DD HH:MM"},
-		// Jam kumpul setelah jam tayang ditolak CHECK tabel.
-		{"gather_at", "2026-12-16 20:00", "nilai ditolak aturan tabel"},
-		{"map_url", "http://maps.example/cgv", "https://"},
+		// Jam kumpul setelah jam tayang ditolak dengan pesan yang sama seperti di halaman admin.
+		{"gather_at", "2026-12-16 20:00", "jam kumpul"},
+		{"show_until", "2026-12-16 18:00", "Waktu selesai harus setelah waktu mulai"},
+		{"map_url", "http://maps.app.goo.gl/cgv", "https://"},
 		{"map_url", "maps.example", "https://"},
+		{"map_url", "https://maps.example/cgv", "Google Maps"},
+		{"cinema_name", strings.Repeat("a", 101), "Lokasi maksimal 100 karakter"},
 		{"is_open", "mungkin", "is_open"},
 		{"title", "-", "tidak boleh kosong"},
 		{"film_title", "", "tidak boleh kosong"},
@@ -421,9 +424,9 @@ func TestCLI_EventExchangeAt(t *testing.T) {
 	out, _ = runCLI(t, "event", "show")
 	mustContain(t, out, "exchange_at 2026-12-16 17:00 WIB")
 
-	// Penukaran kartu setelah film mulai ditolak CHECK tabel.
+	// Penukaran kartu setelah film mulai ditolak, pesannya sama dengan halaman admin.
 	_, err = runCLI(t, "event", "set", "exchange_at", "2026-12-16 20:00")
-	wantErr(t, err, "nilai ditolak aturan tabel")
+	wantErr(t, err, "Ticket Exchange harus mulai sebelum")
 
 	out, err = runCLI(t, "event", "set", "exchange_at", "-")
 	if err != nil {
@@ -475,9 +478,9 @@ func TestCLI_RenameSize(t *testing.T) {
 func TestCLI_EventExchangeUntil(t *testing.T) {
 	e := setupCLI(t)
 
-	// Akhir tanpa mulai ditolak tabel.
+	// Akhir tanpa mulai ditolak.
 	_, err := runCLI(t, "event", "set", "exchange_until", "2026-12-16 20:00")
-	wantErr(t, err, "nilai ditolak aturan tabel")
+	wantErr(t, err, "Isi jam mulai Ticket Exchange dulu")
 
 	if _, err := runCLI(t, "event", "set", "exchange_at", "2026-12-16 19:00"); err != nil {
 		t.Fatal(err)
@@ -485,7 +488,7 @@ func TestCLI_EventExchangeUntil(t *testing.T) {
 	// Akhir sama dengan atau sebelum mulai ditolak.
 	for _, v := range []string{"2026-12-16 19:00", "2026-12-16 18:00"} {
 		_, err = runCLI(t, "event", "set", "exchange_until", v)
-		wantErr(t, err, "nilai ditolak aturan tabel")
+		wantErr(t, err, "Ticket Exchange selesai harus setelah mulainya")
 	}
 
 	out, err := runCLI(t, "event", "set", "exchange_until", "2026-12-17 10:00")
@@ -519,15 +522,15 @@ func TestCLI_EventExchangeUntil(t *testing.T) {
 func TestCLI_EventShowUntil(t *testing.T) {
 	e := setupCLI(t)
 
-	// Akhir tanpa mulai ditolak tabel.
+	// Akhir tanpa mulai ditolak.
 	_, err := runCLI(t, "event", "set", "show_until", "2026-12-16 23:00")
-	wantErr(t, err, "nilai ditolak aturan tabel")
+	wantErr(t, err, "Isi waktu mulai acara dulu")
 
 	if _, err := runCLI(t, "event", "set", "show_at", "2026-12-16 18:00"); err != nil {
 		t.Fatal(err)
 	}
 	_, err = runCLI(t, "event", "set", "show_until", "2026-12-16 18:00")
-	wantErr(t, err, "nilai ditolak aturan tabel")
+	wantErr(t, err, "Waktu selesai harus setelah waktu mulai")
 
 	out, err := runCLI(t, "event", "set", "show_until", "2026-12-16 23:00")
 	if err != nil {

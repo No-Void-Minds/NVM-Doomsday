@@ -8,6 +8,7 @@ import {
   envelopeButton,
   INVITE_HEADING,
   loginAdmin,
+  openAdminTab,
   openInvite,
   person,
   readLetterButton,
@@ -167,6 +168,7 @@ test('halaman undangan tanpa amplop saat batch lewat: teks keadaan dan lihat kar
 test('admin menyalin link batch', async ({ page, db, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await loginAdmin(page)
+  await openAdminTab(page, 'Batch')
   const item = page.locator(`li[data-batch="${TEST_BATCH}"]`)
   const link = `${new URL(page.url()).origin}/?b=${await db.linkCode(TEST_BATCH)}`
   await expect(item.getByText(link)).toBeVisible()

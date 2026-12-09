@@ -135,6 +135,66 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 	return i, err
 }
 
+const updateEventDetails = `-- name: UpdateEventDetails :one
+UPDATE event_config SET
+    cinema_name = $1,
+    address = $2,
+    map_url = $3,
+    show_at = $4,
+    show_until = $5,
+    exchange_at = $6,
+    exchange_until = $7,
+    event_note = $8,
+    updated_at = now()
+WHERE id = 1
+RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until, event_note
+`
+
+type UpdateEventDetailsParams struct {
+	CinemaName    *string
+	Address       *string
+	MapUrl        *string
+	ShowAt        *time.Time
+	ShowUntil     *time.Time
+	ExchangeAt    *time.Time
+	ExchangeUntil *time.Time
+	EventNote     *string
+}
+
+func (q *Queries) UpdateEventDetails(ctx context.Context, arg UpdateEventDetailsParams) (EventConfig, error) {
+	row := q.db.QueryRow(ctx, updateEventDetails,
+		arg.CinemaName,
+		arg.Address,
+		arg.MapUrl,
+		arg.ShowAt,
+		arg.ShowUntil,
+		arg.ExchangeAt,
+		arg.ExchangeUntil,
+		arg.EventNote,
+	)
+	var i EventConfig
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.FilmTitle,
+		&i.CinemaName,
+		&i.City,
+		&i.Studio,
+		&i.GatherAt,
+		&i.ShowAt,
+		&i.MapUrl,
+		&i.MaxGuestsVip,
+		&i.IsOpen,
+		&i.UpdatedAt,
+		&i.Address,
+		&i.ExchangeAt,
+		&i.ExchangeUntil,
+		&i.ShowUntil,
+		&i.EventNote,
+	)
+	return i, err
+}
+
 const updateEventNote = `-- name: UpdateEventNote :one
 UPDATE event_config SET event_note = $1, updated_at = now()
 WHERE id = 1

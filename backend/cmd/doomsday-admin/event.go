@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -89,9 +88,9 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	case "film_title":
 		p.FilmTitle, err = requiredText(value)
 	case "cinema_name":
-		p.CinemaName = optionalText(value)
+		p.CinemaName, err = sharedText(value, eventcontent.MaxCinemaName, "Lokasi")
 	case "address":
-		p.Address = optionalText(value)
+		p.Address, err = sharedText(value, eventcontent.MaxAddress, "Alamat")
 	case "city":
 		p.City = optionalText(value)
 	case "studio":
@@ -115,7 +114,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	case "exchange_until":
 		p.ExchangeUntil, err = optionalTime(value)
 	case "map_url":
-		p.MapUrl, err = optionalHTTPS(value)
+		p.MapUrl, err = sharedMapURL(value)
 	case "max_guests_vip":
 		var n int
 		n, err = intInRange(value, 1, 3)
@@ -127,6 +126,10 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
+	}
+	// Aturan urutan jam sama dengan form Detail acara di halaman admin.
+	if errs := eventcontent.CheckOrder(p.GatherAt, p.ShowAt, p.ShowUntil, p.ExchangeAt, p.ExchangeUntil); len(errs) > 0 {
+		return fmt.Errorf("%s: %s", name, errs[0].Message)
 	}
 
 	updated, err := q.UpdateEvent(ctx, p)
@@ -142,7 +145,7 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	return nil
 }
 
-// eventSetNote: --note "" mengosongkan catatan, jadi baris Bonus tidak tampil. Aturannya sama dengan halaman admin.
+// eventSetNote: --note "" mengosongkan catatan, jadi footnote di kartu acara tidak tampil. Aturannya sama dengan halaman admin.
 func eventSetNote(ctx context.Context, q *sqlc.Queries, value string) error {
 	note, errs := eventcontent.ValidateNote(value)
 	if len(errs) > 0 {
@@ -230,15 +233,27 @@ func optionalTime(v string) (*time.Time, error) {
 	return &t, nil
 }
 
-func optionalHTTPS(v string) (*string, error) {
-	if v == "" || v == "-" {
+// sharedText dan sharedMapURL memakai validasi yang sama dengan halaman admin. "-" berarti dikosongkan.
+func sharedText(v string, max int, label string) (*string, error) {
+	if v == "-" {
 		return nil, nil
 	}
-	u, err := url.Parse(v)
-	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return nil, errors.New("harus berupa link yang diawali https://")
+	s, msg := eventcontent.OptionalText(v, max, label)
+	if msg != "" {
+		return nil, errors.New(msg)
 	}
-	return &v, nil
+	return s, nil
+}
+
+func sharedMapURL(v string) (*string, error) {
+	if v == "-" {
+		return nil, nil
+	}
+	s, msg := eventcontent.MapURL(v)
+	if msg != "" {
+		return nil, errors.New(msg)
+	}
+	return s, nil
 }
 
 func intInRange(v string, min, max int) (int, error) {

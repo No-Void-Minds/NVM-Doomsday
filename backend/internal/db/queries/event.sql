@@ -30,3 +30,17 @@ RETURNING *;
 UPDATE event_config SET event_note = @event_note, updated_at = now()
 WHERE id = 1
 RETURNING *;
+
+-- name: UpdateEventDetails :one
+UPDATE event_config SET
+    cinema_name = @cinema_name,
+    address = @address,
+    map_url = @map_url,
+    show_at = @show_at,
+    show_until = @show_until,
+    exchange_at = @exchange_at,
+    exchange_until = @exchange_until,
+    event_note = @event_note,
+    updated_at = now()
+WHERE id = 1
+RETURNING *;

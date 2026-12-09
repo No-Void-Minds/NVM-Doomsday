@@ -222,11 +222,31 @@ test.describe('halaman undangan', () => {
       'Tanggal',
       'Waktu',
       'Ticket Exchange',
-      'Bonus',
     ])
-    await expect(row(page, 'Bonus').locator('dd')).toHaveText(
-      'Free food & beverage for the first 100 people',
+    // Catatan acara jadi footnote di bawah kartu, bukan baris Bonus.
+    await expect(row(page, 'Bonus')).toHaveCount(0)
+    const footnote = page
+      .locator('article')
+      .getByText('*Free food & beverage for the first 100 people', { exact: true })
+    await expect(footnote).toBeVisible()
+    await expect(footnote).toHaveCSS('font-size', '14px')
+    await expect(footnote).toHaveCSS('color', 'rgb(74, 103, 96)')
+    // Satu garis per pemisah: baris berimpit tanpa celah, hanya garis atas, kecuali baris terakhir yang juga
+    // bergaris bawah.
+    const lines = await page.locator('dl > div').evaluateAll((rows) =>
+      rows.map((r) => {
+        const s = getComputedStyle(r)
+        const box = r.getBoundingClientRect()
+        return { top: s.borderTopWidth, bottom: s.borderBottomWidth, y: box.top, end: box.bottom }
+      }),
     )
+    lines.forEach((l, i) => {
+      expect(l.top).toBe('1px')
+      expect(l.bottom).toBe(i === lines.length - 1 ? '1px' : '0px')
+      if (i > 0) {
+        expect(Math.abs(l.y - lines[i - 1]!.end)).toBeLessThan(1)
+      }
+    })
     // Teks highlight di bawah logo, label lama "Watch Party:" sudah tidak ada.
     const highlight = page.getByText('Watch Party & Fashion Showcase', { exact: true }).first()
     await expect(highlight).toHaveCSS('text-transform', 'uppercase')
@@ -257,7 +277,7 @@ test.describe('halaman undangan', () => {
     ).toHaveAttribute('href', 'https://maps.example/kokas')
   })
 
-  test('ticket exchange tampil sebagai rentang jam, Bonus hilang kalau catatan kosong', async ({
+  test('ticket exchange tampil sebagai rentang jam, footnote hilang kalau catatan kosong', async ({
     page,
     db,
   }) => {
@@ -269,7 +289,7 @@ test.describe('halaman undangan', () => {
     })
     await openInvite(page)
     await expect(exchange).toHaveText('15.00 - 18.00 WIB')
-    await expect(row(page, 'Bonus')).toHaveCount(0)
+    await expect(page.locator('article').getByText(/^\*/)).toHaveCount(0)
 
     await db.setEvent({ exchange_until: null, exchange_at: null })
     await page.reload()

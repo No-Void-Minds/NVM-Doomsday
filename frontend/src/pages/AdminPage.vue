@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { api, exportUrl } from '@/api/client'
 import { SIZES, type AdminSummary, type InviteBatch } from '@/api/types'
@@ -8,7 +9,7 @@ import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
 import BaseSkeleton from '@/components/BaseSkeleton.vue'
 import BatchList from '@/components/admin/BatchList.vue'
-import EventNoteForm from '@/components/admin/EventNoteForm.vue'
+import EventDetailsForm from '@/components/admin/EventDetailsForm.vue'
 import InviteList from '@/components/admin/InviteList.vue'
 import RundownEditor from '@/components/admin/RundownEditor.vue'
 
@@ -17,6 +18,19 @@ type SummaryState =
   | { kind: 'loading' }
   | { kind: 'ready'; summary: AdminSummary }
   | { kind: 'error'; message: string }
+
+// Tab disimpan di ?tab=, jadi muat ulang dan link langsung membuka tab yang sama. Tanpa ?tab= berarti Rekap.
+const TABS = [
+  { id: 'rekap', label: 'Rekap', title: 'Rekap pendaftaran' },
+  { id: 'batch', label: 'Batch', title: 'Batch' },
+  { id: 'acara', label: 'Acara', title: 'Acara' },
+  { id: 'undangan', label: 'Undangan', title: 'Undangan' },
+] as const
+type TabId = (typeof TABS)[number]['id']
+
+const route = useRoute()
+const tab = computed(() => TABS.find((t) => t.id === route.query.tab) ?? TABS[0])
+const tabLink = (id: TabId) => ({ query: id === 'rekap' ? {} : { tab: id } })
 
 const view = ref<View>('checking')
 const notice = ref<string | null>(null)
@@ -61,6 +75,17 @@ function refreshCounts() {
   loadBatches()
   loadSummary()
 }
+
+// Isi tab berganti tanpa pindah halaman, jadi fokus dipindah ke judul supaya pembaca layar ikut tahu.
+watch(
+  () => tab.value.id,
+  async () => {
+    if (view.value === 'ready') {
+      await nextTick()
+      heading.value?.focus()
+    }
+  },
+)
 
 async function toLogin(message: string | null) {
   view.value = 'login'
@@ -154,7 +179,11 @@ async function logout() {
 </script>
 
 <template>
-  <main class="mx-auto w-full max-w-[40rem] px-4 py-10 sm:py-16">
+  <!-- Lebar penuh hanya untuk dua kolom Undangan. Tab lain tetap selebar 40rem supaya form mudah dibaca. -->
+  <main
+    class="mx-auto w-full px-4 py-10 sm:py-16"
+    :class="view === 'ready' && tab.id === 'undangan' ? 'max-w-6xl' : 'max-w-[40rem]'"
+  >
     <div v-if="view === 'checking'" aria-busy="true">
       <span class="sr-only">Memeriksa sesi admin...</span>
       <BasePanel>
@@ -190,11 +219,31 @@ async function logout() {
 
     <div v-else class="flex flex-col gap-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <h1 ref="heading" tabindex="-1" class="text-3xl">Rekap pendaftaran</h1>
+        <h1 ref="heading" tabindex="-1" class="text-3xl">{{ tab.title }}</h1>
         <BaseButton variant="text" @click="logout">Keluar</BaseButton>
       </div>
 
-      <BasePanel>
+      <!-- Empat kolom sama lebar dengan label pendek: muat di 320px tanpa scroll. -->
+      <nav aria-label="Menu admin" class="border-b border-line/40">
+        <ul class="grid grid-cols-4">
+          <li v-for="t in TABS" :key="t.id" class="min-w-0">
+            <RouterLink
+              :to="tabLink(t.id)"
+              :aria-current="tab.id === t.id ? 'page' : undefined"
+              class="-mb-px flex min-h-11 items-center justify-center border-b-2 px-1 text-sm font-semibold sm:text-base"
+              :class="
+                tab.id === t.id
+                  ? 'border-paper text-fg'
+                  : 'border-transparent text-fg-muted hover:text-fg active:text-fg'
+              "
+            >
+              {{ t.label }}
+            </RouterLink>
+          </li>
+        </ul>
+      </nav>
+
+      <BasePanel v-if="tab.id === 'rekap'">
         <div v-if="summary.kind === 'loading'" aria-busy="true" class="flex flex-col gap-4">
           <span class="sr-only">Memuat rekap...</span>
           <BaseSkeleton class="h-6 w-full" />
@@ -238,52 +287,56 @@ async function logout() {
             </div>
           </dl>
 
-          <table v-if="summary.summary.batches.length > 0" class="mt-6 w-full text-left">
-            <caption class="mb-2 text-left font-heading text-lg font-bold">
-              Peserta per batch
-            </caption>
-            <thead>
-              <tr class="border-b border-line/40 text-sm text-fg-muted">
-                <th scope="col" class="py-2 font-normal">Batch</th>
-                <th scope="col" class="py-2 text-right font-normal">Terkonfirmasi</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="b in summary.summary.batches"
-                :key="b.name"
-                class="border-b border-line/40"
-              >
-                <th scope="row" class="py-2 font-normal break-all">{{ b.name }}</th>
-                <td class="py-2 text-right font-mono tabular-nums">
-                  {{ b.confirmed_attendees }} peserta
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-if="summary.summary.batches.length > 0" class="mt-6 overflow-x-auto">
+            <table class="w-full text-left">
+              <caption class="mb-2 text-left font-heading text-lg font-bold">
+                Peserta per batch
+              </caption>
+              <thead>
+                <tr class="border-b border-line/40 text-sm text-fg-muted">
+                  <th scope="col" class="py-2 font-normal">Batch</th>
+                  <th scope="col" class="py-2 text-right font-normal">Terkonfirmasi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="b in summary.summary.batches"
+                  :key="b.name"
+                  class="border-b border-line/40"
+                >
+                  <th scope="row" class="py-2 font-normal break-all">{{ b.name }}</th>
+                  <td class="py-2 text-right font-mono tabular-nums">
+                    {{ b.confirmed_attendees }} peserta
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <!-- Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise. -->
-          <table class="mt-6 w-full text-left">
-            <caption class="mb-2 text-left font-heading text-lg font-bold">
-              Size badan
-            </caption>
-            <thead>
-              <tr class="border-b border-line/40 text-sm text-fg-muted">
-                <th scope="col" class="py-2 font-normal">Status</th>
-                <th v-for="s in SIZES" :key="s" scope="col" class="py-2 text-right font-normal">
-                  {{ s }}
-                </th>
-              </tr>
-            </thead>
-            <tbody class="font-mono tabular-nums">
-              <tr class="border-b border-line/40">
-                <th scope="row" class="py-2 font-body font-normal">Terkonfirmasi</th>
-                <td v-for="s in SIZES" :key="s" class="py-2 text-right">
-                  {{ summary.summary.sizes[s] }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="mt-6 overflow-x-auto">
+            <table class="w-full text-left">
+              <caption class="mb-2 text-left font-heading text-lg font-bold">
+                Size badan
+              </caption>
+              <thead>
+                <tr class="border-b border-line/40 text-sm text-fg-muted">
+                  <th scope="col" class="py-2 font-normal">Status</th>
+                  <th v-for="s in SIZES" :key="s" scope="col" class="py-2 text-right font-normal">
+                    {{ s }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="font-mono tabular-nums">
+                <tr class="border-b border-line/40">
+                  <th scope="row" class="py-2 font-body font-normal">Terkonfirmasi</th>
+                  <td v-for="s in SIZES" :key="s" class="py-2 text-right">
+                    {{ summary.summary.sizes[s] }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <p v-if="isEmpty" class="mt-4 text-fg-muted">
             Belum ada peserta. File unduhan hanya berisi judul kolom.
@@ -308,24 +361,36 @@ async function logout() {
           <p v-if="actionError" class="mt-4 text-sm text-error">{{ actionError }}</p>
         </div>
       </BasePanel>
-      <BatchList :batches="batches" @unauthorized="toLogin" @changed="refreshCounts" />
-      <EventNoteForm @unauthorized="toLogin" />
-      <RundownEditor @unauthorized="toLogin" />
-      <p class="text-fg-muted">Nama di luar kedua daftar tidak bisa mendaftar.</p>
-      <InviteList
-        ref="regularList"
-        tier="regular"
-        description="Nama akun di daftar ini mendapat formulir Regular."
+      <BatchList
+        v-else-if="tab.id === 'batch'"
+        :batches="batches"
         @unauthorized="toLogin"
-        @moved="vipList?.reload()"
+        @changed="refreshCounts"
       />
-      <InviteList
-        ref="vipList"
-        tier="vip"
-        description="Nama akun di daftar ini mendapat formulir VIP dan boleh membawa tamu."
-        @unauthorized="toLogin"
-        @moved="regularList?.reload()"
-      />
+      <template v-else-if="tab.id === 'acara'">
+        <EventDetailsForm @unauthorized="toLogin" />
+        <RundownEditor @unauthorized="toLogin" />
+      </template>
+      <template v-else>
+        <p class="text-fg-muted">Nama di luar kedua daftar tidak bisa mendaftar.</p>
+        <!-- Regular di kiri dan VIP di kanan mulai 768px, di bawahnya ditumpuk dengan Regular di atas. -->
+        <div class="grid items-start gap-6 md:grid-cols-2">
+          <InviteList
+            ref="regularList"
+            tier="regular"
+            description="Nama akun di daftar ini mendapat formulir Regular."
+            @unauthorized="toLogin"
+            @moved="vipList?.reload()"
+          />
+          <InviteList
+            ref="vipList"
+            tier="vip"
+            description="Nama akun di daftar ini mendapat formulir VIP dan boleh membawa tamu."
+            @unauthorized="toLogin"
+            @moved="regularList?.reload()"
+          />
+        </div>
+      </template>
     </div>
   </main>
 </template>

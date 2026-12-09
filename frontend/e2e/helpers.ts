@@ -135,6 +135,15 @@ export async function loginAdmin(page: Page) {
   await expect(page.getByRole('heading', { name: 'Rekap pendaftaran' })).toBeFocused()
 }
 
+// Pindah tab di navbar admin. Judul halaman ikut berganti dan menerima fokus.
+export async function openAdminTab(page: Page, label: 'Rekap' | 'Batch' | 'Acara' | 'Undangan') {
+  await page
+    .getByRole('navigation', { name: 'Menu admin' })
+    .getByRole('link', { name: label, exact: true })
+    .click()
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+}
+
 // Menekan Tab sampai target terfokus. Gagal kalau target tidak terjangkau keyboard.
 export async function tabTo(page: Page, target: Locator, max = 80, key = 'Tab') {
   for (let i = 0; i < max; i++) {

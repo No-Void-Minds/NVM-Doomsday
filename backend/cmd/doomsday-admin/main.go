@@ -72,7 +72,7 @@ Perintah:
   hash-password             baca sandi dari stdin, cetak hash bcrypt untuk ADMIN_PASSWORD_HASH
   event show                tampilkan konfigurasi acara dan jumlah peserta
   event set <field> <nilai> ubah satu field, nilai "-" mengosongkan field yang boleh kosong
-  event set --note <teks>   ubah catatan acara (baris Bonus di kartu acara), --note "" mengosongkan
+  event set --note <teks>   ubah catatan acara (footnote di kartu acara), --note "" mengosongkan
   rundown list              tampilkan rundown halaman undangan. Ubah rundown lewat halaman admin
   cancel <kode>             batalkan registrasi, nama akun undangannya bisa dipakai lagi
   rename <kode> <posisi> [--name ..] [--email ..] [--account ..] [--size ..]

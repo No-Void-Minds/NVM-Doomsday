@@ -85,38 +85,51 @@ func adminRundownPutHandler(deps Deps) gin.HandlerFunc {
 	}
 }
 
-type eventNoteBody struct {
-	EventNote *string `json:"event_note"`
+// Form Detail acara di halaman admin: isi kartu acara di halaman undangan. Kartu membaca /api/event yang
+// no-store, jadi perubahan langsung tampil.
+func adminEventDetailsGetHandler(deps Deps) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ev, err := deps.Queries.GetEvent(c.Request.Context())
+		if err != nil {
+			internalError(c, deps.Log, "ambil event_config", err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, eventcontent.DetailsFromConfig(ev))
+	}
 }
 
-// String kosong atau null menghapus catatan, jadi baris Bonus tidak tampil di kartu acara.
-func adminEventNoteHandler(deps Deps) gin.HandlerFunc {
+func adminEventDetailsPutHandler(deps Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.ContentType() != "application/json" {
 			writeError(c, http.StatusUnsupportedMediaType, CodeValidation, "Format kiriman tidak didukung.", nil)
 			return
 		}
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<10)
-		var req eventNoteBody
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10)
+		var req eventcontent.DetailsInput
 		if err := c.ShouldBindJSON(&req); err != nil {
 			writeError(c, http.StatusUnprocessableEntity, CodeValidation,
-				"Data catatan tidak bisa dibaca. Muat ulang halaman, lalu coba lagi.", nil)
+				"Data detail acara tidak bisa dibaca. Muat ulang halaman, lalu coba lagi.", nil)
 			return
 		}
-		raw := ""
-		if req.EventNote != nil {
-			raw = *req.EventNote
-		}
-		note, fieldErrs := eventcontent.ValidateNote(raw)
-		if len(fieldErrs) > 0 {
-			writeError(c, http.StatusUnprocessableEntity, CodeValidation, fieldErrs[0].Message, toFieldErrors(fieldErrs))
-			return
-		}
-		ev, err := deps.Queries.UpdateEventNote(c.Request.Context(), note)
+		ctx := c.Request.Context()
+		// Jam kumpul tidak ada di form, tapi tetap ikut aturan urutan jam.
+		ev, err := deps.Queries.GetEvent(ctx)
 		if err != nil {
-			internalError(c, deps.Log, "simpan catatan acara", err)
+			internalError(c, deps.Log, "ambil event_config", err)
 			return
 		}
-		c.JSON(http.StatusOK, eventNoteBody{EventNote: ev.EventNote})
+		p, fieldErrs := eventcontent.ValidateDetails(req, ev.GatherAt)
+		if len(fieldErrs) > 0 {
+			writeError(c, http.StatusUnprocessableEntity, CodeValidation, "Ada isian detail acara yang perlu dicek.",
+				toFieldErrors(fieldErrs))
+			return
+		}
+		updated, err := deps.Queries.UpdateEventDetails(ctx, p)
+		if err != nil {
+			internalError(c, deps.Log, "simpan detail acara", err)
+			return
+		}
+		c.JSON(http.StatusOK, eventcontent.DetailsFromConfig(updated))
 	}
 }

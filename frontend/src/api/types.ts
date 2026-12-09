@@ -19,8 +19,22 @@ export interface EventInfo {
   map_url: string | null
   max_guests_vip: number
   is_open: boolean
-  // Baris Bonus di kartu acara, diubah admin. Null berarti barisnya tidak tampil.
+  // Footnote di bawah kartu acara, diubah admin. Null berarti tidak tampil.
   event_note: string | null
+}
+
+// Form Detail acara di admin. Tanggal "YYYY-MM-DD" dan jam "HH:MM" dalam WIB, string kosong berarti kosong.
+// Semua jam memakai tanggal yang sama.
+export interface EventDetails {
+  cinema_name: string
+  address: string
+  map_url: string
+  date: string
+  show_at: string
+  show_until: string
+  exchange_at: string
+  exchange_until: string
+  event_note: string
 }
 
 // Satu baris rundown halaman undangan, diubah admin. Hanya satu baris yang highlight.

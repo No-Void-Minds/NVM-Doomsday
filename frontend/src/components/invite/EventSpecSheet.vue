@@ -7,7 +7,7 @@ import { formatDateWIB, formatTimeRangeWIB } from '@/lib/datetime'
 const props = defineProps<{ event: EventInfo }>()
 
 // Null berarti belum diisi admin dan ditampilkan sebagai "SOON". Studio tetap ada di data dan CLI, tapi tidak
-// ditampilkan di kartu. Bonus beda: kalau catatan acara kosong, barisnya tidak tampil sama sekali.
+// ditampilkan di kartu. Catatan acara bukan baris tabel, tapi footnote di bawah kartu.
 const rows = computed(() => [
   { label: 'Lokasi', value: props.event.cinema_name },
   { label: 'Alamat', value: props.event.address, map: props.event.map_url },
@@ -17,7 +17,6 @@ const rows = computed(() => [
     label: 'Ticket Exchange',
     value: formatTimeRangeWIB(props.event.exchange_at, props.event.exchange_until),
   },
-  ...(props.event.event_note ? [{ label: 'Bonus', value: props.event.event_note }] : []),
 ])
 </script>
 
@@ -44,12 +43,12 @@ const rows = computed(() => [
       </span>
     </h2>
 
-    <!-- Tiap baris bergaris atas dan bawah dengan jarak kecil, jadi pemisahnya terlihat ganda seperti desain. -->
-    <dl class="mx-1 mt-7 flex flex-col gap-2.5">
+    <!-- Satu garis per pemisah: tiap baris bergaris atas, baris terakhir juga bergaris bawah. -->
+    <dl class="mx-1 mt-7 flex flex-col">
       <div
         v-for="row in rows"
         :key="row.label"
-        class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4 border-y border-invite-forest py-3.5"
+        class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4 border-t border-invite-forest py-3.5 last:border-b"
       >
         <!-- Tetap tabel label-nilai rata kiri: alamat dan jadwal panjang lebih mudah dibaca rata kiri. -->
         <dt class="caps text-sm leading-6 font-bold">{{ row.label }}</dt>
@@ -70,5 +69,9 @@ const rows = computed(() => [
         </dd>
       </div>
     </dl>
+    <!-- card-value 4,59:1 di kertas #dedede, cukup untuk teks kecil. -->
+    <p v-if="event.event_note" class="mx-1 mt-4 text-sm break-words text-card-value">
+      *{{ event.event_note }}
+    </p>
   </article>
 </template>

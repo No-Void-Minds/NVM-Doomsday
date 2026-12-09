@@ -76,7 +76,6 @@ func TestRundown_AdminButuhLogin(t *testing.T) {
 	a := newAPI(t)
 	expectError(t, a.send(http.MethodGet, "/api/admin/rundown", nil), http.StatusUnauthorized, CodeUnauthorized)
 	expectError(t, a.putRundown(nil), http.StatusUnauthorized, CodeUnauthorized)
-	expectError(t, a.send(http.MethodPut, "/api/admin/event-note", map[string]any{"event_note": "x"}), http.StatusUnauthorized, CodeUnauthorized)
 	if got := a.publicRundown(); !slices.Equal(got, seedRundown) {
 		t.Errorf("rundown berubah tanpa login: %+v", got)
 	}
@@ -162,33 +161,117 @@ func TestRundown_ConstraintDatabase(t *testing.T) {
 }
 
 // Catatan acara: tampil di /api/event, bisa diganti dan dikosongkan admin.
-func TestEventNote_SetDanKosongkan(t *testing.T) {
+func validDetails() map[string]any {
+	return map[string]any{
+		"cinema_name":    "  CGV Grand Indonesia  ",
+		"address":        "Jl. M.H. Thamrin No. 1, Jakarta Pusat",
+		"map_url":        "https://maps.app.goo.gl/abc123",
+		"date":           "2026-12-18",
+		"show_at":        "19:00",
+		"show_until":     "23:00",
+		"exchange_at":    "15:00",
+		"exchange_until": "18:00",
+		"event_note":     "  Goodie bag untuk 50 orang pertama  ",
+	}
+}
+
+func TestEventDetails_AdminButuhLogin(t *testing.T) {
 	a := newAPI(t)
-	note := func() any {
-		w := a.send(http.MethodGet, "/api/event", nil)
-		return decode[map[string]any](t, w)["event_note"]
+	expectError(t, a.send(http.MethodGet, "/api/admin/event-details", nil), http.StatusUnauthorized, CodeUnauthorized)
+	expectError(t, a.send(http.MethodPut, "/api/admin/event-details", validDetails()), http.StatusUnauthorized, CodeUnauthorized)
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM event_config WHERE cinema_name IS NULL AND show_at IS NULL`); n != 1 {
+		t.Error("event_config berubah tanpa login")
 	}
-	if got := note(); got != "Free food & beverage for the first 100 people" {
-		t.Errorf("seed = %v", got)
-	}
+}
+
+// Simpan lalu /api/event (yang dibaca kartu undangan) langsung berisi nilai baru. Jam dibaca sebagai WIB.
+func TestEventDetails_SimpanDanTampilDiEvent(t *testing.T) {
+	a := newAPI(t)
 	a.login()
-	if w := a.send(http.MethodPut, "/api/admin/event-note", map[string]any{"event_note": "  Goodie bag untuk 50 orang pertama  "}); w.Code != http.StatusOK {
-		t.Fatalf("ubah = %d %s", w.Code, w.Body)
+	w := a.send(http.MethodPut, "/api/admin/event-details", validDetails())
+	if w.Code != http.StatusOK {
+		t.Fatalf("simpan = %d %s", w.Code, w.Body)
 	}
-	if got := note(); got != "Goodie bag untuk 50 orang pertama" {
-		t.Errorf("setelah ubah = %v", got)
+	got := decode[map[string]any](t, w)
+	if got["cinema_name"] != "CGV Grand Indonesia" || got["show_at"] != "19:00" || got["date"] != "2026-12-18" ||
+		got["event_note"] != "Goodie bag untuk 50 orang pertama" {
+		t.Errorf("respons = %v", got)
 	}
-	e := expectError(t, a.send(http.MethodPut, "/api/admin/event-note", map[string]any{"event_note": strings.Repeat("a", 161)}),
-		http.StatusUnprocessableEntity, CodeValidation)
-	if fieldMessage(e, "event_note") != "Catatan acara maksimal 160 karakter." {
-		t.Errorf("161 = %+v", e.Error)
+	ev := decode[map[string]any](t, a.send(http.MethodGet, "/api/event", nil))
+	want := map[string]any{
+		"cinema_name":    "CGV Grand Indonesia",
+		"map_url":        "https://maps.app.goo.gl/abc123",
+		"show_at":        "2026-12-18T12:00:00Z",
+		"show_until":     "2026-12-18T16:00:00Z",
+		"exchange_at":    "2026-12-18T08:00:00Z",
+		"exchange_until": "2026-12-18T11:00:00Z",
+		"event_note":     "Goodie bag untuk 50 orang pertama",
 	}
-	for _, empty := range []any{"", "   ", nil} {
-		if w := a.send(http.MethodPut, "/api/admin/event-note", map[string]any{"event_note": empty}); w.Code != http.StatusOK {
-			t.Fatalf("%v: kosongkan = %d %s", empty, w.Code, w.Body)
+	for k, v := range want {
+		if ev[k] != v {
+			t.Errorf("/api/event %s = %v, mau %v", k, ev[k], v)
 		}
-		if got := note(); got != nil {
-			t.Errorf("%v: setelah dikosongkan = %v", empty, got)
+	}
+	if got := decode[map[string]any](t, a.send(http.MethodGet, "/api/admin/event-details", nil)); got["exchange_until"] != "18:00" {
+		t.Errorf("GET admin = %v", got)
+	}
+
+	// Semua kosong: kartu kembali SOON, catatan hilang.
+	empty := map[string]any{}
+	for k := range validDetails() {
+		empty[k] = ""
+	}
+	if w := a.send(http.MethodPut, "/api/admin/event-details", empty); w.Code != http.StatusOK {
+		t.Fatalf("kosongkan = %d %s", w.Code, w.Body)
+	}
+	ev = decode[map[string]any](t, a.send(http.MethodGet, "/api/event", nil))
+	for _, k := range []string{"cinema_name", "address", "map_url", "show_at", "show_until", "exchange_at", "exchange_until", "event_note"} {
+		if ev[k] != nil {
+			t.Errorf("setelah dikosongkan %s = %v", k, ev[k])
 		}
+	}
+}
+
+func TestEventDetails_Validasi(t *testing.T) {
+	a := newAPI(t)
+	a.login()
+	cases := []struct {
+		name, field, value, wantField, msg string
+	}{
+		{"selesai sebelum mulai", "show_until", "18:30", "show_until", "Waktu selesai harus setelah waktu mulai."},
+		{"exchange setelah acara", "exchange_at", "19:30", "exchange_at", "Ticket Exchange harus mulai sebelum atau tepat saat acara mulai."},
+		{"exchange selesai sebelum mulai", "exchange_until", "14:00", "exchange_until", "Ticket Exchange selesai harus setelah mulainya."},
+		{"format jam", "show_at", "7 malam", "show_at", "Format jam harus HH:MM."},
+		{"format tanggal", "date", "18-12-2026", "date", "Format tanggal harus YYYY-MM-DD."},
+		{"http", "map_url", "http://maps.app.goo.gl/abc", "map_url", "Link Google Maps harus diawali https://."},
+		{"host lain", "map_url", "https://evil.example/maps", "map_url", "Link harus dari Google Maps, misalnya https://maps.app.goo.gl/... atau https://www.google.com/maps/..."},
+		{"google bukan maps", "map_url", "https://www.google.com/search?q=cgv", "map_url", "Link harus dari Google Maps, misalnya https://maps.app.goo.gl/... atau https://www.google.com/maps/..."},
+		{"lokasi panjang", "cinema_name", strings.Repeat("a", 101), "cinema_name", "Lokasi maksimal 100 karakter."},
+		{"alamat panjang", "address", strings.Repeat("a", 301), "address", "Alamat maksimal 300 karakter."},
+		{"catatan panjang", "event_note", strings.Repeat("a", 161), "event_note", "Catatan acara maksimal 160 karakter."},
+	}
+	for _, c := range cases {
+		body := validDetails()
+		body[c.field] = c.value
+		e := expectError(t, a.send(http.MethodPut, "/api/admin/event-details", body), http.StatusUnprocessableEntity, CodeValidation)
+		if got := fieldMessage(e, c.wantField); got != c.msg {
+			t.Errorf("%s: %s = %q, mau %q", c.name, c.wantField, got, c.msg)
+		}
+	}
+	// Jam tanpa tanggal.
+	body := validDetails()
+	body["date"] = ""
+	e := expectError(t, a.send(http.MethodPut, "/api/admin/event-details", body), http.StatusUnprocessableEntity, CodeValidation)
+	if fieldMessage(e, "date") != "Isi tanggal dulu." {
+		t.Errorf("tanpa tanggal = %+v", e.Error)
+	}
+	// Jam kumpul (dari CLI) setelah waktu mulai baru ditolak.
+	a.env.Exec(t, `UPDATE event_config SET gather_at = '2026-12-18 20:00+07'`)
+	e = expectError(t, a.send(http.MethodPut, "/api/admin/event-details", validDetails()), http.StatusUnprocessableEntity, CodeValidation)
+	if !strings.Contains(fieldMessage(e, "show_at"), "jam kumpul") {
+		t.Errorf("jam kumpul = %+v", e.Error)
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM event_config WHERE cinema_name IS NULL AND show_at IS NULL`); n != 1 {
+		t.Error("kiriman yang ditolak tetap mengubah event_config")
 	}
 }

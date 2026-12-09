@@ -7,7 +7,6 @@ import {
   cleanAttendee,
   MSG_ACCOUNT_NO_KEY,
   cleanAccount,
-  eventNoteProblem,
   rundownProblems,
   looseAccount,
   normalizeAccount,
@@ -203,13 +202,5 @@ describe('rundownProblems sama dengan eventcontent.ValidateItems di backend', ()
     expect(rundownProblems([row('1', 'A', true), row('2', 'B', true)])).toEqual({
       items: 'Pilih paling banyak satu baris highlight.',
     })
-  })
-})
-
-describe('eventNoteProblem', () => {
-  it('kosong boleh (baris Bonus disembunyikan), maksimal 160 karakter', () => {
-    expect(eventNoteProblem('   ')).toBeNull()
-    expect(eventNoteProblem('a'.repeat(160))).toBeNull()
-    expect(eventNoteProblem('a'.repeat(161))).toBe('Catatan acara maksimal 160 karakter.')
   })
 })

@@ -4,7 +4,7 @@ import { computed, useId, useTemplateRef } from 'vue'
 const props = withDefaults(
   defineProps<{
     label: string
-    type?: 'text' | 'email' | 'password' | 'date' | 'time'
+    type?: 'text' | 'email' | 'password' | 'url' | 'date' | 'time'
     hint?: string
     error?: string
     required?: boolean

@@ -57,7 +57,7 @@ func ValidateItems(in []Item) ([]Item, []registration.FieldError) {
 	return out, errs
 }
 
-// ValidateNote: kosong berarti catatan dihapus (nil), jadi baris Bonus tidak tampil.
+// ValidateNote: kosong berarti catatan dihapus (nil), jadi footnote di kartu acara tidak tampil.
 func ValidateNote(raw string) (*string, []registration.FieldError) {
 	var errs []registration.FieldError
 	note := strings.TrimSpace(raw)

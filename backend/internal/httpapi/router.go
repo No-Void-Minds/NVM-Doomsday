@@ -77,7 +77,8 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	authed.PATCH("/batches/:id", batchUpdateHandler(deps))
 	authed.GET("/rundown", adminRundownGetHandler(deps))
 	authed.PUT("/rundown", adminRundownPutHandler(deps))
-	authed.PUT("/event-note", adminEventNoteHandler(deps))
+	authed.GET("/event-details", adminEventDetailsGetHandler(deps))
+	authed.PUT("/event-details", adminEventDetailsPutHandler(deps))
 
 	return r, nil
 }

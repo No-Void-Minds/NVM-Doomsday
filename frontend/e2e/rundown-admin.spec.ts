@@ -1,10 +1,11 @@
 import { expect, test } from './fixtures'
-import { loginAdmin, openInvite } from './helpers'
+import { loginAdmin, openAdminTab, openInvite } from './helpers'
 
 test('admin mengubah judul baris rundown, halaman undangan menampilkan judul baru', async ({
   page,
 }) => {
   await loginAdmin(page)
+  await openAdminTab(page, 'Acara')
   const editor = page.getByRole('region', { name: 'Rundown' })
   const title = editor.getByLabel('Judul baris 2')
   await expect(title).toHaveValue('Enjoy the Fashion Showcase')

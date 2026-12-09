@@ -157,8 +157,3 @@ export function rundownProblems(
   }
   return errors
 }
-
-export function eventNoteProblem(note: string): string | null {
-  const value = note.trim()
-  return value === '' ? null : textProblem(value, 160, 'Catatan acara')
-}

@@ -3,6 +3,7 @@ import type {
   ApiError,
   ApiResult,
   ErrorCode,
+  EventDetails,
   EventInfo,
   FieldError,
   RegistrationRequest,
@@ -143,8 +144,9 @@ export const api = {
   adminRundown: () => request<{ items: RundownItem[] }>('/api/admin/rundown'),
   adminRundownSave: (items: RundownItem[]) =>
     sendJSON<{ items: RundownItem[] }>('/api/admin/rundown', { items }, 'PUT'),
-  adminEventNoteSave: (note: string) =>
-    sendJSON<{ event_note: string | null }>('/api/admin/event-note', { event_note: note }, 'PUT'),
+  adminEventDetails: () => request<EventDetails>('/api/admin/event-details'),
+  adminEventDetailsSave: (details: EventDetails) =>
+    sendJSON<EventDetails>('/api/admin/event-details', details, 'PUT'),
 }
 
 // Unduhan memakai link biasa, bukan fetch, supaya browser menangani file dan nama dari Content-Disposition.

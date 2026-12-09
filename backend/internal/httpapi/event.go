@@ -22,7 +22,7 @@ type eventResponse struct {
 	ExchangeUntil *time.Time `json:"exchange_until"`
 	MapURL        *string    `json:"map_url"`
 	MaxGuestsVIP  int16      `json:"max_guests_vip"`
-	// Baris Bonus di kartu acara. Null berarti tidak tampil.
+	// Footnote di bawah kartu acara. Null berarti tidak tampil.
 	EventNote *string `json:"event_note"`
 	IsOpen    bool    `json:"is_open"`
 }
