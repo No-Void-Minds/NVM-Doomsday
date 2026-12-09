@@ -34,11 +34,18 @@ type inviteRejectedResponse struct {
 	Message     string `json:"message"`
 }
 
+type inviteSimilarResponse struct {
+	AccountName string   `json:"account_name"`
+	SimilarTo   []string `json:"similar_to"`
+}
+
 type inviteAddResponse struct {
 	Added       []string                 `json:"added"`
 	Reactivated []string                 `json:"reactivated"`
 	Existing    []string                 `json:"existing"`
 	Rejected    []inviteRejectedResponse `json:"rejected"`
+	// Ditambahkan, tapi kunci longgarnya sama dengan nama lain. Hanya untuk admin, tidak pernah ke pendaftar.
+	Similar []inviteSimilarResponse `json:"similar"`
 }
 
 // Tepat satu field diisi: is_active untuk aktif atau nonaktif, tier untuk pindah daftar.
@@ -114,11 +121,16 @@ func inviteAddHandler(deps Deps) gin.HandlerFunc {
 		for i, r := range rep.Rejected {
 			rejected[i] = inviteRejectedResponse{AccountName: r.Name, Message: r.Message}
 		}
+		similar := make([]inviteSimilarResponse, len(rep.Similar))
+		for i, r := range rep.Similar {
+			similar[i] = inviteSimilarResponse{AccountName: r.Name, SimilarTo: r.Others}
+		}
 		c.JSON(http.StatusOK, inviteAddResponse{
 			Added:       rep.Added,
 			Reactivated: rep.Reactivated,
 			Existing:    rep.Existing,
 			Rejected:    rejected,
+			Similar:     similar,
 		})
 	}
 }

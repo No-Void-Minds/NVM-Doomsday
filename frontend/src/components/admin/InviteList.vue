@@ -7,7 +7,7 @@ import BaseButton from '@/components/BaseButton.vue'
 import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
 import BaseSkeleton from '@/components/BaseSkeleton.vue'
-import { normalizeAccount } from '@/lib/validation'
+import { looseAccount } from '@/lib/validation'
 
 // Satu kotak per daftar undangan. Halaman admin memakainya dua kali: Regular lalu VIP.
 const props = defineProps<{ tier: InviteTier; description: string }>()
@@ -69,11 +69,12 @@ const accounts = computed(() => (list.value.kind === 'ready' ? list.value.accoun
 const activeCount = computed(() => accounts.value.filter((a) => a.is_active).length)
 
 const query = ref('')
+// Dicari lewat kunci longgar, jadi "iben md" juga menemukan "iben_md" dan "Iben M.D.".
 const filtered = computed(() => {
-  const q = normalizeAccount(query.value)
+  const q = looseAccount(query.value)
   return q === ''
     ? accounts.value
-    : accounts.value.filter((a) => normalizeAccount(a.account_name).includes(q))
+    : accounts.value.filter((a) => looseAccount(a.account_name).includes(q))
 })
 
 const namesText = ref('')
@@ -210,6 +211,19 @@ function statusText(a: InviteAccount): string {
             <li v-for="(r, i) in report.rejected" :key="i" class="break-all">
               <span class="font-mono">{{ r.account_name }}</span>
               <span class="text-fg-muted">: {{ r.message }}</span>
+            </li>
+          </ul>
+        </template>
+        <template v-if="report.similar.length > 0">
+          <p class="mt-2">
+            Peringatan: {{ report.similar.length }} nama tetap ditambahkan, tapi mirip nama lain.
+            Pendaftar yang menulis tanpa titik atau garis bawah akan diminta menulis @username
+            persis.
+          </p>
+          <ul class="mt-1 flex flex-col gap-1">
+            <li v-for="(r, i) in report.similar" :key="i" class="break-all">
+              <span class="font-mono">{{ r.account_name }}</span>
+              <span class="text-fg-muted">: mirip {{ r.similar_to.join(', ') }}</span>
             </li>
           </ul>
         </template>

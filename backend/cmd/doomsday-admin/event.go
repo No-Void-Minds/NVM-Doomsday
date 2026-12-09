@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/eventcontent"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/timezone"
 )
 
@@ -28,6 +29,8 @@ func eventCmd(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 	switch {
 	case len(args) == 1 && args[0] == "show":
 		return eventShow(ctx, q)
+	case len(args) == 3 && args[0] == "set" && args[1] == "--note":
+		return eventSetNote(ctx, q, args[2])
 	case len(args) == 3 && args[0] == "set":
 		return eventSet(ctx, q, args[1], args[2])
 	default:
@@ -139,6 +142,24 @@ func eventSet(ctx context.Context, q *sqlc.Queries, name, value string) error {
 	return nil
 }
 
+// eventSetNote: --note "" mengosongkan catatan, jadi baris Bonus tidak tampil. Aturannya sama dengan halaman admin.
+func eventSetNote(ctx context.Context, q *sqlc.Queries, value string) error {
+	note, errs := eventcontent.ValidateNote(value)
+	if len(errs) > 0 {
+		return fmt.Errorf("event_note: %s", errs[0].Message)
+	}
+	ev, err := q.GetEvent(ctx)
+	if err != nil {
+		return fmt.Errorf("ambil event: %w", err)
+	}
+	updated, err := q.UpdateEventNote(ctx, note)
+	if err != nil {
+		return fmt.Errorf("simpan catatan acara: %w", err)
+	}
+	fmt.Printf("event_note: %s  ->  %s\n", showText(ev.EventNote), showText(updated.EventNote))
+	return nil
+}
+
 type field struct{ name, value string }
 
 func eventFields(ev sqlc.EventConfig) []field {
@@ -157,6 +178,7 @@ func eventFields(ev sqlc.EventConfig) []field {
 		{"map_url", showText(ev.MapUrl)},
 		{"max_guests_vip", strconv.Itoa(int(ev.MaxGuestsVip))},
 		{"is_open", strconv.FormatBool(ev.IsOpen)},
+		{"event_note", showText(ev.EventNote)},
 	}
 }
 

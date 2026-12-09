@@ -19,6 +19,15 @@ export interface EventInfo {
   map_url: string | null
   max_guests_vip: number
   is_open: boolean
+  // Baris Bonus di kartu acara, diubah admin. Null berarti barisnya tidak tampil.
+  event_note: string | null
+}
+
+// Satu baris rundown halaman undangan, diubah admin. Hanya satu baris yang highlight.
+export interface RundownItem {
+  time_label: string
+  title: string
+  highlight: boolean
 }
 
 export type RegistrationType = 'solo' | 'vip'
@@ -124,6 +133,8 @@ export interface InviteAddResult {
   reactivated: string[]
   existing: string[]
   rejected: { account_name: string; message: string }[]
+  // Ditambahkan, tapi kunci longgarnya sama dengan nama lain di daftar.
+  similar: { account_name: string; similar_to: string[] }[]
 }
 
 // Kode dari backend, ditambah dua kode yang hanya muncul di sisi browser (network_error, timeout).
@@ -134,6 +145,7 @@ export type ErrorCode =
   | 'duplicate_email'
   | 'account_taken'
   | 'account_not_invited'
+  | 'account_ambiguous'
   | 'invite_in_use'
   | 'invite_not_open'
   | 'invite_expired'

@@ -22,7 +22,9 @@ type eventResponse struct {
 	ExchangeUntil *time.Time `json:"exchange_until"`
 	MapURL        *string    `json:"map_url"`
 	MaxGuestsVIP  int16      `json:"max_guests_vip"`
-	IsOpen        bool       `json:"is_open"`
+	// Baris Bonus di kartu acara. Null berarti tidak tampil.
+	EventNote *string `json:"event_note"`
+	IsOpen    bool    `json:"is_open"`
 }
 
 func eventHandler(deps Deps) gin.HandlerFunc {
@@ -51,6 +53,7 @@ func eventHandler(deps Deps) gin.HandlerFunc {
 			ExchangeUntil: utc(ev.ExchangeUntil),
 			MapURL:        ev.MapUrl,
 			MaxGuestsVIP:  ev.MaxGuestsVip,
+			EventNote:     ev.EventNote,
 			IsOpen:        ev.IsOpen,
 		})
 	}

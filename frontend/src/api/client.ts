@@ -14,6 +14,7 @@ import type {
   InviteTier,
   InviteStatus,
   BatchInput,
+  RundownItem,
 } from './types'
 
 // Lebih lama dari waktu wajar pendaftaran di jaringan seluler yang lemah, tapi cukup pendek supaya
@@ -28,7 +29,7 @@ const MESSAGES: Record<'network_error' | 'timeout' | 'internal_error' | 'rate_li
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH'
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT'
   body?: string
   headers?: Record<string, string>
 }
@@ -68,7 +69,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
 function sendJSON<T>(
   path: string,
   payload: unknown,
-  method: 'POST' | 'PATCH' = 'POST',
+  method: 'POST' | 'PATCH' | 'PUT' = 'POST',
 ): Promise<ApiResult<T>> {
   return request<T>(path, {
     method,
@@ -111,6 +112,7 @@ function isFieldError(v: unknown): v is FieldError {
 
 export const api = {
   getEvent: () => request<EventInfo>('/api/event'),
+  getRundown: () => request<{ items: RundownItem[] }>('/api/event-rundown'),
   inviteStatus: (linkCode: string | null) =>
     request<InviteStatus>(
       linkCode ? `/api/invite-status?b=${encodeURIComponent(linkCode)}` : '/api/invite-status',
@@ -138,6 +140,11 @@ export const api = {
   adminBatchCreate: (input: BatchInput) => sendJSON<{ id: string }>('/api/admin/batches', input),
   adminBatchUpdate: (id: string, input: BatchInput) =>
     sendJSON<void>(`/api/admin/batches/${encodeURIComponent(id)}`, input, 'PATCH'),
+  adminRundown: () => request<{ items: RundownItem[] }>('/api/admin/rundown'),
+  adminRundownSave: (items: RundownItem[]) =>
+    sendJSON<{ items: RundownItem[] }>('/api/admin/rundown', { items }, 'PUT'),
+  adminEventNoteSave: (note: string) =>
+    sendJSON<{ event_note: string | null }>('/api/admin/event-note', { event_note: note }, 'PUT'),
 }
 
 // Unduhan memakai link biasa, bukan fetch, supaya browser menangani file dan nama dari Content-Disposition.

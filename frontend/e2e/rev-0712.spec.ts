@@ -92,7 +92,7 @@ test('kata "affiliator" tidak ada di halaman mana pun, termasuk meta description
   await clean()
 })
 
-test('FAQ jam datang dari jadwal tukar tiket dan acara', async ({ page, db }) => {
+test('FAQ jam datang dari jadwal ticket exchange dan acara', async ({ page, db }) => {
   await db.setEvent({
     exchange_at: '2026-12-16 15:00+07',
     exchange_until: '2026-12-16 18:00+07',
@@ -101,7 +101,7 @@ test('FAQ jam datang dari jadwal tukar tiket dan acara', async ({ page, db }) =>
   await openInvite(page)
   await page.getByRole('button', { name: 'Jam berapa harus datang?' }).click()
   await expect(
-    page.getByText('Tukar tiket 15.00 sampai 18.00 WIB. Acara mulai 18.00 WIB.'),
+    page.getByText('Ticket exchange dibuka 15.00 sampai 18.00 WIB. Acara mulai 18.00 WIB.'),
   ).toBeVisible()
 })
 

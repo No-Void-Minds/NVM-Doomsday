@@ -25,7 +25,8 @@ export class TestDb {
     return Number(rows[0]?.n)
   }
 
-  // Sama dengan testdb.Reset di backend: data peserta dan daftar undangan kosong, event_config kembali ke seed.
+  // Sama dengan testdb.Reset di backend: data peserta dan daftar undangan kosong, event_config dan rundown kembali
+  // ke seed (migrasi 0003 dan 0018).
   async reset(): Promise<void> {
     await this.query('TRUNCATE attendees, registrations, invited_accounts, invite_batches')
     await this.query(`
@@ -35,7 +36,14 @@ export class TestDb {
         title = EXCLUDED.title, film_title = EXCLUDED.film_title,
         cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, exchange_at = NULL, exchange_until = NULL, show_until = NULL, map_url = NULL,
         max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
+        event_note = 'Free food & beverage for the first 100 people',
         updated_at = now()`)
+    await this.query('TRUNCATE rundown_items')
+    await this.query(`
+      INSERT INTO rundown_items (sort_order, time_label, title, highlight) VALUES
+      (1, '15.00 - 18.00 WIB', 'Ticket exchange and get the special package Doomsday Collection', false),
+      (2, '16.00 WIB', 'Enjoy the Fashion Showcase', false),
+      (3, '18.00 WIB', 'Witness Avengers: Doomsday', true)`)
     // Tanpa batch yang terbuka, amplop tanpa kode tersegel (expired). Batch uji yang selalu terbuka membuat
     // keadaan awal setiap test sama dengan undangan yang sedang dibuka. Test keadaan lain mengubah batch ini.
     await this.addBatch(TEST_BATCH, "now() - interval '1 day'", "now() + interval '30 days'")
@@ -58,6 +66,7 @@ export class TestDb {
     show_at?: string | null
     show_until?: string | null
     gather_at?: string | null
+    event_note?: string | null
   }): Promise<void> {
     const entries = Object.entries(fields)
     const sets = entries.map(([k], i) => `${k} = $${i + 1}`).join(', ')

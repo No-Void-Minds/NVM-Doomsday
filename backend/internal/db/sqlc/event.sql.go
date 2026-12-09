@@ -11,7 +11,7 @@ import (
 )
 
 const getEvent = `-- name: GetEvent :one
-SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until FROM event_config WHERE id = 1
+SELECT id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until, event_note FROM event_config WHERE id = 1
 `
 
 func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
@@ -34,6 +34,7 @@ func (q *Queries) GetEvent(ctx context.Context) (EventConfig, error) {
 		&i.ExchangeAt,
 		&i.ExchangeUntil,
 		&i.ShowUntil,
+		&i.EventNote,
 	)
 	return i, err
 }
@@ -74,7 +75,7 @@ UPDATE event_config SET
     is_open = $14,
     updated_at = now()
 WHERE id = 1
-RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until
+RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until, event_note
 `
 
 type UpdateEventParams struct {
@@ -129,6 +130,38 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		&i.ExchangeAt,
 		&i.ExchangeUntil,
 		&i.ShowUntil,
+		&i.EventNote,
+	)
+	return i, err
+}
+
+const updateEventNote = `-- name: UpdateEventNote :one
+UPDATE event_config SET event_note = $1, updated_at = now()
+WHERE id = 1
+RETURNING id, title, film_title, cinema_name, city, studio, gather_at, show_at, map_url, max_guests_vip, is_open, updated_at, address, exchange_at, exchange_until, show_until, event_note
+`
+
+func (q *Queries) UpdateEventNote(ctx context.Context, eventNote *string) (EventConfig, error) {
+	row := q.db.QueryRow(ctx, updateEventNote, eventNote)
+	var i EventConfig
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.FilmTitle,
+		&i.CinemaName,
+		&i.City,
+		&i.Studio,
+		&i.GatherAt,
+		&i.ShowAt,
+		&i.MapUrl,
+		&i.MaxGuestsVip,
+		&i.IsOpen,
+		&i.UpdatedAt,
+		&i.Address,
+		&i.ExchangeAt,
+		&i.ExchangeUntil,
+		&i.ShowUntil,
+		&i.EventNote,
 	)
 	return i, err
 }

@@ -18,6 +18,7 @@ const (
 	CodeInvalidPassword = "invalid_password"
 	CodeAccountTaken    = "account_taken"
 	CodeNotInvited      = "account_not_invited"
+	CodeAmbiguous       = "account_ambiguous"
 	CodeInviteInUse     = "invite_in_use"
 	CodeInviteNotOpen   = "invite_not_open"
 	CodeInviteExpired   = "invite_expired"

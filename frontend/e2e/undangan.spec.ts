@@ -212,7 +212,7 @@ test.describe('halaman undangan', () => {
   }) => {
     await openInvite(page)
     await expect(page.getByRole('img', { name: 'Avengers: Doomsday' })).toBeVisible()
-    for (const label of ['Lokasi', 'Alamat', 'Tanggal', 'Waktu', 'Jadwal Tukar Tiket']) {
+    for (const label of ['Lokasi', 'Alamat', 'Tanggal', 'Waktu', 'Ticket Exchange']) {
       await expect(row(page, label)).toContainText('SOON')
     }
     const labels = await page.locator('dl > div > dt').allTextContents()
@@ -221,8 +221,12 @@ test.describe('halaman undangan', () => {
       'Alamat',
       'Tanggal',
       'Waktu',
-      'Jadwal Tukar Tiket',
+      'Ticket Exchange',
+      'Bonus',
     ])
+    await expect(row(page, 'Bonus').locator('dd')).toHaveText(
+      'Free food & beverage for the first 100 people',
+    )
     // Teks highlight di bawah logo, label lama "Watch Party:" sudah tidak ada.
     const highlight = page.getByText('Watch Party & Fashion Showcase', { exact: true }).first()
     await expect(highlight).toHaveCSS('text-transform', 'uppercase')
@@ -246,28 +250,26 @@ test.describe('halaman undangan', () => {
     await expect(row(page, 'Waktu').locator('dd')).toHaveText('19.00 WIB')
     await expect(page.locator('dl')).not.toContainText('18.15 WIB')
     // Hanya mulai.
-    await expect(row(page, 'Jadwal Tukar Tiket').locator('dd')).toHaveText(
-      '18 Desember 2026, 17.00 WIB',
-    )
+    await expect(row(page, 'Ticket Exchange').locator('dd')).toHaveText('17.00 WIB')
     await expect(row(page, 'Alamat')).toContainText('Mall Kota Kasablanka Lantai 2')
     await expect(
       row(page, 'Alamat').getByRole('link', { name: /Lihat di Google Maps/ }),
     ).toHaveAttribute('href', 'https://maps.example/kokas')
   })
 
-  test('jadwal tukar tiket tampil sebagai rentang waktu', async ({ page, db }) => {
-    const exchange = page
-      .locator('dl > div')
-      .filter({ has: page.getByText('Jadwal Tukar Tiket', { exact: true }) })
-      .locator('dd')
-    await db.setEvent({ exchange_at: '2026-12-16 19:00+07', exchange_until: '2026-12-16 20:00+07' })
+  test('ticket exchange tampil sebagai rentang jam, Bonus hilang kalau catatan kosong', async ({
+    page,
+    db,
+  }) => {
+    const exchange = row(page, 'Ticket Exchange').locator('dd')
+    await db.setEvent({
+      exchange_at: '2026-12-16 15:00+07',
+      exchange_until: '2026-12-16 18:00+07',
+      event_note: null,
+    })
     await openInvite(page)
-    await expect(exchange).toHaveText('16 Desember 2026, 19.00 - 20.00 WIB')
-
-    // Beda hari menurut WIB.
-    await db.setEvent({ exchange_until: '2026-12-17 10:00+07' })
-    await page.reload()
-    await expect(exchange).toHaveText('16 Desember 2026 19.00 - 17 Desember 2026 10.00 WIB')
+    await expect(exchange).toHaveText('15.00 - 18.00 WIB')
+    await expect(row(page, 'Bonus')).toHaveCount(0)
 
     await db.setEvent({ exchange_until: null, exchange_at: null })
     await page.reload()

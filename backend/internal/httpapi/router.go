@@ -11,6 +11,7 @@ import (
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/config"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/eventcontent"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/invite"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
@@ -26,6 +27,7 @@ type Deps struct {
 	Queries       *sqlc.Queries
 	Registrations *registration.Service
 	Invites       *invite.Service
+	Content       *eventcontent.Service
 }
 
 func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
@@ -50,6 +52,7 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	api := r.Group("/api")
 	api.GET("/health", healthHandler(deps))
 	api.GET("/event", eventHandler(deps))
+	api.GET("/event-rundown", publicRundownHandler(deps))
 	api.POST("/registrations", rateLimit(newIPLimiter(6*time.Second, 10)), registerHandler(deps))
 	api.POST("/account-check", rateLimit(newIPLimiter(3*time.Second, 20)), accountCheckHandler(deps))
 	// Batas yang sama dengan account-check, dengan penghitung sendiri.
@@ -72,6 +75,9 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	authed.GET("/batches", batchListHandler(deps))
 	authed.POST("/batches", batchCreateHandler(deps))
 	authed.PATCH("/batches/:id", batchUpdateHandler(deps))
+	authed.GET("/rundown", adminRundownGetHandler(deps))
+	authed.PUT("/rundown", adminRundownPutHandler(deps))
+	authed.PUT("/event-note", adminEventNoteHandler(deps))
 
 	return r, nil
 }

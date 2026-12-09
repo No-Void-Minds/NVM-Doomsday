@@ -86,6 +86,12 @@ export function normalizeAccount(value: string): string {
     .replace(/[^\p{L}\p{N}._]/gu, '')
 }
 
+// Sama dengan LooseKey di backend dan kolom loose_key (migrasi 0017): kunci tanpa titik dan garis bawah, jadi
+// "Iben M.D." dan "iben_md" sama-sama "ibenmd".
+export function looseAccount(value: string): string {
+  return normalizeAccount(value).replace(/[._]/g, '')
+}
+
 export const MSG_ACCOUNT_NO_KEY =
   'Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji.'
 
@@ -127,4 +133,32 @@ export function validateRegistration(input: {
     errors.consent = 'Centang persetujuan penggunaan data untuk melanjutkan.'
   }
   return errors
+}
+
+// Sama dengan eventcontent.ValidateItems dan ValidateNote di backend: batas dan nama field yang sama, supaya pesan
+// muncul di dekat isian yang salah sebelum dikirim.
+export const RUNDOWN_MAX_ITEMS = 12
+
+export function rundownProblems(
+  items: { time_label: string; title: string; highlight: boolean }[],
+): FieldErrors {
+  const errors: FieldErrors = {}
+  if (items.length > RUNDOWN_MAX_ITEMS) {
+    errors.items = `Rundown maksimal ${RUNDOWN_MAX_ITEMS} baris.`
+  }
+  items.forEach((it, i) => {
+    const time = textProblem(it.time_label.trim(), 40, 'Waktu')
+    if (time) errors[`items[${i}].time_label`] = time
+    const title = textProblem(it.title.trim(), 120, 'Judul')
+    if (title) errors[`items[${i}].title`] = title
+  })
+  if (items.filter((it) => it.highlight).length > 1) {
+    errors.items = 'Pilih paling banyak satu baris highlight.'
+  }
+  return errors
+}
+
+export function eventNoteProblem(note: string): string | null {
+  const value = note.trim()
+  return value === '' ? null : textProblem(value, 160, 'Catatan acara')
 }

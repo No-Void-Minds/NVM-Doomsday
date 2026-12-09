@@ -615,3 +615,36 @@ func TestCLI_Batch(t *testing.T) {
 		t.Errorf("kosongkan jadwal: %v", err)
 	}
 }
+
+// event set --note mengubah dan mengosongkan catatan acara, rundown list menampilkan seed migrasi 0018.
+func TestCLI_EventNoteDanRundown(t *testing.T) {
+	e := setupCLI(t)
+	out, err := runCLI(t, "event", "set", "--note", "  Goodie bag untuk 50 orang pertama ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "event_note: Free food & beverage for the first 100 people -> Goodie bag untuk 50 orang pertama")
+	out, err = runCLI(t, "event", "show")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out, "event_note Goodie bag untuk 50 orang pertama")
+	if _, err := runCLI(t, "event", "set", "--note", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.QueryInt(t, `SELECT count(*) FROM event_config WHERE event_note IS NULL`); n != 1 {
+		t.Error("catatan tidak dikosongkan")
+	}
+	if _, err := runCLI(t, "event", "set", "--note", strings.Repeat("a", 161)); err == nil || !strings.Contains(err.Error(), "maksimal 160 karakter") {
+		t.Errorf("161 karakter = %v", err)
+	}
+
+	out, err = runCLI(t, "rundown", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, out,
+		"1 15.00 - 18.00 WIB Ticket exchange and get the special package Doomsday Collection",
+		"2 16.00 WIB Enjoy the Fashion Showcase",
+		"3 18.00 WIB Witness Avengers: Doomsday ya")
+}

@@ -10,7 +10,7 @@ export function buildFaq(event: EventInfo | null): AccordionItem[] {
   // "15.00 sampai 18.00 WIB": WIB cukup sekali di akhir.
   const exchange = start && until ? `${start.replace(' WIB', '')} sampai ${until}` : start
   const show = formatTimeWIB(event?.show_at ?? null)
-  const arrive = [exchange && `Tukar tiket ${exchange}.`, show && `Acara mulai ${show}.`]
+  const arrive = [exchange && `Ticket exchange dibuka ${exchange}.`, show && `Acara mulai ${show}.`]
     .filter(Boolean)
     .join(' ')
 

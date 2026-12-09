@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const latestVersion = 16
+const latestVersion = 18
 
 // restoreLatest: apa pun hasil test migrasi, database uji dikembalikan ke versi terbaru untuk test berikutnya.
 // Versi yang dirty dipaksa mundur satu dulu, sama seperti langkah pemulihan di komentar migrasi.

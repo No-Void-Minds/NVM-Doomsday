@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/eventcontent"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/invite"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/testdb"
@@ -99,6 +100,7 @@ func newAPI(t *testing.T) *api {
 		Queries:       sqlc.New(pool),
 		Registrations: a.reg,
 		Invites:       invites,
+		Content:       eventcontent.NewService(pool),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -250,6 +252,10 @@ type inviteAdd struct {
 		AccountName string `json:"account_name"`
 		Message     string `json:"message"`
 	} `json:"rejected"`
+	Similar []struct {
+		AccountName string   `json:"account_name"`
+		SimilarTo   []string `json:"similar_to"`
+	} `json:"similar"`
 }
 
 func (a *api) cancel(code string) {

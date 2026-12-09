@@ -25,3 +25,8 @@ UPDATE event_config SET
     updated_at = now()
 WHERE id = 1
 RETURNING *;
+
+-- name: UpdateEventNote :one
+UPDATE event_config SET event_note = @event_note, updated_at = now()
+WHERE id = 1
+RETURNING *;

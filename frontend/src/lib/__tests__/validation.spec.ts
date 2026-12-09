@@ -7,6 +7,9 @@ import {
   cleanAttendee,
   MSG_ACCOUNT_NO_KEY,
   cleanAccount,
+  eventNoteProblem,
+  rundownProblems,
+  looseAccount,
   normalizeAccount,
   validateAccount,
   validateRegistration,
@@ -61,6 +64,17 @@ describe('normalizeAccount sama dengan NormalizeAccount di backend', () => {
     '%s (khusus Go: %s)',
     () => {},
   )
+})
+
+const loosePairs = readShared<{
+  pasangan: { daftar: string; ketik: string; longgar: string; cocok: boolean }[]
+}>('kunci-longgar.json').pasangan
+
+describe('looseAccount sama dengan LooseKey di backend', () => {
+  it.each(loosePairs.map((c) => [`${c.daftar} vs ${c.ketik}`, c] as const))('%s', (_, c) => {
+    expect(looseAccount(c.daftar)).toBe(c.longgar)
+    expect(looseAccount(c.daftar) === looseAccount(c.ketik)).toBe(c.cocok)
+  })
 })
 
 describe('validateAccount', () => {
@@ -156,5 +170,46 @@ describe('cleanAccount', () => {
 
   it('nama profil biasa hanya dipangkas', () => {
     expect(cleanAccount('  NVM Pixar ')).toBe('NVM Pixar')
+  })
+})
+
+describe('rundownProblems sama dengan eventcontent.ValidateItems di backend', () => {
+  const row = (time_label: string, title: string, highlight = false) => ({
+    time_label,
+    title,
+    highlight,
+  })
+
+  it('menerima rundown kosong dan batas pas, dihitung per karakter', () => {
+    expect(rundownProblems([])).toEqual({})
+    expect(rundownProblems([row('é'.repeat(40), 'é'.repeat(120), true)])).toEqual({})
+  })
+
+  it('pesan per field, nama field sama dengan backend', () => {
+    expect(rundownProblems([row(' ', 'A'), row('1', 'a'.repeat(121))])).toEqual({
+      'items[0].time_label': 'Waktu wajib diisi.',
+      'items[1].title': 'Judul maksimal 120 karakter.',
+    })
+    expect(rundownProblems([row('a'.repeat(41), '')])).toEqual({
+      'items[0].time_label': 'Waktu maksimal 40 karakter.',
+      'items[0].title': 'Judul wajib diisi.',
+    })
+  })
+
+  it('paling banyak 12 baris dan satu highlight', () => {
+    expect(rundownProblems(Array.from({ length: 13 }, () => row('1', 'A')))).toEqual({
+      items: 'Rundown maksimal 12 baris.',
+    })
+    expect(rundownProblems([row('1', 'A', true), row('2', 'B', true)])).toEqual({
+      items: 'Pilih paling banyak satu baris highlight.',
+    })
+  })
+})
+
+describe('eventNoteProblem', () => {
+  it('kosong boleh (baris Bonus disembunyikan), maksimal 160 karakter', () => {
+    expect(eventNoteProblem('   ')).toBeNull()
+    expect(eventNoteProblem('a'.repeat(160))).toBeNull()
+    expect(eventNoteProblem('a'.repeat(161))).toBe('Catatan acara maksimal 160 karakter.')
   })
 })

@@ -2,21 +2,22 @@
 import { computed } from 'vue'
 
 import type { EventInfo } from '@/api/types'
-import { formatDateWIB, formatExchangeWIB, formatTimeRangeWIB } from '@/lib/datetime'
+import { formatDateWIB, formatTimeRangeWIB } from '@/lib/datetime'
 
 const props = defineProps<{ event: EventInfo }>()
 
 // Null berarti belum diisi admin dan ditampilkan sebagai "SOON". Studio tetap ada di data dan CLI, tapi tidak
-// ditampilkan di kartu.
+// ditampilkan di kartu. Bonus beda: kalau catatan acara kosong, barisnya tidak tampil sama sekali.
 const rows = computed(() => [
   { label: 'Lokasi', value: props.event.cinema_name },
   { label: 'Alamat', value: props.event.address, map: props.event.map_url },
   { label: 'Tanggal', value: formatDateWIB(props.event.show_at) },
   { label: 'Waktu', value: formatTimeRangeWIB(props.event.show_at, props.event.show_until) },
   {
-    label: 'Jadwal Tukar Tiket',
-    value: formatExchangeWIB(props.event.exchange_at, props.event.exchange_until),
+    label: 'Ticket Exchange',
+    value: formatTimeRangeWIB(props.event.exchange_at, props.event.exchange_until),
   },
+  ...(props.event.event_note ? [{ label: 'Bonus', value: props.event.event_note }] : []),
 ])
 </script>
 

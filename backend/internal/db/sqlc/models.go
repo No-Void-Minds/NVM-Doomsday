@@ -256,6 +256,7 @@ type EventConfig struct {
 	ExchangeAt    *time.Time
 	ExchangeUntil *time.Time
 	ShowUntil     *time.Time
+	EventNote     *string
 }
 
 type InviteBatch struct {
@@ -276,6 +277,7 @@ type InvitedAccount struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Tier        InviteTier
+	LooseKey    string
 }
 
 type Registration struct {
@@ -289,4 +291,14 @@ type Registration struct {
 	StatusChangedAt  time.Time
 	InvitedAccountID *uuid.UUID
 	BatchID          *uuid.UUID
+}
+
+type RundownItem struct {
+	ID        uuid.UUID
+	SortOrder int16
+	TimeLabel string
+	Title     string
+	Highlight bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }

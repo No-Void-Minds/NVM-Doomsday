@@ -144,6 +144,14 @@ func inviteAdd(ctx context.Context, svc *invite.Service, tier sqlc.InviteTier, n
 	for _, r := range rep.Rejected {
 		fmt.Printf("ditolak: %q, %s\n", r.Name, r.Message)
 	}
+	// Tetap ditambahkan. Pendaftar yang menulis tanpa titik atau garis bawah akan ditolak sebagai ambigu.
+	for _, r := range rep.Similar {
+		others := make([]string, len(r.Others))
+		for i, o := range r.Others {
+			others[i] = fmt.Sprintf("%q", o)
+		}
+		fmt.Printf("peringatan: %q mirip dengan %s\n", r.Name, strings.Join(others, ", "))
+	}
 	return nil
 }
 

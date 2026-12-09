@@ -458,7 +458,7 @@ function onSubmit() {
               <SizeChart />
             </div>
             <p :id="sizeHintId" class="clear-both pb-2 text-[13px] text-invite-hint">
-              Untuk appreciation product yang akan kamu dapatkan saat penukaran tiket.
+              Untuk appreciation product yang akan kamu dapatkan saat ticket exchange.
             </p>
             <div class="flex flex-wrap gap-2 pt-1">
               <label

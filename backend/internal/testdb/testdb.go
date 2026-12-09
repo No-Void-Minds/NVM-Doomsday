@@ -153,7 +153,8 @@ func redact(s, rawURL string) string {
 	return s
 }
 
-// Reset mengosongkan data peserta dan daftar VIP, lalu mengembalikan event_config ke isi seed migrasi 0003.
+// Reset mengosongkan data peserta dan daftar VIP, lalu mengembalikan event_config dan rundown ke isi seed migrasi
+// 0003 dan 0018.
 // Dijalankan sebagai doomsday_migrator karena doomsday_app tidak punya izin DELETE atau TRUNCATE.
 func (e *Env) Reset(t testing.TB) {
 	t.Helper()
@@ -172,7 +173,14 @@ func (e *Env) Reset(t testing.TB) {
 			title = EXCLUDED.title, film_title = EXCLUDED.film_title,
 			cinema_name = NULL, address = NULL, city = NULL, studio = NULL, gather_at = NULL, show_at = NULL, exchange_at = NULL, exchange_until = NULL, show_until = NULL, map_url = NULL,
 			max_guests_vip = EXCLUDED.max_guests_vip, is_open = EXCLUDED.is_open,
+			event_note = 'Free food & beverage for the first 100 people',
 			updated_at = now()`)
+	e.Exec(t, `TRUNCATE rundown_items`)
+	e.Exec(t, `
+		INSERT INTO rundown_items (sort_order, time_label, title, highlight) VALUES
+		(1, '15.00 - 18.00 WIB', 'Ticket exchange and get the special package Doomsday Collection', false),
+		(2, '16.00 WIB', 'Enjoy the Fashion Showcase', false),
+		(3, '18.00 WIB', 'Witness Avengers: Doomsday', true)`)
 }
 
 // Migrate menjalankan CLI migrate dengan argumen bebas (misalnya "down", "1"), untuk test migrasi. Error

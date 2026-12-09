@@ -34,28 +34,22 @@ async function noBatchWord(page: Page) {
 }
 
 test.describe('rundown', () => {
-  test('tiga baris, jam dari data acara, garis waktu di latar gelap, tanpa batch', async ({
+  test('tiga baris dari tabel rundown, garis waktu di latar gelap, tanpa batch', async ({
     page,
     db,
   }) => {
     await db.addBatch('Gelombang 2', "'2099-12-01 09:00+07'", "'2099-12-02 21:30+07'")
-    await db.setEvent({
-      exchange_at: '2026-12-16 15:00+07',
-      exchange_until: '2026-12-16 18:00+07',
-      show_at: '2026-12-16 18:00+07',
-      show_until: '2026-12-16 23:00+07',
-    })
     await openInvite(page)
     await expect(rundown(page).getByRole('listitem')).toHaveText([
-      /^15\.00 WIB\s*Tukar tiket dan dapatkan special package Doomsday Collection$/,
+      /^15\.00 - 18\.00 WIB\s*Ticket exchange and get the special package Doomsday Collection$/,
       /^16\.00 WIB\s*Enjoy the Fashion Showcase$/,
       /^18\.00 WIB\s*Witness Avengers: Doomsday$/,
     ])
-    // Sorotan hijau di acara utama.
-    await expect(rundown(page).getByText('Witness Avengers: Doomsday', { exact: true })).toHaveCSS(
-      'color',
-      'rgb(58, 157, 67)',
-    )
+    // Sorotan hijau 24px tebal di baris highlight.
+    const highlight = rundown(page).getByText('Witness Avengers: Doomsday', { exact: true })
+    await expect(highlight).toHaveCSS('color', 'rgb(58, 157, 67)')
+    await expect(highlight).toHaveCSS('font-size', '24px')
+    await expect(highlight).toHaveCSS('font-weight', '700')
     await expect(rundown(page)).not.toContainText(/batch|gelombang|konfirmasi|selesai|sedang buka/i)
     // Bukan kartu abu: latar transparan, garis vertikal di kiri daftar.
     await expect(rundown(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -64,7 +58,7 @@ test.describe('rundown', () => {
 
     // Di antara kartu acara dan tombol Konfirmasi Kehadiran.
     const [card, box, button] = await Promise.all([
-      page.locator('article').filter({ hasText: 'Jadwal Tukar Tiket' }).boundingBox(),
+      page.locator('article').filter({ hasText: 'Ticket Exchange' }).boundingBox(),
       rundown(page).boundingBox(),
       confirm(page).boundingBox(),
     ])
@@ -72,20 +66,33 @@ test.describe('rundown', () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(button!.y)
   })
 
-  test('baris tanpa data tidak tampil, jam acara dan tukar tiket kosong: bagian Rundown hilang', async ({
+  test('tabel rundown kosong atau endpoint gagal: bagian Rundown tidak tampil', async ({
     page,
     db,
+    allowConsoleError,
   }) => {
-    await db.setEvent({ show_at: '2026-12-16 18:00+07' })
+    await db.query('TRUNCATE rundown_items')
     await openInvite(page)
-    await expect(rundown(page).getByRole('listitem')).toHaveText([
-      /^16\.00 WIB\s*Enjoy the Fashion Showcase$/,
-      /^18\.00 WIB\s*Witness Avengers: Doomsday$/,
-    ])
-    await db.setEvent({ show_at: null })
+    await expect(confirm(page)).toBeVisible()
+    await expect(rundown(page)).toHaveCount(0)
+
+    // 500 sengaja dibuat test ini, jadi baris console dari Chrome untuk respons itu diizinkan.
+    allowConsoleError(/status of 500/)
+    await db.reset()
+    await page.route('**/api/event-rundown', (route) => route.fulfill({ status: 500, body: '' }))
     await page.reload()
     await expect(confirm(page)).toBeVisible()
     await expect(rundown(page)).toHaveCount(0)
+  })
+
+  test('/api/event-rundown hanya berisi baris rundown', async ({ request }) => {
+    const res = await request.get('/api/event-rundown')
+    expect(res.headers()['cache-control']).toBe('public, max-age=60')
+    const body = await res.json()
+    expect(Object.keys(body)).toEqual(['items'])
+    for (const item of body.items) {
+      expect(Object.keys(item).sort()).toEqual(['highlight', 'time_label', 'title'])
+    }
   })
 
   test('/api/rundown sudah dihapus', async ({ request }) => {

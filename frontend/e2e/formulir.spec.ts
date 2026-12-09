@@ -29,7 +29,7 @@ const TAKEN =
 const NOT_INVITED =
   'Nama akun belum ketemu di daftar undangan. Coba isi @username tanpa salah ketik, atau pakai nama profil kamu. Masih belum bisa? Hubungi admin NVM.'
 const MSG_SIZE = 'Pilih size badan.'
-const SIZE_HINT = 'Untuk appreciation product yang akan kamu dapatkan saat penukaran tiket.'
+const SIZE_HINT = 'Untuk appreciation product yang akan kamu dapatkan saat ticket exchange.'
 
 const addGuestButton = (page: import('@playwright/test').Page) =>
   page.getByRole('button', { name: 'Tambah Tamu' })

@@ -16,30 +16,87 @@ const findInvitedAccount = `-- name: FindInvitedAccount :one
 SELECT
     i.id,
     i.tier,
+    i.is_active,
     EXISTS (
         SELECT 1 FROM registrations r
         WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
     ) AS used
 FROM invited_accounts i
-WHERE i.account_key = $1 AND i.is_active
+WHERE i.account_key = $1
 `
 
 type FindInvitedAccountRow struct {
-	ID   uuid.UUID
-	Tier InviteTier
-	Used bool
+	ID       uuid.UUID
+	Tier     InviteTier
+	IsActive bool
+	Used     bool
 }
 
-// Nama nonaktif dianggap tidak diundang. used = true kalau nama ini sudah dipakai registrasi yang belum batal.
+// Lapis pertama, kunci persis. Nama nonaktif ikut dikembalikan: pemanggil menganggapnya tidak diundang dan
+// berhenti di situ, supaya tidak jatuh ke kunci longgar dan cocok dengan akun lain yang mirip.
+// used = true kalau nama ini sudah dipakai registrasi yang belum batal.
 func (q *Queries) FindInvitedAccount(ctx context.Context, accountKey string) (FindInvitedAccountRow, error) {
 	row := q.db.QueryRow(ctx, findInvitedAccount, accountKey)
 	var i FindInvitedAccountRow
-	err := row.Scan(&i.ID, &i.Tier, &i.Used)
+	err := row.Scan(
+		&i.ID,
+		&i.Tier,
+		&i.IsActive,
+		&i.Used,
+	)
 	return i, err
 }
 
+const findInvitedAccountsLoose = `-- name: FindInvitedAccountsLoose :many
+SELECT
+    i.id,
+    i.tier,
+    i.is_active,
+    EXISTS (
+        SELECT 1 FROM registrations r
+        WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
+    ) AS used
+FROM invited_accounts i
+WHERE i.loose_key = $1 AND i.is_active
+ORDER BY i.account_key
+LIMIT 2
+`
+
+type FindInvitedAccountsLooseRow struct {
+	ID       uuid.UUID
+	Tier     InviteTier
+	IsActive bool
+	Used     bool
+}
+
+// Lapis kedua, kunci longgar, hanya nama aktif. Dua baris sudah cukup untuk tahu hasilnya ambigu.
+func (q *Queries) FindInvitedAccountsLoose(ctx context.Context, looseKey string) ([]FindInvitedAccountsLooseRow, error) {
+	rows, err := q.db.Query(ctx, findInvitedAccountsLoose, looseKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindInvitedAccountsLooseRow{}
+	for rows.Next() {
+		var i FindInvitedAccountsLooseRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Tier,
+			&i.IsActive,
+			&i.Used,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getInvitedAccount = `-- name: GetInvitedAccount :one
-SELECT id, account_name, account_key, is_active, created_at, updated_at, tier FROM invited_accounts WHERE id = $1
+SELECT id, account_name, account_key, is_active, created_at, updated_at, tier, loose_key FROM invited_accounts WHERE id = $1
 `
 
 func (q *Queries) GetInvitedAccount(ctx context.Context, id uuid.UUID) (InvitedAccount, error) {
@@ -53,12 +110,13 @@ func (q *Queries) GetInvitedAccount(ctx context.Context, id uuid.UUID) (InvitedA
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
+		&i.LooseKey,
 	)
 	return i, err
 }
 
 const getInvitedAccountByKey = `-- name: GetInvitedAccountByKey :one
-SELECT id, account_name, account_key, is_active, created_at, updated_at, tier FROM invited_accounts WHERE account_key = $1
+SELECT id, account_name, account_key, is_active, created_at, updated_at, tier, loose_key FROM invited_accounts WHERE account_key = $1
 `
 
 func (q *Queries) GetInvitedAccountByKey(ctx context.Context, accountKey string) (InvitedAccount, error) {
@@ -72,6 +130,7 @@ func (q *Queries) GetInvitedAccountByKey(ctx context.Context, accountKey string)
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
+		&i.LooseKey,
 	)
 	return i, err
 }
@@ -80,7 +139,7 @@ const insertInvitedAccount = `-- name: InsertInvitedAccount :one
 INSERT INTO invited_accounts (account_name, account_key, tier)
 VALUES ($1, $2, $3)
 ON CONFLICT (account_key) DO NOTHING
-RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier
+RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier, loose_key
 `
 
 type InsertInvitedAccountParams struct {
@@ -101,6 +160,7 @@ func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAcc
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
+		&i.LooseKey,
 	)
 	return i, err
 }
@@ -156,13 +216,45 @@ func (q *Queries) ListInvitedAccounts(ctx context.Context) ([]ListInvitedAccount
 	return items, nil
 }
 
+const listSimilarInvitedAccounts = `-- name: ListSimilarInvitedAccounts :many
+SELECT account_name FROM invited_accounts
+WHERE loose_key = $1 AND account_key <> $2
+ORDER BY account_key
+`
+
+type ListSimilarInvitedAccountsParams struct {
+	LooseKey   string
+	AccountKey string
+}
+
+// Nama lain dengan kunci longgar sama, untuk peringatan saat admin menambah nama.
+func (q *Queries) ListSimilarInvitedAccounts(ctx context.Context, arg ListSimilarInvitedAccountsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listSimilarInvitedAccounts, arg.LooseKey, arg.AccountKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var account_name string
+		if err := rows.Scan(&account_name); err != nil {
+			return nil, err
+		}
+		items = append(items, account_name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveInvitedAccount = `-- name: MoveInvitedAccount :one
 UPDATE invited_accounts i SET tier = $1, updated_at = now()
 WHERE i.id = $2
   AND NOT EXISTS (
       SELECT 1 FROM registrations r WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
   )
-RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier
+RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier, loose_key
 `
 
 type MoveInvitedAccountParams struct {
@@ -183,6 +275,7 @@ func (q *Queries) MoveInvitedAccount(ctx context.Context, arg MoveInvitedAccount
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
+		&i.LooseKey,
 	)
 	return i, err
 }
@@ -190,7 +283,7 @@ func (q *Queries) MoveInvitedAccount(ctx context.Context, arg MoveInvitedAccount
 const setInvitedAccountActive = `-- name: SetInvitedAccountActive :one
 UPDATE invited_accounts SET is_active = $1, updated_at = now()
 WHERE id = $2
-RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier
+RETURNING id, account_name, account_key, is_active, created_at, updated_at, tier, loose_key
 `
 
 type SetInvitedAccountActiveParams struct {
@@ -209,6 +302,7 @@ func (q *Queries) SetInvitedAccountActive(ctx context.Context, arg SetInvitedAcc
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Tier,
+		&i.LooseKey,
 	)
 	return i, err
 }

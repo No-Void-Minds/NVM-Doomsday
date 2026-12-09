@@ -1,14 +1,38 @@
 -- name: FindInvitedAccount :one
--- Nama nonaktif dianggap tidak diundang. used = true kalau nama ini sudah dipakai registrasi yang belum batal.
+-- Lapis pertama, kunci persis. Nama nonaktif ikut dikembalikan: pemanggil menganggapnya tidak diundang dan
+-- berhenti di situ, supaya tidak jatuh ke kunci longgar dan cocok dengan akun lain yang mirip.
+-- used = true kalau nama ini sudah dipakai registrasi yang belum batal.
 SELECT
     i.id,
     i.tier,
+    i.is_active,
     EXISTS (
         SELECT 1 FROM registrations r
         WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
     ) AS used
 FROM invited_accounts i
-WHERE i.account_key = @account_key AND i.is_active;
+WHERE i.account_key = @account_key;
+
+-- name: FindInvitedAccountsLoose :many
+-- Lapis kedua, kunci longgar, hanya nama aktif. Dua baris sudah cukup untuk tahu hasilnya ambigu.
+SELECT
+    i.id,
+    i.tier,
+    i.is_active,
+    EXISTS (
+        SELECT 1 FROM registrations r
+        WHERE r.invited_account_id = i.id AND r.status <> 'cancelled'
+    ) AS used
+FROM invited_accounts i
+WHERE i.loose_key = @loose_key AND i.is_active
+ORDER BY i.account_key
+LIMIT 2;
+
+-- name: ListSimilarInvitedAccounts :many
+-- Nama lain dengan kunci longgar sama, untuk peringatan saat admin menambah nama.
+SELECT account_name FROM invited_accounts
+WHERE loose_key = @loose_key AND account_key <> @account_key
+ORDER BY account_key;
 
 -- name: ListInvitedAccounts :many
 -- Index unik parsial menjamin paling banyak satu registrasi aktif per nama, jadi LEFT JOIN ini tidak

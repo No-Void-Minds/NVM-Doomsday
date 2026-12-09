@@ -13,6 +13,7 @@ import (
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/config"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/eventcontent"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/httpapi"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/invite"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
@@ -45,6 +46,7 @@ func run(log *slog.Logger) error {
 		Queries:       sqlc.New(pool),
 		Registrations: registration.NewService(pool),
 		Invites:       invite.NewService(pool),
+		Content:       eventcontent.NewService(pool),
 	})
 	// Misalnya TRUSTED_PROXIES tidak valid. Tanpa cek ini server tetap jalan dengan router nil
 	// dan setiap request panic.

@@ -325,7 +325,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
 
         <template v-else>
           <EventSpecSheet :event="eventState.event" />
-          <RundownSheet :event="eventState.event" />
+          <RundownSheet />
 
           <div
             v-if="!showForm || (pageState && !lookupOnly)"

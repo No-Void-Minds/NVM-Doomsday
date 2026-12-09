@@ -61,6 +61,10 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 			writeError(c, http.StatusNotFound, CodeNotInvited, registration.MsgNotInvited,
 				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgNotInvited}})
 			return
+		case errors.Is(err, registration.ErrAmbiguous):
+			writeError(c, http.StatusConflict, CodeAmbiguous, registration.MsgAmbiguous,
+				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgAmbiguous}})
+			return
 		case errors.Is(err, registration.ErrAccountTaken):
 			writeError(c, http.StatusConflict, CodeAccountTaken, registration.MsgAccountTaken,
 				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgAccountTaken}})

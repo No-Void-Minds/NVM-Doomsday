@@ -8,7 +8,9 @@ import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
 import BaseSkeleton from '@/components/BaseSkeleton.vue'
 import BatchList from '@/components/admin/BatchList.vue'
+import EventNoteForm from '@/components/admin/EventNoteForm.vue'
 import InviteList from '@/components/admin/InviteList.vue'
+import RundownEditor from '@/components/admin/RundownEditor.vue'
 
 type View = 'checking' | 'login' | 'ready'
 type SummaryState =
@@ -307,6 +309,8 @@ async function logout() {
         </div>
       </BasePanel>
       <BatchList :batches="batches" @unauthorized="toLogin" @changed="refreshCounts" />
+      <EventNoteForm @unauthorized="toLogin" />
+      <RundownEditor @unauthorized="toLogin" />
       <p class="text-fg-muted">Nama di luar kedua daftar tidak bisa mendaftar.</p>
       <InviteList
         ref="regularList"

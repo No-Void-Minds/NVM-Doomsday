@@ -48,6 +48,11 @@ func run(ctx context.Context, args []string) error {
 		return withPool(ctx, func(pool *pgxpool.Pool) error {
 			return inviteCmd(ctx, invite.NewService(pool), args[1:], "")
 		})
+	case "rundown":
+		if len(args) != 2 || args[1] != "list" {
+			return errUsage
+		}
+		return withPool(ctx, func(pool *pgxpool.Pool) error { return rundownList(ctx, sqlc.New(pool)) })
 	case "batch":
 		return withPool(ctx, func(pool *pgxpool.Pool) error { return batchCmd(ctx, invite.NewService(pool), args[1:]) })
 	// Alias lama dari sebelum ada daftar Regular: sama dengan invite --tier vip.
@@ -67,6 +72,8 @@ Perintah:
   hash-password             baca sandi dari stdin, cetak hash bcrypt untuk ADMIN_PASSWORD_HASH
   event show                tampilkan konfigurasi acara dan jumlah peserta
   event set <field> <nilai> ubah satu field, nilai "-" mengosongkan field yang boleh kosong
+  event set --note <teks>   ubah catatan acara (baris Bonus di kartu acara), --note "" mengosongkan
+  rundown list              tampilkan rundown halaman undangan. Ubah rundown lewat halaman admin
   cancel <kode>             batalkan registrasi, nama akun undangannya bisa dipakai lagi
   rename <kode> <posisi> [--name ..] [--email ..] [--account ..] [--size ..]
                             ubah data satu peserta, posisi 0 pendaftar, 1 sampai 3 tamu.
