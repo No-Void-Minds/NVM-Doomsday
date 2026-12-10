@@ -422,7 +422,9 @@ test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadanga
 }) => {
   await openInvite(page)
   await confirmButton(page).click()
-  await expect(accountField(page)).toHaveAccessibleDescription('Isi @username TikTok kamu.')
+  await expect(accountField(page)).toHaveAccessibleDescription(
+    'Input sesuai nama yang tertera di undangan',
+  )
   const button = usernameHelpButton(page)
   const dialog = usernameHelpDialog(page)
   await button.click()

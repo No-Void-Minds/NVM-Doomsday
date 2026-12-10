@@ -5,7 +5,7 @@ defineEmits<{ change: [] }>()
 
 <template>
   <div class="flex flex-col gap-2">
-    <p class="text-sm font-medium text-fg">Nama Akun</p>
+    <p class="text-sm font-medium text-fg">Nama</p>
     <!-- Tampak seperti kolom terkunci dengan tombol di dalamnya. Secara HTML tombolnya tetap terpisah. -->
     <div
       class="flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-full border border-fg/70 bg-fg/10 py-0.5 pr-1 pl-5"
@@ -19,6 +19,6 @@ defineEmits<{ change: [] }>()
         Ganti Nama Akun
       </button>
     </div>
-    <p class="text-[13px] text-invite-hint">Isi @username TikTok kamu.</p>
+    <p class="text-[13px] text-invite-hint">Input sesuai nama yang tertera di undangan</p>
   </div>
 </template>

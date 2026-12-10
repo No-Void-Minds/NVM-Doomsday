@@ -104,7 +104,7 @@ test('lihat kartu tetap jalan setelah batch tutup', async ({ page, db, request }
   // Semua batch lewat, jadi halaman menawarkan lihat kartu langsung, tanpa cek nama akun.
   await openInvite(page)
   await page.getByRole('button', { name: 'Sudah konfirmasi? Lihat kartu saya' }).click()
-  await page.getByRole('textbox', { name: 'Nama akun TikTok', exact: true }).fill('andi_lama')
+  await page.getByRole('textbox', { name: 'Nama', exact: true }).fill('andi_lama')
   await page.getByRole('textbox', { name: 'E-mail' }).fill('andi@email.com')
   await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
   await expect(cardHeading(page)).toBeVisible()

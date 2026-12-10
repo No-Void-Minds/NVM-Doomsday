@@ -31,7 +31,7 @@ export async function openInvite(page: Page, path = '/') {
 export const confirmButton = (page: Page) =>
   page.getByRole('button', { name: 'Konfirmasi Kehadiran' })
 export const accountField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Nama akun TikTok', exact: true })
+  page.getByRole('textbox', { name: 'Nama', exact: true })
 
 // Hanya nama undangan yang bisa mendaftar. Nama yang belum ada di daftar mana pun dimasukkan ke daftar Regular,
 // supaya test yang tidak menguji daftar undangan tetap ringkas. Nama VIP disiapkan test dengan db.addVip lebih
@@ -67,7 +67,7 @@ export async function fillPerson(scope: Locator, p: Person) {
   if ((await email.count()) > 0) {
     await email.fill(p.email)
   }
-  const account = scope.getByRole('textbox', { name: 'Nama akun TikTok', exact: true })
+  const account = scope.getByRole('textbox', { name: 'Nama', exact: true })
   if (p.account !== undefined && (await account.count()) > 0) {
     await account.fill(p.account)
   }
