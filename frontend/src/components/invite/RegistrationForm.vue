@@ -330,9 +330,6 @@ function onSubmit() {
     <p v-if="lookupOnly" class="text-fg">
       Isi nama akun dan email yang kamu pakai waktu mendaftar.
     </p>
-    <p v-else class="text-fg">
-      Mulai dari nama akunmu. Formulir berikutnya menyesuaikan dengan nama akun itu
-    </p>
 
     <form
       v-if="type === null && !lookupOpen"
@@ -348,7 +345,7 @@ function onSubmit() {
           hint="Input sesuai nama yang tertera di undangan"
           autocomplete="off"
           :maxlength="200"
-          placeholder="Contoh: NVM Pixar"
+          placeholder="Contoh: Victor Von Doom"
           :error="accountError ?? undefined"
           :disabled="checking"
           @update:model-value="onAccountInput"
@@ -382,7 +379,7 @@ function onSubmit() {
         hint="Input sesuai nama yang tertera di undangan"
         autocomplete="off"
         :maxlength="200"
-        placeholder="Contoh: NVM Pixar"
+        placeholder="Contoh: Victor Von Doom"
         :error="accountError ?? undefined"
         :disabled="lookingUp"
         @update:model-value="accountError = null"
