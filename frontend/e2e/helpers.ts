@@ -30,8 +30,7 @@ export async function openInvite(page: Page, path = '/') {
 
 export const confirmButton = (page: Page) =>
   page.getByRole('button', { name: 'Konfirmasi Kehadiran' })
-export const accountField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Nama', exact: true })
+export const accountField = (page: Page) => page.getByRole('textbox', { name: 'Nama', exact: true })
 
 // Hanya nama undangan yang bisa mendaftar. Nama yang belum ada di daftar mana pun dimasukkan ke daftar Regular,
 // supaya test yang tidak menguji daftar undangan tetap ringkas. Nama VIP disiapkan test dengan db.addVip lebih
@@ -176,7 +175,6 @@ export const letterDialog = (page: Page) => page.getByRole('dialog', { name: 'Fu
 export const sizeChartButton = (page: Page) => page.getByRole('button', { name: 'Size chart' })
 export const sizeChartDialog = (page: Page) => page.getByRole('dialog', { name: 'Regular T-Shirt' })
 
+// Bantuan nama akun disembunyikan sejak 10 Des 2026. Dipakai untuk memastikan tombolnya tidak tampil.
 export const usernameHelpButton = (page: Page) =>
   page.getByRole('button', { name: 'Di mana lihat nama akun TikTok?' })
-export const usernameHelpDialog = (page: Page) =>
-  page.getByRole('dialog', { name: 'Cara melihat nama akun TikTok' })

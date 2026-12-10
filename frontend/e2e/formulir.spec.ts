@@ -15,13 +15,11 @@ import {
   sizeChartButton,
   sizeChartDialog,
   usernameHelpButton,
-  usernameHelpDialog,
   submitAccount,
   submitRegistration,
   withShipping,
 } from './helpers'
 import { BASE_URL } from './env'
-import { horizontalOverflow } from './states'
 
 const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN =
@@ -417,7 +415,7 @@ test('Size chart di VIP hanya untuk pendaftar utama, tidak di tamu', async ({ pa
   await expect(sizeChartDialog(page)).toBeVisible()
 })
 
-test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadangan di details, Escape dan Tutup mengembalikan fokus', async ({
+test('langkah 1: helper nama akun tampil, link bantuan nama akun tidak tampil', async ({
   page,
 }) => {
   await openInvite(page)
@@ -425,167 +423,9 @@ test('contoh nama akun TikTok di langkah 1: @username utama, nama profil cadanga
   await expect(accountField(page)).toHaveAccessibleDescription(
     'Input sesuai nama yang tertera di undangan',
   )
-  const button = usernameHelpButton(page)
-  const dialog = usernameHelpDialog(page)
-  await button.click()
-  await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Cara 1: @username'])
-  // Cara 1: dua gambar @username tampil sekaligus, masing-masing dengan caption. Cara 2 masih tertutup.
-  const images = dialog.getByRole('img')
-  await expect(images).toHaveCount(2)
-  await expect(images.nth(0)).toHaveAttribute(
-    'src',
-    '/doomsday/invite/contoh-username-tiktok-hp.webp',
-  )
-  await expect(images.nth(1)).toHaveAttribute('src', '/doomsday/invite/contoh-username-tiktok.webp')
-  await expect(images.nth(0)).toHaveAccessibleName(/@novoidmindspixar di bawah nama NVM Pixar/)
-  await expect(images.nth(1)).toHaveAccessibleName(/tiktok\.com\/@novoidmindspixar/)
-  await expect(dialog.locator('figcaption')).toHaveText([
-    'Tulisan setelah @ di bawah nama profil.',
-    'Atau lihat di link profil tiktok.com/@username.',
-  ])
-  await expect(dialog).toContainText(
-    'Tanda @ boleh ditulis atau tidak. Link profil juga boleh langsung ditempel.',
-  )
-  await expect(dialog).not.toContainText('Kalau cara 1 tidak ketemu, coba cara 2')
-  // Tiap gambar bisa dibuka ukuran penuh di tab baru.
-  const links = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' })
-  await expect(links).toHaveCount(2)
-  await expect(links.first()).toHaveAttribute(
-    'href',
-    '/doomsday/invite/contoh-username-tiktok-hp.webp',
-  )
-  await expect(links.first()).toHaveAttribute('target', '_blank')
-  await expect(links.first()).toHaveAttribute('rel', 'noopener')
-
-  // Cara 2 di <details> tertutup, dibuka lewat keyboard.
-  const backup = dialog.locator('details')
-  const summary = backup.locator('summary')
-  await expect(summary).toHaveText('Tidak ketemu? Coba pakai nama profil')
-  await expect(backup).not.toHaveAttribute('open')
-  const profileText = 'Nama besar di profil. Simbol, emoji, dan spasi boleh tidak ditulis.'
-  await expect(dialog.getByText(profileText)).toBeHidden()
-  // Tinggi layout, bukan boundingBox: dialog masih membesar dari scale 0.96 saat baru dibuka.
-  expect(await summary.evaluate((el: HTMLElement) => el.offsetHeight)).toBeGreaterThanOrEqual(44)
-  await summary.focus()
-  await page.keyboard.press('Enter')
-  await expect(backup).toHaveAttribute('open')
-  await expect(dialog.getByText(profileText)).toBeVisible()
-  await expect(images).toHaveCount(3)
-  const profileImage = images.nth(2)
-  await expect(profileImage).toBeVisible()
-  await expect(profileImage).toHaveAccessibleName(
-    'Contoh profil TikTok, nama tampilan NVM Pixar dilingkari',
-  )
-  await expect(profileImage).toHaveAttribute('src', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
-  await expect(links).toHaveCount(3)
-  await expect(links.nth(2)).toHaveAttribute('href', '/doomsday/invite/contoh-nama-tiktok-hp.webp')
-  await expect(dialog.locator('picture')).toHaveCount(0)
-  // Gambar benar-benar termuat, bukan link putus.
-  for (const img of await images.all()) {
-    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
-  }
-
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
-  await expect(button).toBeFocused()
-
-  // Dua tombol bernama Tutup: X di pojok dan teks di bawah.
-  for (const pick of ['first', 'last'] as const) {
-    await button.click()
-    await dialog.getByRole('button', { name: 'Tutup', exact: true })[pick]().click()
-    await expect(dialog).toBeHidden()
-    await expect(button).toBeFocused()
-  }
+  await expect(usernameHelpButton(page)).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Cara melihat nama akun TikTok' })).toHaveCount(0)
 })
-
-// Gambar Cara 2 dipotong ke baris nama profil: lebar penuh (cover mengikuti lebar), tinggi masih memuat lingkaran
-// merah yang di gambar asli berakhir di sekitar y 72 dari 540 lebar. Tanpa scroll horizontal di HP kecil.
-for (const width of [320, 375]) {
-  test(`gambar Cara 2 di ${width}px: lingkaran nama profil utuh, tanpa scroll horizontal`, async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width, height: 800 })
-    await openInvite(page)
-    await confirmButton(page).click()
-    await usernameHelpButton(page).click()
-    const dialog = usernameHelpDialog(page)
-    await dialog.getByText('Tidak ketemu? Coba pakai nama profil').click()
-    const crop = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' }).nth(2)
-    const img = crop.getByRole('img')
-    await expect(img).toBeVisible()
-    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
-    const box = await crop.evaluate((a: HTMLElement) => {
-      const style = getComputedStyle(a.querySelector('img')!)
-      return {
-        w: a.clientWidth,
-        h: a.clientHeight,
-        fit: style.objectFit,
-        pos: style.objectPosition,
-        overflow: getComputedStyle(a).overflow,
-      }
-    })
-    testInfo.annotations.push({
-      type: 'tinggi gambar Cara 2',
-      description: `${box.h}px di ${width}px`,
-    })
-    expect(box).toMatchObject({ fit: 'cover', pos: '0% 0%', overflow: 'hidden' })
-    expect(box.h).toBeGreaterThanOrEqual(Math.ceil((box.w * 72) / 540))
-    expect(box.h).toBeLessThanOrEqual(Math.ceil((box.w * 110) / 540))
-    // Sama lebar dengan gambar Cara 1.
-    const first = dialog.getByRole('link', { name: 'Buka gambar contoh ukuran penuh' }).first()
-    expect(await first.evaluate((a: HTMLElement) => a.clientWidth)).toBe(box.w)
-    expect(await horizontalOverflow(page)).toBe(0)
-    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
-  })
-}
-
-// Layar pendek: dialog adalah panel, hanya isi tengah yang digulir. Judul, X, dan Tutup tetap di dalam panel dan
-// bisa diklik, bukan menimpa halaman di luar panel.
-for (const { width, height } of [
-  { width: 1280, height: 540 },
-  { width: 375, height: 600 },
-]) {
-  test(`dialog nama akun di ${width}x${height}: tombol Tutup di dalam panel dan bisa diklik setelah digulir`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height })
-    await openInvite(page)
-    await confirmButton(page).click()
-    const button = usernameHelpButton(page)
-    await button.click()
-    const dialog = usernameHelpDialog(page)
-    await expect(dialog).toBeVisible()
-    await dialog.getByText('Tidak ketemu? Coba pakai nama profil').click()
-    // Tunggu animasi buka selesai supaya ukuran yang diukur adalah ukuran akhir.
-    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
-
-    const panel = (await dialog.boundingBox())!
-    expect(panel.y).toBeGreaterThanOrEqual(0)
-    expect(panel.y + panel.height).toBeLessThanOrEqual(height)
-    // Isi lebih tinggi dari panel, jadi yang digulir adalah area isi, bukan dialog atau halaman.
-    const body = dialog.locator('details').locator('xpath=..')
-    expect(
-      await body.evaluate((el) => {
-        el.scrollTop = el.scrollHeight
-        return el.scrollTop > 0
-      }),
-    ).toBe(true)
-
-    const close = dialog.getByRole('button', { name: 'Tutup', exact: true }).last()
-    const x = dialog.getByRole('button', { name: 'Tutup', exact: true }).first()
-    for (const target of [close, x, dialog.getByRole('heading', { level: 2 })]) {
-      const box = (await target.boundingBox())!
-      expect(box.x).toBeGreaterThanOrEqual(panel.x)
-      expect(box.y).toBeGreaterThanOrEqual(panel.y)
-      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5)
-      expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height + 0.5)
-    }
-    await close.click()
-    await expect(dialog).toBeHidden()
-    await expect(button).toBeFocused()
-  })
-}
 
 // Size chart memakai pola panel yang sama: judul, X, dan Tutup tetap di dalam panel di layar pendek, hanya isi
 // tengah (tabel dan catatan) yang digulir.

@@ -1,3 +1,4 @@
+<!-- Tidak dipakai sejak 10 Des 2026, disimpan kalau bantuan nama akun dibutuhkan lagi. -->
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 

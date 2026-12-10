@@ -13,7 +13,6 @@ import InviteField from '@/components/invite/InviteField.vue'
 import LockedAccount from '@/components/invite/LockedAccount.vue'
 import PillButton from '@/components/invite/PillButton.vue'
 import SizeChart from '@/components/invite/SizeChart.vue'
-import UsernameHelp from '@/components/invite/UsernameHelp.vue'
 import { formatDeadlineWIB } from '@/lib/datetime'
 import {
   cleanAccount,
@@ -354,7 +353,6 @@ function onSubmit() {
           :disabled="checking"
           @update:model-value="onAccountInput"
         />
-        <UsernameHelp />
         <!-- Nama akun sudah terdaftar: pemiliknya bisa membuka kartunya lagi, misalnya dari HP lain. -->
         <button
           v-if="taken"

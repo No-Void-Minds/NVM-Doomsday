@@ -20,8 +20,6 @@ import {
   registerViaApi,
   sizeChartButton,
   sizeChartDialog,
-  usernameHelpButton,
-  usernameHelpDialog,
   submitAccount,
   withShipping,
 } from './helpers'
@@ -100,21 +98,6 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await fillPerson(primaryGroup(page), withShipping(person('Vina')))
     await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
     await expect(page.getByText(/Ada \d+ isian yang perlu dicek\./)).toBeVisible()
-  },
-  // Contoh nama akun TikTok di 320px: gambar selebar dialog, isi digulir di dalam dialog.
-  'username-tiktok': async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await openInvite(page)
-    await page.getByRole('button', { name: 'Konfirmasi Kehadiran' }).click()
-    await usernameHelpButton(page).click()
-    const dialog = usernameHelpDialog(page)
-    // Saat tertutup hanya 2 gambar @username di Cara 1. Cara 2 dibuka lewat keyboard supaya axe dan cek ukuran
-    // ikut memeriksa crop nama profil di dalamnya.
-    await expect(dialog.getByRole('img')).toHaveCount(2)
-    await dialog.locator('summary').focus()
-    await page.keyboard.press('Enter')
-    await expect(dialog.getByRole('img')).toHaveCount(3)
-    await expect(dialog.getByRole('img').nth(2)).toBeVisible()
   },
   // Tabel size di 320px: harus muat, atau hanya tabelnya yang bergeser.
   'size-chart': async ({ page }) => {
