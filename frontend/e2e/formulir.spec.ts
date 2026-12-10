@@ -121,7 +121,7 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
   await expect(page.getByText(`${VIP_NOTE} Kamu boleh membawa sampai 3 tamu.`)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Tamu (0 dari 3)' })).toBeVisible()
   await expect(
-    page.getByText('Kamu boleh membawa sampai 3 tamu. Tamu cukup mengisi nama lengkap.'),
+    page.getByText('Kamu boleh membawa sampai 3 tamu. Tamu cukup mengisi nama lengkap dan size.'),
   ).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Alamat Pengiriman' })).toHaveCount(0)
 
@@ -129,9 +129,15 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
   for (let n = 1; n <= 3; n++) {
     await add.click()
     await expect(guestGroup(page, n).getByRole('textbox', { name: 'Nama Lengkap' })).toBeFocused()
-    // Tamu cukup nama lengkap: tanpa E-mail, Nama Akun, dan size.
+    // Tamu cukup nama lengkap dan size: tanpa E-mail dan Nama Akun, size sama dengan pendaftar.
     await expect(guestGroup(page, n).getByRole('textbox')).toHaveCount(1)
-    await expect(guestGroup(page, n).getByRole('radio')).toHaveCount(0)
+    await expect(guestGroup(page, n).getByRole('radio')).toHaveCount(5)
+    await expect(guestGroup(page, n).getByRole('radio', { name: 'XXL', exact: true })).toHaveCount(
+      1,
+    )
+    await expect(
+      guestGroup(page, n).getByRole('group', { name: 'Size Badan', exact: true }),
+    ).toBeVisible()
   }
   // Tombol tambah hilang saat sudah maksimal.
   await expect(add).toHaveCount(0)
@@ -146,10 +152,19 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
   await fillPerson(primaryGroup(page), person('Vina'))
   await fillPerson(guestGroup(page, 1), person('Tono', 'tono_nvm'))
   await submitRegistration(page)
+  // Size pendaftar dan tamu sama-sama wajib. Fokus ke yang pertama salah.
   await expect(primaryGroup(page).getByRole('radio', { name: 'S', exact: true })).toBeFocused()
-  await expect(page.getByText(MSG_SIZE)).toBeVisible()
+  await expect(primaryGroup(page).getByText(MSG_SIZE)).toBeVisible()
+  await expect(guestGroup(page, 1).getByText(MSG_SIZE)).toBeVisible()
 
   await fillPerson(primaryGroup(page), withShipping({ ...person('Vina'), size: 'XXL' }))
+  await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
+  await expect(guestGroup(page, 1).getByRole('radio', { name: 'S', exact: true })).toBeFocused()
+  await expect(
+    guestGroup(page, 1).getByRole('group', { name: 'Size Badan' }),
+  ).toHaveAccessibleDescription(MSG_SIZE)
+
+  await fillPerson(guestGroup(page, 1), { ...person('Tono'), size: 'L' })
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
   await expect(cardHeading(page)).toBeFocused()
   const code = await cardCode(page)
@@ -161,7 +176,7 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
       `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
        WHERE r.code = $1 AND r.type = 'vip' AND r.invited_account_id IS NOT NULL
        AND ((a.position = 0 AND a.size = 'XXL')
-         OR (a.position = 1 AND a.size IS NULL AND a.email IS NULL AND a.account_name IS NULL))`,
+         OR (a.position = 1 AND a.size = 'L' AND a.email IS NULL AND a.account_name IS NULL))`,
       [code],
     ),
   ).toBe(2)
@@ -207,7 +222,7 @@ test('nama VIP dinonaktifkan admin di tengah jalan: kembali ke langkah 1 dengan 
   await submitAccount(page, 'vipku')
   await addGuestButton(page).click()
   await fillPerson(primaryGroup(page), withShipping(person('Vina')))
-  await fillPerson(guestGroup(page, 1), person('Tono'))
+  await fillPerson(guestGroup(page, 1), withShipping(person('Tono')))
 
   await db.setInviteActive('vipku', false)
   await submitRegistration(page)
@@ -400,19 +415,22 @@ test('Size chart di Regular: dialog berisi 5 ukuran, Escape dan Tutup mengembali
   }
 })
 
-test('Size chart di VIP hanya untuk pendaftar utama, tidak di tamu', async ({ page, db }) => {
+test('Size chart di VIP ada untuk pendaftar utama dan tiap tamu', async ({ page, db }) => {
   await db.addVip('vipku')
   await openInvite(page)
   await submitAccount(page, 'vipku')
   await addGuestButton(page).click()
   await addGuestButton(page).click()
-  await expect(sizeChartButton(page)).toHaveCount(1)
-  await expect(primaryGroup(page).getByRole('button', { name: 'Size chart' })).toBeVisible()
-  for (const n of [1, 2]) {
-    await expect(guestGroup(page, n).getByRole('button', { name: 'Size chart' })).toHaveCount(0)
+  await expect(sizeChartButton(page)).toHaveCount(3)
+  for (const group of [primaryGroup(page), guestGroup(page, 1), guestGroup(page, 2)]) {
+    await expect(group.getByRole('button', { name: 'Size chart' })).toBeVisible()
   }
-  await primaryGroup(page).getByRole('button', { name: 'Size chart' }).click()
+  const opener = guestGroup(page, 2).getByRole('button', { name: 'Size chart' })
+  await opener.click()
   await expect(sizeChartDialog(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sizeChartDialog(page)).toBeHidden()
+  await expect(opener).toBeFocused()
 })
 
 test('langkah 1: helper nama akun tampil, link bantuan nama akun tidak tampil', async ({

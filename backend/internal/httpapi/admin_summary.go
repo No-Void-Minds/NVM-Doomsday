@@ -13,7 +13,7 @@ type summaryResponse struct {
 	RegularRegistrations   int64 `json:"regular_registrations"`
 	VipRegistrations       int64 `json:"vip_registrations"`
 	CancelledRegistrations int64 `json:"cancelled_registrations"`
-	// Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise. Semua size selalu
+	// Size badan peserta terkonfirmasi (pendaftar utama dan tamu), untuk menyiapkan merchandise. Semua size selalu
 	// dikirim, termasuk yang 0, supaya tabel di halaman admin tidak berubah bentuk.
 	Sizes map[string]int64 `json:"sizes"`
 	// Peserta terkonfirmasi per batch undangan, urut batch dibuat.

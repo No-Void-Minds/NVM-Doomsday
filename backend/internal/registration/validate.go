@@ -108,7 +108,8 @@ func Validate(req Request) (Input, []FieldError) {
 		}
 
 		in.Attendees = append(in.Attendees, Attendee{
-			FullName: name, Email: email, AccountName: account, Size: checkSize(a, i == 0, prefix, add),
+			// Registrasi baru: tamu ikut wajib size, sama dengan pendaftar utama.
+			FullName: name, Email: email, AccountName: account, Size: checkSize(a, true, prefix, add),
 		})
 	}
 
@@ -123,13 +124,10 @@ var Sizes = []string{"S", "M", "L", "XL", "XXL"}
 
 const msgSize = "Pilih size badan."
 
-// checkSize: size wajib untuk pendaftar utama (sample dibagikan saat tukar tiket). Tamu tidak mengisinya, jadi
-// kiriman tamu yang membawanya pasti bukan dari formulir.
-func checkSize(a AttendeeRequest, primary bool, prefix string, add func(string, string)) string {
-	if !primary {
-		if a.Size != "" {
-			add(prefix+".size", "Size hanya diisi pendaftar utama.")
-		}
+// checkSize: size harus salah satu Sizes (appreciation product dibagikan saat ticket exchange). required false
+// hanya untuk tamu lewat CLI: tamu dari registrasi lama tidak punya size, jadi boleh tetap kosong.
+func checkSize(a AttendeeRequest, required bool, prefix string, add func(string, string)) string {
+	if a.Size == "" && !required {
 		return ""
 	}
 	if !slices.Contains(Sizes, a.Size) {
@@ -173,7 +171,7 @@ func emailProblem(email string) string {
 }
 
 // ValidateAttendee memakai aturan yang sama dengan formulir, untuk jalur lain seperti CLI admin.
-// primary menentukan apakah size wajib (pendaftar utama) atau dilarang (tamu).
+// primary menentukan apakah size wajib (pendaftar utama) atau boleh kosong (tamu, termasuk tamu lama tanpa size).
 func ValidateAttendee(a AttendeeRequest, primary bool) (Attendee, []FieldError) {
 	var errs []FieldError
 	add := func(field, msg string) {

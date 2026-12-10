@@ -74,8 +74,11 @@ func setupCLI(t *testing.T) cliEnv {
 func (e cliEnv) register(t *testing.T, people ...registration.AttendeeRequest) registration.Result {
 	t.Helper()
 	e.invite(t, people[0].AccountName, "regular")
-	if people[0].Size == "" {
-		people[0].Size = "M"
+	// Size wajib untuk pendaftar utama dan, sejak migrasi 0019, untuk tamu.
+	for i := range people {
+		if people[i].Size == "" {
+			people[i].Size = "M"
+		}
 	}
 	in, errs := registration.Validate(registration.Request{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()})
 	if len(errs) > 0 {
@@ -460,7 +463,7 @@ func TestCLI_RenameSize(t *testing.T) {
 		msg  string
 	}{
 		{[]string{res.Code, "0", "--size", "XXXL"}, "Pilih size badan."},
-		{[]string{res.Code, "1", "--size", "M"}, "Size hanya diisi pendaftar utama."},
+		{[]string{res.Code, "1", "--size", "XXXL"}, "Pilih size badan."},
 	}
 	for _, c := range bad {
 		_, err := runCLI(t, append([]string{"rename"}, c.args...)...)

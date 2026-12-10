@@ -185,11 +185,13 @@ func p(name, account string) person {
 	return person{FullName: name, Email: name + "@email.com", AccountName: account}
 }
 
-// newReg melengkapi size pendaftar utama kalau kosong, karena wajib sejak Sprint 13.
-// Test yang menguji size kosong menyusun regBody sendiri.
+// newReg melengkapi size yang kosong: wajib untuk pendaftar utama sejak Sprint 13, dan untuk tamu sejak migrasi
+// 0019. Test yang menguji size kosong menyusun regBody sendiri.
 func newReg(people ...person) regBody {
-	if len(people) > 0 && people[0].Size == "" {
-		people[0].Size = "M"
+	for i := range people {
+		if people[i].Size == "" {
+			people[i].Size = "M"
+		}
 	}
 	return regBody{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()}
 }

@@ -9,11 +9,12 @@ FROM registrations r
 LEFT JOIN attendees a ON a.registration_id = r.id;
 
 -- name: CountSizes :many
--- Jumlah size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise.
+-- Jumlah size badan peserta terkonfirmasi (pendaftar utama dan tamu), untuk menyiapkan merchandise. Tamu dari
+-- registrasi sebelum migrasi 0019 tidak punya size dan tidak dihitung.
 SELECT a.size::text AS size, count(*) AS total
 FROM attendees a
 JOIN registrations r ON r.id = a.registration_id
-WHERE a.role = 'primary' AND a.size IS NOT NULL AND r.status = 'confirmed'
+WHERE a.size IS NOT NULL AND r.status = 'confirmed'
 GROUP BY a.size;
 
 -- name: ListExportRows :many

@@ -80,7 +80,7 @@ export async function fillPerson(scope: Locator, p: Person) {
   }
 }
 
-// Pendaftar utama dengan size yang sah, untuk test yang tidak menguji kolom itu.
+// Pendaftar utama atau tamu dengan size yang sah, untuk test yang tidak menguji kolom itu.
 export function withShipping(p: Person): Person {
   return { size: 'M', ...p }
 }
@@ -116,7 +116,8 @@ export async function registerViaApi(request: APIRequestContext, people: Person[
         full_name: p.name,
         email: p.email,
         account_name: p.account ?? p.name,
-        ...(i === 0 ? { size: p.size ?? 'M' } : {}),
+        // Size wajib untuk pendaftar utama dan tamu (migrasi 0019).
+        size: p.size ?? 'M',
       })),
       consent: true,
       idempotency_key: randomUUID(),

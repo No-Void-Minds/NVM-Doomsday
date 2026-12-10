@@ -50,7 +50,7 @@ type Row struct {
 	PrimaryName string
 	FullName    string
 	Email       string
-	// Kosong untuk tamu, karena size hanya diisi pendaftar utama.
+	// Kosong untuk tamu dari registrasi sebelum tamu wajib memilih size (migrasi 0019).
 	Size         string
 	AccountName  string
 	RegisteredAt time.Time

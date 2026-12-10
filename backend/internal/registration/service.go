@@ -240,7 +240,7 @@ func uniqueCode(ctx context.Context, q *sqlc.Queries) (string, error) {
 	return "", fmt.Errorf("gagal membuat kode unik setelah %d percobaan", maxCodeAttempts)
 }
 
-// Size NULL untuk tamu, bukan string kosong, supaya CHECK attendees_primary_size berlaku.
+// Size kosong disimpan NULL, bukan string kosong (tamu lama dan tamu yang diubah lewat CLI tanpa size).
 func sizeParam(s string) sqlc.NullClothingSize {
 	return sqlc.NullClothingSize{ClothingSize: sqlc.ClothingSize(s), Valid: s != ""}
 }

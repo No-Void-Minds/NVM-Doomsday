@@ -96,7 +96,7 @@ type InsertAttendeeParams struct {
 	Size           NullClothingSize
 }
 
-// size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_size). Email dan nama akun
+// size wajib untuk pendaftar utama (CHECK attendees_primary_size), NULL untuk tamu lama. Email dan nama akun
 // tamu NULL sejak migrasi 0014.
 func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) error {
 	_, err := q.db.Exec(ctx, insertAttendee,

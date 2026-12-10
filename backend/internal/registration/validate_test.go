@@ -74,7 +74,7 @@ func TestValidate_HasilDibersihkan(t *testing.T) {
 	req := validRequest()
 	req.Attendees = []AttendeeRequest{
 		{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: " @Budi ", Size: "L"},
-		{FullName: "Sari", Email: "sari@email.com", AccountName: "sari"},
+		{FullName: "Sari", Email: "sari@email.com", AccountName: "sari", Size: "S"},
 	}
 	in, errs := Validate(req)
 	if len(errs) > 0 {
@@ -83,6 +83,10 @@ func TestValidate_HasilDibersihkan(t *testing.T) {
 	want := Attendee{FullName: "Budi Santoso", Email: "budi@email.com", AccountName: "@Budi", Size: "L"}
 	if in.Attendees[0] != want {
 		t.Errorf("attendees[0] = %+v, mau %+v", in.Attendees[0], want)
+	}
+	// Tamu: email dan nama akun dibuang, size disimpan.
+	if in.Attendees[1] != (Attendee{FullName: "Sari", Size: "S"}) {
+		t.Errorf("attendees[1] = %+v", in.Attendees[1])
 	}
 	if in.IdempotencyKey != uuid.MustParse(validKey) {
 		t.Errorf("idempotency key = %s", in.IdempotencyKey)
@@ -123,14 +127,13 @@ func TestValidate_JumlahPeserta(t *testing.T) {
 		t.Errorf("tanpa peserta: %q", got)
 	}
 
-	person := AttendeeRequest{FullName: "A", Email: "a@email.com", AccountName: "a"}
+	person := AttendeeRequest{FullName: "A", Email: "a@email.com", AccountName: "a", Size: "M"}
 	req.Attendees = make([]AttendeeRequest, 4)
 	for i := range req.Attendees {
 		p := person
 		p.Email = string(rune('a'+i)) + "@email.com"
 		req.Attendees[i] = p
 	}
-	req.Attendees[0].Size = "XL"
 	if _, errs := Validate(req); len(errs) > 0 {
 		t.Errorf("pendaftar dan 3 tamu ditolak: %v", errs)
 	}
@@ -220,12 +223,17 @@ func TestValidateAttendee(t *testing.T) {
 	}
 }
 
-func TestValidateAttendee_SizeHanyaPendaftarUtama(t *testing.T) {
+// CLI rename: tamu boleh diberi size (harus dari daftar) atau dibiarkan kosong seperti tamu lama.
+func TestValidateAttendee_SizeTamuBolehKosong(t *testing.T) {
 	guest := AttendeeRequest{FullName: "Sari", Email: "sari@email.com", AccountName: "sari", Size: "M"}
-	_, errs := ValidateAttendee(guest, false)
-	got := errorMap(errs)
-	if got[".size"] != "Size hanya diisi pendaftar utama." {
-		t.Errorf("tamu dengan size: %v", got)
+	if out, errs := ValidateAttendee(guest, false); len(errs) > 0 || out.Size != "M" {
+		t.Errorf("tamu dengan size: %+v %v", out, errs)
+	}
+	if _, errs := ValidateAttendee(AttendeeRequest{FullName: "Sari", Size: "XXXL"}, false); errorMap(errs)[".size"] != "Pilih size badan." {
+		t.Errorf("tamu size XXXL: %v", errs)
+	}
+	if out, errs := ValidateAttendee(AttendeeRequest{FullName: "Sari"}, false); len(errs) > 0 || out.Size != "" {
+		t.Errorf("tamu tanpa size: %+v %v", out, errs)
 	}
 	out, errs := ValidateAttendee(guest, true)
 	if len(errs) > 0 || out.Size != "M" {

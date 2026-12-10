@@ -3,7 +3,6 @@ import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 
 
 import { api } from '@/api/client'
 import {
-  SIZES,
   type AttendeeInput,
   type EventInfo,
   type RegistrationResult,
@@ -12,7 +11,7 @@ import {
 import InviteField from '@/components/invite/InviteField.vue'
 import LockedAccount from '@/components/invite/LockedAccount.vue'
 import PillButton from '@/components/invite/PillButton.vue'
-import SizeChart from '@/components/invite/SizeChart.vue'
+import SizePicker from '@/components/invite/SizePicker.vue'
 import { formatDeadlineWIB } from '@/lib/datetime'
 import {
   cleanAccount,
@@ -53,16 +52,16 @@ interface PersonDraft {
   full_name: string
   email: string
   account_name: string
+  // Size untuk appreciation product. Wajib untuk pendaftar utama dan tamu.
+  size: string
 }
 
 let nextKey = 0
 function emptyPerson(): PersonDraft {
-  return { key: nextKey++, full_name: '', email: '', account_name: '' }
+  return { key: nextKey++, full_name: '', email: '', account_name: '', size: '' }
 }
 
 const titleId = useId()
-const sizeErrorId = useId()
-const sizeHintId = useId()
 
 // Langkah pertama: nama akun. Hasil cek hanya menentukan tampilan formulir, karena server memutuskan
 // ulang VIP atau Regular saat formulir dikirim.
@@ -81,8 +80,6 @@ const lookingUp = ref(false)
 const lookupField = useTemplateRef<InstanceType<typeof InviteField>>('lookupField')
 
 const primary = reactive(emptyPerson())
-// Size hanya milik pendaftar utama, untuk appreciation product yang dibagikan saat tukar tiket.
-const size = ref('')
 // Batas konfirmasi batch nama ini, dari cek nama akun. Ditampilkan di atas Data Kamu.
 const deadline = ref<string | null>(null)
 const guests = ref<PersonDraft[]>([])
@@ -256,7 +253,6 @@ function register(path: string, el: unknown) {
 }
 
 const consentInput = useTemplateRef<HTMLInputElement>('consentInput')
-const firstSize = useTemplateRef<HTMLInputElement[]>('sizeInput')
 
 const errorCount = computed(() => Object.keys(errors.value).length)
 
@@ -265,14 +261,15 @@ async function focusFirstError() {
   const order = [
     ...personFields.map((f) => `attendees[0].${f.name}`),
     'attendees[0].size',
-    ...guests.value.flatMap((_, i) => guestFields.map((f) => `attendees[${i + 1}].${f.name}`)),
+    ...guests.value.flatMap((_, i) => [
+      ...guestFields.map((f) => `attendees[${i + 1}].${f.name}`),
+      `attendees[${i + 1}].size`,
+    ]),
     'consent',
   ]
   const first = order.find((path) => path in errors.value)
   if (first === 'consent') {
     consentInput.value?.focus()
-  } else if (first === 'attendees[0].size') {
-    firstSize.value?.[0]?.focus()
   } else if (first) {
     focusables.get(first)?.focus()
   }
@@ -302,8 +299,9 @@ watch(
 )
 
 function onSubmit() {
-  const attendees: AttendeeInput[] = people.value.map(({ full_name, email, account_name }, i) =>
-    i === 0 ? { full_name, email, account_name, size: size.value } : { full_name },
+  const attendees: AttendeeInput[] = people.value.map(
+    ({ full_name, email, account_name, size }, i) =>
+      i === 0 ? { full_name, email, account_name, size } : { full_name, size },
   )
   errors.value = validateRegistration({ attendees, consent: consent.value })
 
@@ -436,48 +434,13 @@ function onSubmit() {
             required
             @update:model-value="clearError(`attendees[0].${f.name}`)"
           />
-          <!-- Radio bawaan browser, supaya tombol panah langsung berpindah pilihan tanpa kode tambahan. -->
-          <fieldset
-            class="min-w-0"
-            :aria-describedby="
-              [sizeHintId, errors['attendees[0].size'] && sizeErrorId].filter(Boolean).join(' ')
-            "
-          >
-            <!-- Legend dan tombol Size chart berdampingan lewat float. Tombol di luar legend supaya tidak ikut
-                 menjadi nama grup radio, dan baris radio mulai di bawah keduanya (clear) supaya area ketuknya
-                 tidak bertumpuk. Hanya pendaftar utama yang memilih size. -->
-            <legend class="float-left flex min-h-11 items-center text-sm font-medium">
-              <span>Size Badan<span aria-hidden="true">*</span></span>
-            </legend>
-            <div class="float-right">
-              <SizeChart />
-            </div>
-            <p :id="sizeHintId" class="clear-both pb-2 text-[13px] text-invite-hint">
-              Untuk appreciation product yang akan kamu dapatkan saat ticket exchange.
-            </p>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <label
-                v-for="s in SIZES"
-                :key="s"
-                class="relative flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-full border px-4 transition-colors has-checked:bg-fg has-checked:text-void has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-fg"
-                :class="errors['attendees[0].size'] ? 'border-error' : 'border-fg/70'"
-              >
-                <input
-                  ref="sizeInput"
-                  v-model="size"
-                  type="radio"
-                  name="size"
-                  :value="s"
-                  class="sr-only"
-                  @change="clearError('attendees[0].size')"
-                />
-                {{ s }}
-              </label>
-            </div>
-            <p v-if="errors['attendees[0].size']" :id="sizeErrorId" class="mt-3 text-sm text-error">
-              {{ errors['attendees[0].size'] }}
-            </p>
-          </fieldset>
+          <SizePicker
+            :ref="(el) => register('attendees[0].size', el)"
+            v-model="primary.size"
+            hint="Untuk appreciation product yang akan kamu dapatkan saat ticket exchange."
+            :error="errors['attendees[0].size']"
+            @update:model-value="clearError('attendees[0].size')"
+          />
         </fieldset>
 
         <section v-if="type === 'vip'" class="flex flex-col gap-4" aria-labelledby="guests-title">
@@ -485,7 +448,7 @@ function onSubmit() {
             Tamu ({{ guests.length }} dari {{ maxGuests }})
           </h3>
           <p class="text-[13px] text-invite-hint">
-            {{ guestLimit }} Tamu cukup mengisi nama lengkap.
+            {{ guestLimit }} Tamu cukup mengisi nama lengkap dan size.
           </p>
           <p v-if="errors.attendees" class="text-sm text-error">{{ errors.attendees }}</p>
 
@@ -518,6 +481,12 @@ function onSubmit() {
               :error="errors[`attendees[${gi + 1}].${f.name}`]"
               required
               @update:model-value="clearError(`attendees[${gi + 1}].${f.name}`)"
+            />
+            <SizePicker
+              :ref="(el) => register(`attendees[${gi + 1}].size`, el)"
+              v-model="guest.size"
+              :error="errors[`attendees[${gi + 1}].size`]"
+              @update:model-value="clearError(`attendees[${gi + 1}].size`)"
             />
           </fieldset>
 

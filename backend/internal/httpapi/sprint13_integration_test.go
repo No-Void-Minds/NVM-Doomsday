@@ -41,13 +41,23 @@ func TestSize_WajibUntukPendaftarUtama(t *testing.T) {
 	}
 }
 
-func TestSize_TamuDitolak(t *testing.T) {
+// Tamu registrasi baru wajib size dari daftar yang sama dengan pendaftar utama.
+func TestSize_TamuWajib(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipku")
-	guest := person{FullName: "Sari", Email: "sari@email.com", AccountName: "sari", Size: "L"}
-	e := expectError(t, a.register(newReg(p("vina", "vipku"), guest)), http.StatusUnprocessableEntity, CodeValidation)
-	if fieldMessage(e, "attendees[1].size") != "Size hanya diisi pendaftar utama." {
-		t.Errorf("fields = %+v", e.Error.Fields)
+	for _, size := range []string{"", "XXXL", "m"} {
+		body := regBody{
+			Attendees:      []person{{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "M"}, {FullName: "Sari", Size: size}},
+			Consent:        true,
+			IdempotencyKey: uuid.NewString(),
+		}
+		e := expectError(t, a.register(body), http.StatusUnprocessableEntity, CodeValidation)
+		if fieldMessage(e, "attendees[1].size") != "Pilih size badan." {
+			t.Errorf("size %q: fields = %+v", size, e.Error.Fields)
+		}
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations`); n != 0 {
+		t.Errorf("%d registrasi tersimpan", n)
 	}
 }
 
@@ -58,7 +68,7 @@ func TestSize_TersimpanTanpaAlamat(t *testing.T) {
 	a.addVip("vipku")
 	a.ensureTestBatch()
 	body := `{"attendees":[{"full_name":"Vina","email":"vina@email.com","account_name":"vipku","address":"Jl. Lama No. 1, Jakarta","size":"XL"},` +
-		`{"full_name":"sari","email":"sari@email.com","account_name":"sari"}],"consent":true,"idempotency_key":"` + uuid.NewString() + `"}`
+		`{"full_name":"sari","email":"sari@email.com","account_name":"sari","size":"S"}],"consent":true,"idempotency_key":"` + uuid.NewString() + `"}`
 	w := a.send(http.MethodPost, "/api/registrations", body)
 	if w.Code != http.StatusCreated || decode[regResult](t, w).Type != "vip" {
 		t.Fatalf("daftar = %d %s", w.Code, w.Body)
@@ -66,8 +76,8 @@ func TestSize_TersimpanTanpaAlamat(t *testing.T) {
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 0 AND size = 'XL'`); n != 1 {
 		t.Error("size pendaftar utama tidak tersimpan")
 	}
-	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 1 AND size IS NULL`); n != 1 {
-		t.Error("tamu menyimpan size")
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 1 AND size = 'S'`); n != 1 {
+		t.Error("size tamu tidak tersimpan")
 	}
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'attendees' AND column_name = 'address'`); n != 0 {
 		t.Error("kolom attendees.address masih ada")
@@ -96,8 +106,9 @@ func TestSize_CheckDatabase(t *testing.T) {
 		return ""
 	}
 
-	if err := insert("guest", 1, "M"); constraint(err) != "attendees_primary_size" {
-		t.Errorf("tamu dengan size: %v", err)
+	// Sejak 0019 tamu boleh punya size, dan tamu lama tanpa size tetap valid.
+	if err := insert("guest", 1, "M"); err != nil {
+		t.Errorf("tamu dengan size ditolak: %v", err)
 	}
 	if err := insert("guest", 2, nil); err != nil {
 		t.Errorf("tamu tanpa size ditolak: %v", err)
@@ -120,8 +131,8 @@ func TestRingkasan_JumlahSize(t *testing.T) {
 	}
 	reg("andi", "M")
 	reg("budi", "M")
-	// Rombongan VIP 2 orang: hanya size pendaftar utamanya yang dihitung.
-	a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XXL"}, p("tamu", "tamu"))
+	// Rombongan VIP 2 orang: size tamu ikut dihitung sejak migrasi 0019.
+	a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XXL"}, person{FullName: "tamu", Size: "L"})
 	batal := reg("citra", "S")
 	a.cancel(batal.Code)
 
@@ -129,7 +140,7 @@ func TestRingkasan_JumlahSize(t *testing.T) {
 	s := decode[struct {
 		Sizes map[string]int64 `json:"sizes"`
 	}](t, a.send(http.MethodGet, "/api/admin/summary", nil))
-	want := map[string]int64{"S": 0, "M": 2, "L": 0, "XL": 0, "XXL": 1}
+	want := map[string]int64{"S": 0, "M": 2, "L": 1, "XL": 0, "XXL": 1}
 	if len(s.Sizes) != len(want) {
 		t.Errorf("size = %v", s.Sizes)
 	}
@@ -144,7 +155,7 @@ func TestEkspor_SizeDanTipeTanpaAlamat(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipku")
 	a.mustRegister(person{FullName: "Andi", Email: "andi@email.com", AccountName: "andi", Size: "S"})
-	a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XL"}, p("sari", "sari"))
+	a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XL"}, person{FullName: "sari", Size: "S"})
 	a.login()
 	w := a.send(http.MethodGet, "/api/admin/export?format=csv", nil)
 	records, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(w.Body.Bytes(), []byte{0xEF, 0xBB, 0xBF}))).ReadAll()
@@ -158,7 +169,7 @@ func TestEkspor_SizeDanTipeTanpaAlamat(t *testing.T) {
 	want := []line{
 		{"Regular", "Andi", "S"},
 		{"VIP", "Vina", "XL"},
-		{"VIP", "sari", ""},
+		{"VIP", "sari", "S"},
 	}
 	for i, wl := range want {
 		r := records[i+1]
@@ -191,5 +202,56 @@ func TestEvent_ExchangeUntil(t *testing.T) {
 	ev = decode[map[string]any](t, a.send(http.MethodGet, "/api/event", nil))
 	if ev["exchange_until"] != "2026-12-16T13:00:00Z" {
 		t.Errorf("exchange_until = %v", ev["exchange_until"])
+	}
+}
+
+// Tamu dari registrasi sebelum migrasi 0019 tidak punya size. Datanya tetap bisa di-lookup, diekspor (size
+// kosong), dan dihitung di rekap, berdampingan dengan tamu baru yang size-nya tersimpan.
+func TestSize_TamuLamaTanpaSizeTetapJalan(t *testing.T) {
+	a := newAPI(t)
+	a.addVip("vipbaru", "viplama")
+	baru := a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipbaru", Size: "XL"}, person{FullName: "Sari", Size: "L"})
+	lama := a.mustRegister(person{FullName: "Lina", Email: "lina@email.com", AccountName: "viplama", Size: "S"}, person{FullName: "Tono", Size: "M"})
+	// Meniru data lama: tamu tanpa size. Diizinkan CHECK sejak 0019.
+	a.env.Exec(t, `UPDATE attendees SET size = NULL WHERE role = 'guest' AND registration_id =
+		(SELECT id FROM registrations WHERE code = $1)`, lama.Code)
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
+		WHERE r.code = $1 AND a.role = 'guest' AND a.size = 'L'`, baru.Code); n != 1 {
+		t.Error("size tamu baru tidak tersimpan")
+	}
+
+	w := a.lookup("viplama", "lina@email.com")
+	if w.Code != http.StatusOK || decode[regResult](t, w).Code != lama.Code {
+		t.Fatalf("lookup registrasi lama = %d %s", w.Code, w.Body)
+	}
+
+	a.login()
+	w = a.send(http.MethodGet, "/api/admin/export?format=csv", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("ekspor = %d %s", w.Code, w.Body)
+	}
+	records, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(w.Body.Bytes(), []byte{0xEF, 0xBB, 0xBF}))).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sizes := map[string]string{}
+	for _, r := range records[1:] {
+		sizes[r[5]] = r[7]
+	}
+	want := map[string]string{"Vina": "XL", "Sari": "L", "Lina": "S", "Tono": ""}
+	for name, size := range want {
+		if got, ok := sizes[name]; !ok || got != size {
+			t.Errorf("ekspor %s size = %q (ada %v), mau %q; baris %v", name, got, ok, size, records)
+		}
+	}
+	if w := a.send(http.MethodGet, "/api/admin/export?format=xlsx", nil); w.Code != http.StatusOK {
+		t.Errorf("ekspor xlsx = %d", w.Code)
+	}
+
+	s := decode[struct {
+		Sizes map[string]int64 `json:"sizes"`
+	}](t, a.send(http.MethodGet, "/api/admin/summary", nil))
+	if s.Sizes["S"] != 1 || s.Sizes["M"] != 0 || s.Sizes["L"] != 1 || s.Sizes["XL"] != 1 {
+		t.Errorf("rekap size = %v", s.Sizes)
 	}
 }

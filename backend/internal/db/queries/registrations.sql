@@ -17,7 +17,7 @@ VALUES (@code, @type, 'confirmed', @idempotency_key, @invited_account_id, @batch
 RETURNING *;
 
 -- name: InsertAttendee :exec
--- size hanya untuk pendaftar utama, NULL untuk tamu (CHECK attendees_primary_size). Email dan nama akun
+-- size wajib untuk pendaftar utama (CHECK attendees_primary_size), NULL untuk tamu lama. Email dan nama akun
 -- tamu NULL sejak migrasi 0014.
 INSERT INTO attendees (registration_id, role, position, full_name, email, account_name, size)
 VALUES (@registration_id, @role, @position, @full_name, @email, @account_name, sqlc.narg(size));

@@ -83,10 +83,11 @@ test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({
   // Enter di kolom isian mengirim formulir: validasi di browser menahan dan memindah fokus ke kolom salah pertama.
   await expect(guestName).toBeFocused()
   await page.keyboard.type('Tono')
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('tono@email.com')
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('tono_nvm')
+  // Size tamu dipilih lewat keyboard, sama seperti pendaftar utama.
+  const guestSizeS = guestGroup(page, 1).getByRole('radio', { name: 'S', exact: true })
+  await tabTo(page, guestSizeS)
+  await page.keyboard.press('Space')
+  await expect(guestSizeS).toBeChecked()
 
   // Tamu kedua ditambah lalu dihapus: fokus kembali ke tombol tambah tamu.
   await tabTo(page, add)

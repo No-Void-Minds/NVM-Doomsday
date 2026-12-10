@@ -16,19 +16,12 @@ export function cleanAttendee(a: AttendeeInput): AttendeeInput {
   // Tamu tidak punya email dan nama akun, jadi keduanya tidak ikut terkirim.
   if (a.email !== undefined) out.email = a.email.trim().toLowerCase()
   if (a.account_name !== undefined) out.account_name = a.account_name.trim()
-  // Tamu tidak punya kolom size, jadi tidak ikut terkirim sama sekali.
   if (a.size !== undefined) out.size = a.size
   return out
 }
 
-// Sama dengan checkSize di backend: wajib untuk pendaftar utama, dilarang untuk tamu.
-function sizeProblems(a: AttendeeInput, primary: boolean, prefix: string, errors: FieldErrors) {
-  if (!primary) {
-    if (a.size !== undefined && a.size !== '') {
-      errors[`${prefix}.size`] = 'Size hanya diisi pendaftar utama.'
-    }
-    return
-  }
+// Sama dengan checkSize di backend: wajib untuk pendaftar utama dan tamu pada registrasi baru.
+function sizeProblems(a: AttendeeInput, prefix: string, errors: FieldErrors) {
   if (!(SIZES as readonly string[]).includes(a.size ?? '')) {
     errors[`${prefix}.size`] = 'Pilih size badan.'
   }
@@ -118,7 +111,7 @@ export function validateRegistration(input: {
     const nameMsg = textProblem(a.full_name, 100, 'Nama lengkap')
     if (nameMsg) errors[`${prefix}.full_name`] = nameMsg
 
-    // Sama dengan backend: tamu cukup nama lengkap, email dan nama akunnya tidak dicek.
+    // Sama dengan backend: tamu cukup nama lengkap dan size, email dan nama akunnya tidak dicek.
     if (i === 0) {
       const emailMsg = emailProblem(a.email ?? '')
       if (emailMsg) errors[`${prefix}.email`] = emailMsg
@@ -126,7 +119,7 @@ export function validateRegistration(input: {
       if (accountMsg) errors[`${prefix}.account_name`] = accountMsg
     }
 
-    sizeProblems(a, i === 0, prefix, errors)
+    sizeProblems(a, prefix, errors)
   })
 
   if (!input.consent) {

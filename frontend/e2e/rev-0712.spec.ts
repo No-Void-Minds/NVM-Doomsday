@@ -130,7 +130,7 @@ test('VIP dengan max 1 tamu: kalimat tanpa "sampai" di catatan dan bagian Tamu',
     page.getByText('Nama akun ini ada di daftar VIP. Kamu boleh membawa 1 tamu.'),
   ).toBeVisible()
   await expect(
-    page.getByText('Kamu boleh membawa 1 tamu. Tamu cukup mengisi nama lengkap.'),
+    page.getByText('Kamu boleh membawa 1 tamu. Tamu cukup mengisi nama lengkap dan size.'),
   ).toBeVisible()
   await expect(page.getByText(/sampai 1 tamu/)).toHaveCount(0)
   await expect(page.getByText(/^\*Undangan berlaku untuk 1 orang/)).toHaveCount(0)
