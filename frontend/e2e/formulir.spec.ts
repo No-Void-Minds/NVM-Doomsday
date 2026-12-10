@@ -24,8 +24,7 @@ import { BASE_URL } from './env'
 const VIP_NOTE = 'Nama akun ini ada di daftar VIP.'
 const TAKEN =
   'Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar.'
-const NOT_INVITED =
-  'Nama akun belum ketemu di daftar undangan. Coba isi @username tanpa salah ketik, atau pakai nama profil kamu. Masih belum bisa? Hubungi admin NVM.'
+const NOT_INVITED = 'Nama kamu tidak ditemukan. Hubungi admin NVM untuk informasi lebih lanjut!'
 const MSG_SIZE = 'Pilih size badan.'
 const SIZE_HINT = 'Untuk appreciation product yang akan kamu dapatkan saat ticket exchange.'
 

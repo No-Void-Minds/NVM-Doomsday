@@ -138,7 +138,7 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await openInvite(page)
     await submitAccount(page, 'nama_yang_tidak_ada_di_daftar_undangan', { invite: false })
     await expect(
-      page.getByText('Nama akun belum ketemu di daftar undangan.', { exact: false }),
+      page.getByText('Nama kamu tidak ditemukan. Hubungi admin NVM untuk informasi lebih lanjut!'),
     ).toBeVisible()
   },
   // Pesan jadwal batch di kolom nama akun, dengan nama hari dan bulan terpanjang.

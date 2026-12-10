@@ -22,7 +22,7 @@ var ErrNotInvited = errors.New("nama akun tidak ada di daftar undangan")
 
 // Daftar tim campuran @username dan nama profil, jadi pendaftar diarahkan mencoba bentuk lainnya. Pesan sama untuk
 // semua yang tidak cocok, supaya tidak membocorkan ada tidaknya nama yang mirip.
-const MsgNotInvited = "Nama akun belum ketemu di daftar undangan. Coba isi @username tanpa salah ketik, atau pakai nama profil kamu. Masih belum bisa? Hubungi admin NVM."
+const MsgNotInvited = "Nama kamu tidak ditemukan. Hubungi admin NVM untuk informasi lebih lanjut!"
 
 // ErrAmbiguous: kunci persis tidak ketemu, dan kunci longgar cocok dengan lebih dari satu nama aktif.
 var ErrAmbiguous = errors.New("nama akun cocok dengan lebih dari satu nama undangan")
