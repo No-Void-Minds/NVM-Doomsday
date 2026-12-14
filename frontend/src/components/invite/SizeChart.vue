@@ -5,11 +5,9 @@ const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const opener = useTemplateRef<HTMLButtonElement>('opener')
 
 const rows = [
-  { size: 'S', chest: 48, length: 65, sleeve: 21, height: 'di bawah 160' },
   { size: 'M', chest: 51, length: 68, sleeve: 22, height: '160 - 170' },
   { size: 'L', chest: 54, length: 71, sleeve: 23, height: '170 - 180' },
   { size: 'XL', chest: 57, length: 74, sleeve: 24, height: '180 - 190' },
-  { size: 'XXL', chest: 60, length: 77, sleeve: 25, height: 'di atas 190' },
 ]
 </script>
 

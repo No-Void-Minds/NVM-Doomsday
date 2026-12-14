@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId, useTemplateRef } from 'vue'
 
-import { SIZES } from '@/api/types'
+import { OPEN_SIZES } from '@/api/types'
 import SizeChart from '@/components/invite/SizeChart.vue'
 
 // Pilihan size yang sama untuk pendaftar utama dan tiap tamu.
@@ -36,7 +36,7 @@ defineExpose({ focus: () => inputs.value?.[0]?.focus() })
     </p>
     <div class="clear-both flex flex-wrap gap-2 pt-1">
       <label
-        v-for="s in SIZES"
+        v-for="s in OPEN_SIZES"
         :key="s"
         class="relative flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-full border px-4 transition-colors has-checked:bg-fg has-checked:text-void has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-fg"
         :class="error ? 'border-error' : 'border-fg/70'"

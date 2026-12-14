@@ -51,9 +51,12 @@ export type RegistrationStatus = 'confirmed' | 'waitlisted'
 // Daftar undangan. Tier Regular mendapat registrasi tipe 'solo', VIP mendapat 'vip'.
 export type InviteTier = 'regular' | 'vip'
 
-// Sama dengan enum clothing_size di backend.
+// Sama dengan enum clothing_size di backend. Semua size tetap dipakai rekap admin, supaya registrasi lama
+// dengan S atau XXL tetap terhitung.
 export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const
 export type ClothingSize = (typeof SIZES)[number]
+// Size yang bisa dipilih untuk registrasi baru, sama dengan OpenSizes di backend.
+export const OPEN_SIZES = ['M', 'L', 'XL'] as const satisfies readonly ClothingSize[]
 
 export interface AttendeeInput {
   full_name: string

@@ -252,7 +252,7 @@ test('ekspor berisi kolom Size tanpa Alamat, tipe Regular dan VIP', async ({
   request,
 }, testInfo) => {
   await db.addVip('vipku')
-  await registerViaApi(request, [{ ...person('andi'), size: 'S' }])
+  await registerViaApi(request, [{ ...person('andi'), size: 'M' }])
   await registerViaApi(request, [{ ...person('vina', 'vipku'), size: 'XL' }, person('tamu')])
   await loginAdmin(page)
 
@@ -282,11 +282,14 @@ test('ekspor berisi kolom Size tanpa Alamat, tipe Regular dan VIP', async ({
 
 test('ringkasan menampilkan jumlah size badan dalam satu baris terkonfirmasi', async ({
   page,
+  db,
   request,
 }) => {
   await registerViaApi(request, [{ ...person('andi'), size: 'M' }])
   await registerViaApi(request, [{ ...person('budi'), size: 'M' }])
-  await registerViaApi(request, [{ ...person('citra'), size: 'XXL' }])
+  // XXL tidak bisa dipilih lagi, tapi data lama dengan XXL tetap terhitung di kolomnya.
+  await registerViaApi(request, [{ ...person('citra'), size: 'L' }])
+  await db.query(`UPDATE attendees SET size = 'XXL' WHERE email = 'citra@email.com'`)
   await loginAdmin(page)
 
   const table = page.getByRole('table', { name: 'Size badan' })

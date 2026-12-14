@@ -68,7 +68,7 @@ func TestSize_TersimpanTanpaAlamat(t *testing.T) {
 	a.addVip("vipku")
 	a.ensureTestBatch()
 	body := `{"attendees":[{"full_name":"Vina","email":"vina@email.com","account_name":"vipku","address":"Jl. Lama No. 1, Jakarta","size":"XL"},` +
-		`{"full_name":"sari","email":"sari@email.com","account_name":"sari","size":"S"}],"consent":true,"idempotency_key":"` + uuid.NewString() + `"}`
+		`{"full_name":"sari","email":"sari@email.com","account_name":"sari","size":"L"}],"consent":true,"idempotency_key":"` + uuid.NewString() + `"}`
 	w := a.send(http.MethodPost, "/api/registrations", body)
 	if w.Code != http.StatusCreated || decode[regResult](t, w).Type != "vip" {
 		t.Fatalf("daftar = %d %s", w.Code, w.Body)
@@ -76,7 +76,7 @@ func TestSize_TersimpanTanpaAlamat(t *testing.T) {
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 0 AND size = 'XL'`); n != 1 {
 		t.Error("size pendaftar utama tidak tersimpan")
 	}
-	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 1 AND size = 'S'`); n != 1 {
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE position = 1 AND size = 'L'`); n != 1 {
 		t.Error("size tamu tidak tersimpan")
 	}
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'attendees' AND column_name = 'address'`); n != 0 {
@@ -123,6 +123,36 @@ func TestSize_CheckDatabase(t *testing.T) {
 	}
 }
 
+// legacySize meniru registrasi lama dengan size S atau XXL, yang tidak bisa lagi dipilih lewat API sejak
+// size dibatasi M, L, XL. Database tetap menerimanya.
+func (a *api) legacySize(code string, position int, size string) {
+	a.t.Helper()
+	a.env.Exec(a.t, `UPDATE attendees SET size = $3::clothing_size WHERE position = $2 AND registration_id =
+		(SELECT id FROM registrations WHERE code = $1)`, code, position, size)
+}
+
+func TestSize_SDanXXLDitolakUntukRegistrasiBaru(t *testing.T) {
+	a := newAPI(t)
+	a.addVip("vipku")
+	for _, people := range [][]person{
+		{{FullName: "Andi", Email: "andi@email.com", AccountName: "andi", Size: "S"}},
+		{{FullName: "Andi", Email: "andi@email.com", AccountName: "andi", Size: "XXL"}},
+	} {
+		e := expectError(t, a.register(newReg(people...)), http.StatusUnprocessableEntity, CodeValidation)
+		if fieldMessage(e, "attendees[0].size") != "Pilih size badan." {
+			t.Errorf("size %s: %+v", people[0].Size, e.Error.Fields)
+		}
+	}
+	e := expectError(t, a.register(newReg(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "M"},
+		person{FullName: "Tamu", Size: "XXL"})), http.StatusUnprocessableEntity, CodeValidation)
+	if fieldMessage(e, "attendees[1].size") != "Pilih size badan." {
+		t.Errorf("tamu XXL: %+v", e.Error.Fields)
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations`); n != 0 {
+		t.Errorf("%d registrasi tersimpan", n)
+	}
+}
+
 func TestRingkasan_JumlahSize(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipku")
@@ -132,8 +162,11 @@ func TestRingkasan_JumlahSize(t *testing.T) {
 	reg("andi", "M")
 	reg("budi", "M")
 	// Rombongan VIP 2 orang: size tamu ikut dihitung sejak migrasi 0019.
-	a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XXL"}, person{FullName: "tamu", Size: "L"})
-	batal := reg("citra", "S")
+	// Size lama S dan XXL tetap terhitung.
+	vina := a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XL"}, person{FullName: "tamu", Size: "L"})
+	a.legacySize(vina.Code, 0, "XXL")
+	batal := reg("citra", "M")
+	a.legacySize(batal.Code, 0, "S")
 	a.cancel(batal.Code)
 
 	a.login()
@@ -154,8 +187,10 @@ func TestRingkasan_JumlahSize(t *testing.T) {
 func TestEkspor_SizeDanTipeTanpaAlamat(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipku")
-	a.mustRegister(person{FullName: "Andi", Email: "andi@email.com", AccountName: "andi", Size: "S"})
-	a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XL"}, person{FullName: "sari", Size: "S"})
+	andi := a.mustRegister(person{FullName: "Andi", Email: "andi@email.com", AccountName: "andi", Size: "M"})
+	vina := a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipku", Size: "XL"}, person{FullName: "sari", Size: "M"})
+	a.legacySize(andi.Code, 0, "S")
+	a.legacySize(vina.Code, 1, "S")
 	a.login()
 	w := a.send(http.MethodGet, "/api/admin/export?format=csv", nil)
 	records, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(w.Body.Bytes(), []byte{0xEF, 0xBB, 0xBF}))).ReadAll()
@@ -211,7 +246,8 @@ func TestSize_TamuLamaTanpaSizeTetapJalan(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipbaru", "viplama")
 	baru := a.mustRegister(person{FullName: "Vina", Email: "vina@email.com", AccountName: "vipbaru", Size: "XL"}, person{FullName: "Sari", Size: "L"})
-	lama := a.mustRegister(person{FullName: "Lina", Email: "lina@email.com", AccountName: "viplama", Size: "S"}, person{FullName: "Tono", Size: "M"})
+	lama := a.mustRegister(person{FullName: "Lina", Email: "lina@email.com", AccountName: "viplama", Size: "M"}, person{FullName: "Tono", Size: "M"})
+	a.legacySize(lama.Code, 0, "S")
 	// Meniru data lama: tamu tanpa size. Diizinkan CHECK sejak 0019.
 	a.env.Exec(t, `UPDATE attendees SET size = NULL WHERE role = 'guest' AND registration_id =
 		(SELECT id FROM registrations WHERE code = $1)`, lama.Code)

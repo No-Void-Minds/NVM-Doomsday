@@ -67,11 +67,11 @@ test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({
   await expect(sizeChart).toBeFocused()
   await expectFocusRing(sizeChart)
   await page.keyboard.press('Tab')
-  const sizeS = primary.getByRole('radio', { name: 'S', exact: true })
-  await expect(sizeS).toBeFocused()
+  const sizeM = primary.getByRole('radio', { name: 'M', exact: true })
+  await expect(sizeM).toBeFocused()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowRight')
-  await expect(primary.getByRole('radio', { name: 'M', exact: true })).toBeChecked()
+  await expect(primary.getByRole('radio', { name: 'L', exact: true })).toBeChecked()
 
   const add = page.getByRole('button', { name: 'Tambah Tamu' })
   await tabTo(page, add)
@@ -84,10 +84,10 @@ test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({
   await expect(guestName).toBeFocused()
   await page.keyboard.type('Tono')
   // Size tamu dipilih lewat keyboard, sama seperti pendaftar utama.
-  const guestSizeS = guestGroup(page, 1).getByRole('radio', { name: 'S', exact: true })
-  await tabTo(page, guestSizeS)
+  const guestSizeM = guestGroup(page, 1).getByRole('radio', { name: 'M', exact: true })
+  await tabTo(page, guestSizeM)
   await page.keyboard.press('Space')
-  await expect(guestSizeS).toBeChecked()
+  await expect(guestSizeM).toBeChecked()
 
   // Tamu kedua ditambah lalu dihapus: fokus kembali ke tombol tambah tamu.
   await tabTo(page, add)

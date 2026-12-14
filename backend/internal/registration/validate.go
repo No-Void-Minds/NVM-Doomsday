@@ -109,7 +109,7 @@ func Validate(req Request) (Input, []FieldError) {
 
 		in.Attendees = append(in.Attendees, Attendee{
 			// Registrasi baru: tamu ikut wajib size, sama dengan pendaftar utama.
-			FullName: name, Email: email, AccountName: account, Size: checkSize(a, true, prefix, add),
+			FullName: name, Email: email, AccountName: account, Size: checkSize(a, OpenSizes, true, prefix, add),
 		})
 	}
 
@@ -119,18 +119,22 @@ func Validate(req Request) (Input, []FieldError) {
 	return in, nil
 }
 
-// Size badan yang tersedia, sama dengan enum clothing_size di migrasi 0007.
+// Semua size di enum clothing_size (migrasi 0007). Dipakai rekap dan CLI admin, supaya registrasi lama dengan
+// S atau XXL tetap valid dan terhitung.
 var Sizes = []string{"S", "M", "L", "XL", "XXL"}
+
+// Size yang masih bisa dipilih untuk registrasi baru. S dan XXL sudah tidak tersedia.
+var OpenSizes = []string{"M", "L", "XL"}
 
 const msgSize = "Pilih size badan."
 
-// checkSize: size harus salah satu Sizes (appreciation product dibagikan saat ticket exchange). required false
+// checkSize: size harus salah satu dari allowed (appreciation product dibagikan saat ticket exchange). required false
 // hanya untuk tamu lewat CLI: tamu dari registrasi lama tidak punya size, jadi boleh tetap kosong.
-func checkSize(a AttendeeRequest, required bool, prefix string, add func(string, string)) string {
+func checkSize(a AttendeeRequest, allowed []string, required bool, prefix string, add func(string, string)) string {
 	if a.Size == "" && !required {
 		return ""
 	}
-	if !slices.Contains(Sizes, a.Size) {
+	if !slices.Contains(allowed, a.Size) {
 		add(prefix+".size", msgSize)
 	}
 	return a.Size
@@ -193,6 +197,7 @@ func ValidateAttendee(a AttendeeRequest, primary bool) (Attendee, []FieldError) 
 			add("email", msg)
 		}
 	}
-	out.Size = checkSize(a, primary, "", add)
+	// Data yang sudah ada boleh tetap S atau XXL.
+	out.Size = checkSize(a, Sizes, primary, "", add)
 	return out, errs
 }

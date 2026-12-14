@@ -46,7 +46,7 @@ test('Regular: tanpa alamat, size wajib, error di kolomnya, lalu kartu Regular d
   await submitRegistration(page)
   // Kolom alamat sudah dihapus: kolom salah pertama adalah size.
   await expect(page.getByRole('textbox', { name: 'Alamat Pengiriman' })).toHaveCount(0)
-  await expect(primaryGroup(page).getByRole('radio', { name: 'S', exact: true })).toBeFocused()
+  await expect(primaryGroup(page).getByRole('radio', { name: 'M', exact: true })).toBeFocused()
   await expect(page.getByText(MSG_SIZE)).toBeVisible()
   await expect(page.getByRole('group', { name: 'Size Badan' })).toHaveAccessibleDescription(
     `${SIZE_HINT} ${MSG_SIZE}`,
@@ -130,10 +130,13 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
     await expect(guestGroup(page, n).getByRole('textbox', { name: 'Nama Lengkap' })).toBeFocused()
     // Tamu cukup nama lengkap dan size: tanpa E-mail dan Nama Akun, size sama dengan pendaftar.
     await expect(guestGroup(page, n).getByRole('textbox')).toHaveCount(1)
-    await expect(guestGroup(page, n).getByRole('radio')).toHaveCount(5)
-    await expect(guestGroup(page, n).getByRole('radio', { name: 'XXL', exact: true })).toHaveCount(
-      1,
-    )
+    // Registrasi baru hanya M, L, XL.
+    await expect(guestGroup(page, n).getByRole('radio')).toHaveCount(3)
+    for (const size of ['M', 'L', 'XL']) {
+      await expect(guestGroup(page, n).getByRole('radio', { name: size, exact: true })).toHaveCount(
+        1,
+      )
+    }
     await expect(
       guestGroup(page, n).getByRole('group', { name: 'Size Badan', exact: true }),
     ).toBeVisible()
@@ -152,13 +155,13 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
   await fillPerson(guestGroup(page, 1), person('Tono', 'tono_nvm'))
   await submitRegistration(page)
   // Size pendaftar dan tamu sama-sama wajib. Fokus ke yang pertama salah.
-  await expect(primaryGroup(page).getByRole('radio', { name: 'S', exact: true })).toBeFocused()
+  await expect(primaryGroup(page).getByRole('radio', { name: 'M', exact: true })).toBeFocused()
   await expect(primaryGroup(page).getByText(MSG_SIZE)).toBeVisible()
   await expect(guestGroup(page, 1).getByText(MSG_SIZE)).toBeVisible()
 
-  await fillPerson(primaryGroup(page), withShipping({ ...person('Vina'), size: 'XXL' }))
+  await fillPerson(primaryGroup(page), withShipping({ ...person('Vina'), size: 'XL' }))
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
-  await expect(guestGroup(page, 1).getByRole('radio', { name: 'S', exact: true })).toBeFocused()
+  await expect(guestGroup(page, 1).getByRole('radio', { name: 'M', exact: true })).toBeFocused()
   await expect(
     guestGroup(page, 1).getByRole('group', { name: 'Size Badan' }),
   ).toHaveAccessibleDescription(MSG_SIZE)
@@ -174,7 +177,7 @@ test('VIP: pendaftar utama wajib size, tamu tanpa kolom itu, tambah dan hapus ta
     await db.count(
       `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
        WHERE r.code = $1 AND r.type = 'vip' AND r.invited_account_id IS NOT NULL
-       AND ((a.position = 0 AND a.size = 'XXL')
+       AND ((a.position = 0 AND a.size = 'XL')
          OR (a.position = 1 AND a.size = 'L' AND a.email IS NULL AND a.account_name IS NULL))`,
       [code],
     ),
@@ -374,7 +377,7 @@ test('daftarkan orang lain memakai formulir baru', async ({ page }) => {
   await expect(page.getByText('Sari', { exact: true })).toBeVisible()
 })
 
-test('Size chart di Regular: dialog berisi 5 ukuran, Escape dan Tutup mengembalikan fokus', async ({
+test('Size chart di Regular: dialog berisi 3 ukuran (M, L, XL), Escape dan Tutup mengembalikan fokus', async ({
   page,
 }) => {
   await openInvite(page)
@@ -390,9 +393,9 @@ test('Size chart di Regular: dialog berisi 5 ukuran, Escape dan Tutup mengembali
   ).toBeVisible()
   // Baris isi saja: baris header tidak punya rowheader.
   const body = dialog.getByRole('row').filter({ has: page.getByRole('rowheader') })
-  await expect(body).toHaveCount(5)
-  await expect(body.first()).toHaveText(/S\s*48\s*65\s*21\s*di bawah 160/)
-  await expect(body.last()).toHaveText(/XXL\s*60\s*77\s*25\s*di atas 190/)
+  await expect(body).toHaveCount(3)
+  await expect(body.first()).toHaveText(/M\s*51\s*68\s*22\s*160 - 170/)
+  await expect(body.last()).toHaveText(/XL\s*57\s*74\s*24\s*180 - 190/)
   await expect(dialog.getByRole('columnheader')).toHaveText([
     'Ukuran',
     'Lebar Badan',

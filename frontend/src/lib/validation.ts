@@ -1,4 +1,4 @@
-import { SIZES, type AttendeeInput } from '@/api/types'
+import { OPEN_SIZES, type AttendeeInput } from '@/api/types'
 
 // Aturan dan pesan disamakan dengan backend (internal/registration/validate.go), supaya pendaftar melihat
 // kalimat yang sama di mana pun kesalahannya tertangkap. Backend tetap penentu akhir.
@@ -20,9 +20,9 @@ export function cleanAttendee(a: AttendeeInput): AttendeeInput {
   return out
 }
 
-// Sama dengan checkSize di backend: wajib untuk pendaftar utama dan tamu pada registrasi baru.
+// Sama dengan checkSize di backend: wajib untuk pendaftar utama dan tamu pada registrasi baru, hanya M, L, XL.
 function sizeProblems(a: AttendeeInput, prefix: string, errors: FieldErrors) {
-  if (!(SIZES as readonly string[]).includes(a.size ?? '')) {
+  if (!(OPEN_SIZES as readonly string[]).includes(a.size ?? '')) {
     errors[`${prefix}.size`] = 'Pilih size badan.'
   }
 }

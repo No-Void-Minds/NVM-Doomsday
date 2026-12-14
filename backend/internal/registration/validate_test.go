@@ -74,7 +74,7 @@ func TestValidate_HasilDibersihkan(t *testing.T) {
 	req := validRequest()
 	req.Attendees = []AttendeeRequest{
 		{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: " @Budi ", Size: "L"},
-		{FullName: "Sari", Email: "sari@email.com", AccountName: "sari", Size: "S"},
+		{FullName: "Sari", Email: "sari@email.com", AccountName: "sari", Size: "XL"},
 	}
 	in, errs := Validate(req)
 	if len(errs) > 0 {
@@ -85,7 +85,7 @@ func TestValidate_HasilDibersihkan(t *testing.T) {
 		t.Errorf("attendees[0] = %+v, mau %+v", in.Attendees[0], want)
 	}
 	// Tamu: email dan nama akun dibuang, size disimpan.
-	if in.Attendees[1] != (Attendee{FullName: "Sari", Size: "S"}) {
+	if in.Attendees[1] != (Attendee{FullName: "Sari", Size: "XL"}) {
 		t.Errorf("attendees[1] = %+v", in.Attendees[1])
 	}
 	if in.IdempotencyKey != uuid.MustParse(validKey) {
@@ -219,6 +219,39 @@ func TestValidateAttendee(t *testing.T) {
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %q, mau %q", k, got[k], v)
+		}
+	}
+}
+
+// Registrasi baru hanya M, L, XL. S dan XXL ditolak untuk pendaftar utama maupun tamu, dengan pesan yang sama.
+func TestValidate_SizeRegistrasiBaru(t *testing.T) {
+	for _, size := range []string{"M", "L", "XL"} {
+		req := validRequest()
+		req.Attendees[0].Size = size
+		if _, errs := Validate(req); len(errs) > 0 {
+			t.Errorf("size %s ditolak: %v", size, errs)
+		}
+	}
+	for _, size := range []string{"S", "XXL", "m", "XXXL", ""} {
+		req := validRequest()
+		req.Attendees[0].Size = size
+		if _, errs := Validate(req); errorMap(errs)["attendees[0].size"] != "Pilih size badan." {
+			t.Errorf("pendaftar size %q: %v", size, errs)
+		}
+		req = validRequest()
+		req.Attendees = append(req.Attendees, AttendeeRequest{FullName: "Tamu", Size: size})
+		if _, errs := Validate(req); errorMap(errs)["attendees[1].size"] != "Pilih size badan." {
+			t.Errorf("tamu size %q: %v", size, errs)
+		}
+	}
+}
+
+// CLI admin mengubah data lama: S dan XXL yang sudah tersimpan tetap valid.
+func TestValidateAttendee_SizeLamaTetapValid(t *testing.T) {
+	for _, size := range []string{"S", "XXL"} {
+		a := AttendeeRequest{FullName: "Lina", Email: "lina@email.com", AccountName: "lina", Size: size}
+		if out, errs := ValidateAttendee(a, true); len(errs) > 0 || out.Size != size {
+			t.Errorf("size lama %s: %+v %v", size, out, errs)
 		}
 	}
 }
