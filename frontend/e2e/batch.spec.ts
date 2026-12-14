@@ -11,7 +11,7 @@ import {
   registerViaApi,
   submitAccount,
   submitRegistration,
-  successHeading,
+  cardHeading,
   withShipping,
 } from './helpers'
 
@@ -39,7 +39,7 @@ test('nama mana pun bisa daftar di batch terbuka mana pun, batas waktu dari batc
 
   await fillPerson(primaryGroup(page), withShipping(person('Budi', 'budi_buka')))
   await submitRegistration(page)
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
   // Dicatat di batch terbuka yang tutup paling awal.
   const [first] = await db.query<{ code: string }>('SELECT code FROM registrations')
   expect(await db.query(batchOf(first!.code))).toEqual([{ name: TEST_BATCH }])

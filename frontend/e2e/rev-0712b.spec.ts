@@ -4,7 +4,7 @@ import { TEST_BATCH } from './db'
 import { expect, test } from './fixtures'
 import {
   acceptButton,
-  successHeading,
+  cardHeading,
   envelopeButton,
   letterDialog,
   openInvite,
@@ -216,7 +216,7 @@ test('kata "batch" tidak ada di amplop, surat, halaman, formulir, pesan error, F
   await db.setBatch(TEST_BATCH, "now() - interval '1 day'", "now() + interval '30 days'")
   await openInvite(page)
   await registerSolo(page, person('Budi'))
-  await expect(successHeading(page)).toBeVisible()
+  await expect(cardHeading(page)).toBeVisible()
   await noBatchWord(page)
   await expect(acceptButton(page)).toHaveCount(0)
 })

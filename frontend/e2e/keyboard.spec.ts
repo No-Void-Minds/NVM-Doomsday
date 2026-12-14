@@ -5,7 +5,7 @@ import { expect, test } from './fixtures'
 import {
   acceptButton,
   accountField,
-  successHeading,
+  cardHeading,
   CONSENT,
   envelopeButton,
   guestGroup,
@@ -108,7 +108,7 @@ test('alur undangan sampai kartu akses hanya dengan keyboard di 320px', async ({
   await page.keyboard.press('Tab')
   await expect(submit).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
 
   const save = page.getByRole('button', { name: 'Simpan Kartu Akses' })
   await tabTo(page, save)

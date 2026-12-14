@@ -17,7 +17,10 @@ import {
   SOLO_NOTE,
   submitAccount,
   submitRegistration,
-  successHeading,
+  cardHeading,
+  codeOfEmail,
+  expectNoRealCode,
+  MASKED_CODE,
   usernameHelpButton,
   VIP_NOTE,
   withShipping,
@@ -89,12 +92,23 @@ test('Regular tanpa ada di daftar: form langsung tampil, No HP dinormalisasi, la
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
   const body = await (await response).text()
 
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
+  // Kartu akses: slot kode tersamar, info pendaftar, size, dan catatan 1 kursi untuk Regular.
+  const card = page.locator('article')
+  await expect(card.getByText(MASKED_CODE, { exact: true })).toBeVisible()
+  await expect(card.getByText('Kode dirahasiakan', { exact: true })).toBeVisible()
+  await expect(card.locator('dl > div').filter({ hasText: 'Tipe' })).toContainText('Regular')
+  await expect(card.getByText('Budi Santoso, size L')).toBeVisible()
+  await expect(card.getByText('*Undangan berlaku untuk 1 orang (1 kursi)')).toBeVisible()
+  await expect(card.getByText('CONFIRMED', { exact: true })).toBeVisible()
   await expect(
-    page.getByText('Untuk mendapatkan nomor registrasi, hubungi admin NVM lewat WhatsApp.'),
+    card.getByText('Untuk mendapatkan kode registrasi, hubungi admin NVM lewat WhatsApp.'),
   ).toBeVisible()
-  await expect(page.getByText('+62 813-2277-707')).toBeVisible()
-  const wa = page.getByRole('link', { name: 'Chat admin via WhatsApp' })
+  await expect(card.getByText('+62 813-2277-707')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Salin Kode' })).toHaveCount(0)
+  const wa = card.getByRole('link', { name: 'Chat admin via WhatsApp' })
+  // Tap target minimal 44px.
+  expect((await wa.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await expect(wa).toHaveAttribute(
     'href',
     `https://wa.me/628132277707?text=${encodeURIComponent(WA_TEXT('Budi Santoso', 'budi@email.com'))}`,
@@ -105,7 +119,7 @@ test('Regular tanpa ada di daftar: form langsung tampil, No HP dinormalisasi, la
   expect(body).not.toMatch(CODE)
   expect(JSON.parse(body)).not.toHaveProperty('code')
   await expect(page.getByText(CODE)).toHaveCount(0)
-  expect(await page.content()).not.toMatch(CODE)
+  await expectNoRealCode(page, await codeOfEmail('budi@email.com'))
 
   expect(
     await db.count(
@@ -198,7 +212,12 @@ test('VIP: username di daftar VIP memunculkan blok tamu, tamu wajib nama dan siz
 
   await fillPerson(guestGroup(page, 1), { ...person('Tono'), size: 'L' })
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
+  const card = page.locator('article')
+  await expect(card.locator('dl > div').filter({ hasText: 'Tipe' })).toContainText('VIP')
+  await expect(card.getByRole('listitem')).toHaveText(['Vina, size XXL', 'Tono, size L (tamu)'])
+  await expect(card.getByText('(1 kursi)')).toHaveCount(0)
+  await expectNoRealCode(page, await codeOfEmail('vina@email.com'))
   expect(
     await db.count(
       `SELECT count(*) FROM attendees a JOIN registrations r ON r.id = a.registration_id
@@ -241,7 +260,7 @@ test('username mirip dua nama VIP (ambigu) tidak memblokir: dianggap Regular', a
   await expect(accountField(page)).toHaveAccessibleDescription('Contoh: @victorvondoom')
   await fillPerson(primaryGroup(page), withShipping(person('Fredi', 'fredipraseptio')))
   await submitRegistration(page)
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
   expect(
     await db.count(
       `SELECT count(*) FROM registrations WHERE type = 'solo' AND invited_account_id IS NULL`,
@@ -273,7 +292,7 @@ test('VIP dinonaktifkan admin di tengah jalan: server menolak tamu, formulir kem
 
   // Kirim ulang tanpa tamu: terdaftar sebagai Regular.
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
   expect(await db.count(`SELECT count(*) FROM registrations WHERE type = 'solo'`)).toBe(1)
 })
 
@@ -319,7 +338,7 @@ test('dua tab dengan username VIP sama: satu berhasil, yang lain ditolak di kolo
   await fillPerson(primaryGroup(second), withShipping(person('Kedua', 'rebutan')))
 
   await submitRegistration(first)
-  await expect(successHeading(first)).toBeVisible()
+  await expect(cardHeading(first)).toBeVisible()
   await submitRegistration(second)
   await expect(accountField(second)).toBeFocused()
   await expect(second.getByText(USERNAME_TAKEN)).toBeVisible()
@@ -372,7 +391,7 @@ test('jawaban hilang karena sinyal putus: kirim ulang tidak membuat registrasi k
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(1)
 
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(1)
 })
 

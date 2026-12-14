@@ -97,9 +97,20 @@ export async function submitRegistration(page: Page) {
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
 }
 
-// Layar setelah mendaftar. Kode registrasi sengaja tidak tampil: pendaftar memintanya ke admin lewat WhatsApp.
-export const successHeading = (page: Page) =>
-  page.getByRole('heading', { name: 'Pendaftaran berhasil' })
+// Kartu akses setelah mendaftar. Kode asli sengaja tidak tampil (tersamar): pendaftar memintanya ke admin lewat
+// WhatsApp.
+export const cardHeading = (page: Page) => page.getByRole('heading', { name: 'YOUR ACCESS CODE' })
+export const MASKED_CODE = 'NVM-DD-\u25CF\u25CF\u25CF\u25CF\u25CF\u25CF'
+export const CARD_KEY = 'doomsday_access_card'
+
+// Kode asli tidak boleh ada di DOM maupun localStorage.
+export async function expectNoRealCode(page: Page, code: string) {
+  expect(code).toMatch(/^NVM-DD-[A-HJKMNP-Z2-9]{6}$/)
+  expect(await page.content()).not.toContain(code)
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }))
+  expect(stored).not.toContain(code)
+  expect(stored).not.toMatch(/NVM-DD-[A-HJKMNP-Z2-9]{6}/)
+}
 
 // Kode hanya bisa dibaca dari database (atau halaman admin), tidak dari halaman publik.
 export async function codeOfEmail(email: string): Promise<string> {
@@ -111,12 +122,12 @@ export async function codeOfEmail(email: string): Promise<string> {
   return rows[0]?.code ?? ''
 }
 
-// Seluruh pendaftaran Regular sampai layar sukses. Kode diambil dari database.
+// Seluruh pendaftaran Regular sampai kartu akses. Kode diambil dari database.
 export async function registerSolo(page: Page, p: Person): Promise<string> {
   await openForm(page)
   await fillPerson(primaryGroup(page), withShipping(p))
   await submitRegistration(page)
-  await expect(successHeading(page)).toBeFocused()
+  await expect(cardHeading(page)).toBeFocused()
   return codeOfEmail(p.email)
 }
 

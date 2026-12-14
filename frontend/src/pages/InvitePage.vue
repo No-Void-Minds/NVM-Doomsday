@@ -17,7 +17,8 @@ import { api } from '@/api/client'
 import type { RegistrationDraft } from '@/components/invite/RegistrationForm.vue'
 import type { FieldErrors } from '@/lib/validation'
 import { newIdempotencyKey } from '@/lib/uuid'
-import RegistrationSuccess from '@/components/invite/RegistrationSuccess.vue'
+import AccessCard from '@/components/invite/AccessCard.vue'
+import { readCard, storeCard, type AccessCardData } from '@/lib/accessCard'
 import RundownSheet from '@/components/invite/RundownSheet.vue'
 
 const OPENED_KEY = 'doomsday_opened'
@@ -37,13 +38,15 @@ const FORM_FIELD =
 const submitting = ref(false)
 const serverErrors = ref<FieldErrors>({})
 const formError = ref<string | null>(null)
-// Pendaftar yang baru berhasil, untuk pesan WhatsApp ke admin. Tidak disimpan di perangkat: tanpa kode
-// registrasi, layar sukses tidak perlu dipulihkan saat link dibuka ulang.
-const registered = ref<{ name: string; email: string } | null>(null)
+const storedCard = readCard()
+const card = ref<AccessCardData | null>(storedCard?.card ?? null)
+// Terisi bila kartu dipulihkan dari perangkat, bukan hasil pendaftaran barusan.
+const restoredAt = ref<string | null>(storedCard?.savedAt ?? null)
 
-// Satu perangkat bisa dipakai mendaftarkan teman.
+// Satu perangkat bisa dipakai mendaftarkan teman. Kartu lama tetap tersimpan sampai pendaftaran baru berhasil.
 async function registerAnother() {
-  registered.value = null
+  card.value = null
+  restoredAt.value = null
   await openForm()
 }
 
@@ -76,7 +79,7 @@ const validUntil = computed(() =>
 
 // Video hero tidak dirender sama sekali saat gerak dikurangi, jadi tidak ikut diunduh.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const success = useTemplateRef<InstanceType<typeof RegistrationSuccess>>('success')
+const accessCard = useTemplateRef<InstanceType<typeof AccessCard>>('accessCard')
 
 // Key yang sama dipakai ulang selama isi formulir tidak berubah. Kalau kiriman pertama sebenarnya sudah
 // sampai tapi jawabannya hilang karena sinyal putus, kiriman ulang mendapat pendaftaran yang sama dari server.
@@ -98,9 +101,17 @@ async function onRegister(draft: RegistrationDraft) {
     attempt = null
     refresh()
     const primary = draft.attendees[0]!
-    registered.value = { name: primary.full_name, email: primary.email ?? '' }
+    // Tipe dari server, nama dan size dari formulir yang dikirim. Tamu hanya ikut kalau server menerimanya
+    // sebagai VIP, dan formulir Regular memang tidak mengirim tamu.
+    card.value = storeCard({
+      type: res.data.type,
+      name: primary.full_name,
+      email: primary.email ?? '',
+      attendees: draft.attendees.map((a) => ({ full_name: a.full_name, size: a.size ?? '' })),
+    }).card
+    restoredAt.value = null
     await nextTick()
-    success.value?.focus()
+    accessCard.value?.focus()
     return
   }
 
@@ -142,7 +153,8 @@ function rememberOpened() {
   }
 }
 
-const opened = ref(readOpened())
+// Pengunjung yang sudah punya kartu tidak perlu membuka amplop lagi.
+const opened = ref(readOpened() || storedCard !== null)
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 
 async function onOpen() {
@@ -203,8 +215,14 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
     <!-- Menumpuk 64px di bagian hero yang sudah hampir transparan: tidak ada celah subpiksel di bawah hero,
          dan judul di atas video tetap di atas 4.5:1 terhadap frame paling terang (diukur dengan Playwright). -->
     <div class="relative mx-auto -mt-16 flex w-full max-w-[35rem] flex-col gap-10 px-6">
-      <template v-if="registered">
-        <RegistrationSuccess ref="success" :name="registered.name" :email="registered.email" />
+      <template v-if="card">
+        <AccessCard
+          ref="accessCard"
+          :card="card"
+          :show-at="eventState.kind === 'ready' ? eventState.event.show_at : null"
+          :show-until="eventState.kind === 'ready' ? eventState.event.show_until : null"
+          :saved-at="restoredAt"
+        />
         <button
           type="button"
           class="min-h-11 self-center px-2 underline underline-offset-4 hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
