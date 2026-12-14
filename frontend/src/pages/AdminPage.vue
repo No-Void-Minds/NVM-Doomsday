@@ -187,10 +187,19 @@ async function logout() {
 </script>
 
 <template>
-  <!-- Lebar penuh hanya untuk dua kolom Undangan. Tab lain tetap selebar 40rem supaya form mudah dibaca. -->
+  <!-- Lebar penuh untuk dua kolom Undangan, dan mulai 1024px untuk tabel registrasi di Rekap. Tab lain tetap
+       selebar 40rem supaya form mudah dibaca. -->
   <main
     class="mx-auto w-full px-4 py-10 sm:py-16"
-    :class="view === 'ready' && tab.id === 'undangan' ? 'max-w-6xl' : 'max-w-[40rem]'"
+    :class="
+      view !== 'ready'
+        ? 'max-w-[40rem]'
+        : tab.id === 'undangan'
+          ? 'max-w-6xl'
+          : tab.id === 'rekap'
+            ? 'max-w-[40rem] lg:max-w-[75rem]'
+            : 'max-w-[40rem]'
+    "
   >
     <div v-if="view === 'checking'" aria-busy="true">
       <span class="sr-only">Memeriksa sesi admin...</span>

@@ -48,6 +48,12 @@ function phoneLabel(p: string): string {
   return p ? `+62 ${p.slice(2, 5)}-${p.slice(5, 9)}-${p.slice(9)}` : '-'
 }
 
+// Email dan username dipecah jadi potongan dengan <wbr> di antaranya: baris hanya patah setelah "@" (bukan
+// "@" pembuka username), sebelum "." dan setelah "_", tidak pernah di tengah kata.
+function wrapParts(s: string): string[] {
+  return s.split(/(?<=[^@]@)|(?=\.)|(?<=_)/)
+}
+
 // Pencarian tanpa beda huruf besar. Isian yang hanya berisi angka dan tanda No HP dicocokkan dari angkanya,
 // dan awalan 0 dianggap 62, supaya "0812-3456" dan "+62 812 3456" sama-sama ketemu.
 const rows = computed(() => {
@@ -121,7 +127,15 @@ const rows = computed(() => {
         </li>
       </ul>
 
-      <div v-if="rows.length > 0" class="mt-2 hidden overflow-x-auto md:block">
+      <!-- Di 768 sampai 1024 tabel bisa lebih lebar dari layar: yang bergulir wadah ini, bukan halaman. Wadah bisa
+           difokus supaya pengguna keyboard bisa menggulirnya. Padding 4px memberi ruang garis fokus tombol. -->
+      <div
+        v-if="rows.length > 0"
+        role="region"
+        aria-label="Tabel registrasi"
+        tabindex="0"
+        class="-mx-1 mt-2 hidden overflow-x-auto px-1 pb-1 md:block"
+      >
         <table class="w-full text-left text-sm">
           <caption class="sr-only">
             Daftar registrasi, terbaru di atas
@@ -135,7 +149,7 @@ const rows = computed(() => {
               <th scope="col" class="py-2 pr-3 font-normal">Email</th>
               <th scope="col" class="py-2 pr-3 font-normal">Tipe</th>
               <th scope="col" class="py-2 pr-3 font-normal">Status</th>
-              <th scope="col" class="py-2 font-normal">Kode untuk pendaftar</th>
+              <th scope="col" class="py-2 font-normal">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -150,13 +164,24 @@ const rows = computed(() => {
               </th>
               <td class="py-2 pr-3">{{ r.full_name }}</td>
               <td class="py-2 pr-3 font-mono whitespace-nowrap">{{ phoneLabel(r.phone) }}</td>
-              <td class="py-2 pr-3 break-all">{{ r.tiktok_username || '-' }}</td>
-              <td class="py-2 pr-3 break-all">{{ r.email }}</td>
+              <td class="min-w-32 py-2 pr-3">
+                <template v-if="r.tiktok_username">
+                  <template v-for="(part, i) in wrapParts(r.tiktok_username)" :key="i"
+                    ><wbr v-if="i > 0" />{{ part }}</template
+                  >
+                </template>
+                <template v-else>-</template>
+              </td>
+              <td class="min-w-40 py-2 pr-3">
+                <template v-for="(part, i) in wrapParts(r.email)" :key="i"
+                  ><wbr v-if="i > 0" />{{ part }}</template
+                >
+              </td>
               <td class="py-2 pr-3 whitespace-nowrap">
                 {{ typeLabel(r.type) }}<template v-if="r.guests > 0"> +{{ r.guests }}</template>
               </td>
               <td class="py-2 pr-3 whitespace-nowrap">{{ STATUS[r.status] }}</td>
-              <td class="min-w-56 py-1">
+              <td class="w-64 min-w-64 py-1">
                 <CodeActions :reg="r" @released="setReleased(r.id, $event)" />
               </td>
             </tr>
