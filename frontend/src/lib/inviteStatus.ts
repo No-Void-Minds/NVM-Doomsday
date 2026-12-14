@@ -8,6 +8,8 @@ export interface StateText {
   id: string
   // Cap di atas amplop.
   stamp: string
+  // Tombol lihat kartu hanya masuk akal kalau pengunjung mungkin sudah mendaftar.
+  lookup: boolean
 }
 
 // Null untuk undangan yang terbuka: amplop dan halaman tampil seperti biasa.
@@ -19,6 +21,7 @@ export function inviteStateText(s: InviteStatus | null): StateText | null {
         en: at ? `This invitation expired on ${at}.` : 'This invitation has expired.',
         id: 'Batas konfirmasi undangan ini sudah lewat.',
         stamp: 'EXPIRED',
+        lookup: true,
       }
     }
     case 'not_open': {
@@ -27,6 +30,7 @@ export function inviteStateText(s: InviteStatus | null): StateText | null {
         en: at ? `This invitation opens on ${at}.` : 'This invitation is not open yet.',
         id: 'Undangan ini belum bisa dibuka.',
         stamp: 'SEALED',
+        lookup: false,
       }
     }
     case 'closed':
@@ -34,6 +38,7 @@ export function inviteStateText(s: InviteStatus | null): StateText | null {
         en: 'Confirmations are closed.',
         id: 'Pendaftaran sedang ditutup.',
         stamp: 'CLOSED',
+        lookup: true,
       }
   }
   return null

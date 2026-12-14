@@ -22,17 +22,13 @@ func dbRow(code string, status sqlc.RegistrationStatus, pos int16, name string, 
 		role = sqlc.AttendeeRolePrimary
 	}
 	// Hanya registrasi A punya batch, sisanya meniru data lama dari sebelum migrasi 0012.
-	batch, phone, tiktok := "", "", ""
+	batch := ""
 	if code == "NVM-DD-AAAAAA" {
-		batch, phone, tiktok = "Batch 1", "6281234567890", "@utama_a"
-	}
-	var released *time.Time
-	if code == "NVM-DD-AAAAAA" {
-		released = &at
+		batch = "Batch 1"
 	}
 	return sqlc.ListExportRowsRow{
-		BatchName: batch, Phone: phone, TiktokUsername: tiktok, CodeReleasedAt: released,
-		Code: code, Status: status, Type: sqlc.RegistrationTypeVip, CreatedAt: at,
+		BatchName: batch,
+		Code:      code, Status: status, Type: sqlc.RegistrationTypeVip, CreatedAt: at,
 		Role: role, Position: pos, FullName: name, Email: strings.ToLower(name) + "@email.com",
 		AccountName: strings.ToLower(name), PrimaryName: "Utama " + code,
 	}
@@ -163,13 +159,6 @@ func TestWriteCSV_IsiDanUrutan(t *testing.T) {
 	}
 	if records[1][10] != "Batch 1" || records[3][10] != "" {
 		t.Errorf("batch = %q, %q", records[1][10], records[3][10])
-	}
-	// No HP dan username ada di akhir, kosong untuk registrasi lama.
-	if records[1][11] != "6281234567890" || records[1][12] != "'@utama_a" || records[3][11] != "" {
-		t.Errorf("no hp dan username = %v, %v", records[1][11:], records[3][11:])
-	}
-	if records[1][13] != "ya" || records[3][13] != "tidak" {
-		t.Errorf("kode dibuka = %q, %q", records[1][13], records[3][13])
 	}
 }
 

@@ -5,13 +5,13 @@ import { computed, useId, useTemplateRef } from 'vue'
 const props = withDefaults(
   defineProps<{
     label: string
-    type?: 'text' | 'email' | 'tel'
+    type?: 'text' | 'email'
     hint?: string
     error?: string
     required?: boolean
     disabled?: boolean
     autocomplete?: string
-    inputmode?: 'text' | 'email' | 'tel'
+    inputmode?: 'text' | 'email'
     maxlength?: number
     placeholder?: string
     // Textarea untuk alamat. Sudutnya tetap membulat senada dengan pil.

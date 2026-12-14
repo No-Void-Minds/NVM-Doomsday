@@ -24,6 +24,7 @@ describe('inviteStateText', () => {
       en: 'This invitation expired on Friday, 18 December 2026, 19.00 WIB.',
       id: 'Batas konfirmasi undangan ini sudah lewat.',
       stamp: 'EXPIRED',
+      lookup: true,
     })
     expect(inviteStateText({ state: 'expired', opens_at: null, closes_at: null })?.en).toBe(
       'This invitation has expired.',
@@ -32,6 +33,7 @@ describe('inviteStateText', () => {
       en: 'This invitation opens on Friday, 18 December 2026, 19.00 WIB.',
       id: 'Undangan ini belum bisa dibuka.',
       stamp: 'SEALED',
+      lookup: false,
     })
     expect(inviteStateText({ state: 'not_open', opens_at: null, closes_at: null })?.en).toBe(
       'This invitation is not open yet.',
@@ -40,6 +42,7 @@ describe('inviteStateText', () => {
       en: 'Confirmations are closed.',
       id: 'Pendaftaran sedang ditutup.',
       stamp: 'CLOSED',
+      lookup: true,
     })
   })
 })

@@ -15,7 +15,7 @@ const validKey = "7b0c2f3e-9a41-4d2b-8c55-0f6e1a2b3c4d"
 func validRequest() Request {
 	return Request{
 		Attendees: []AttendeeRequest{
-			{FullName: "Budi", Email: "budi@email.com", AccountName: "budi", Phone: "081234567890", Size: "M"},
+			{FullName: "Budi", Email: "budi@email.com", AccountName: "budi", Size: "M"},
 		},
 		Consent:        true,
 		IdempotencyKey: validKey,
@@ -73,14 +73,14 @@ func TestValidate_KasusBersama(t *testing.T) {
 func TestValidate_HasilDibersihkan(t *testing.T) {
 	req := validRequest()
 	req.Attendees = []AttendeeRequest{
-		{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: " @Budi ", Phone: " +62 812-3456-7890 ", Size: "L"},
+		{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: " @Budi ", Size: "L"},
 		{FullName: "Sari", Email: "sari@email.com", AccountName: "sari", Size: "S"},
 	}
 	in, errs := Validate(req)
 	if len(errs) > 0 {
 		t.Fatalf("error tidak diharapkan: %v", errs)
 	}
-	want := Attendee{FullName: "Budi Santoso", Email: "budi@email.com", AccountName: "@Budi", Phone: "6281234567890", Size: "L"}
+	want := Attendee{FullName: "Budi Santoso", Email: "budi@email.com", AccountName: "@Budi", Size: "L"}
 	if in.Attendees[0] != want {
 		t.Errorf("attendees[0] = %+v, mau %+v", in.Attendees[0], want)
 	}
@@ -127,7 +127,7 @@ func TestValidate_JumlahPeserta(t *testing.T) {
 		t.Errorf("tanpa peserta: %q", got)
 	}
 
-	person := AttendeeRequest{FullName: "A", Email: "a@email.com", AccountName: "a", Phone: "081234567890", Size: "M"}
+	person := AttendeeRequest{FullName: "A", Email: "a@email.com", AccountName: "a", Size: "M"}
 	req.Attendees = make([]AttendeeRequest, 4)
 	for i := range req.Attendees {
 		p := person
@@ -157,10 +157,8 @@ func TestValidate_PanjangDihitungPerKarakter(t *testing.T) {
 			func(a *AttendeeRequest, v string) { a.FullName = v }},
 		{"nama akun 50", "attendees[0].account_name", strings.Repeat("é", 50), "",
 			func(a *AttendeeRequest, v string) { a.AccountName = v }},
-		{"nama akun 51", "attendees[0].account_name", strings.Repeat("a", 51), "Username TikTok maksimal 50 karakter.",
+		{"nama akun 51", "attendees[0].account_name", strings.Repeat("a", 51), "Nama akun maksimal 50 karakter.",
 			func(a *AttendeeRequest, v string) { a.AccountName = v }},
-		{"No HP 25 karakter", "attendees[0].phone", "0812-3456-7890-1234-5678", MsgPhoneFormat,
-			func(a *AttendeeRequest, v string) { a.Phone = v }},
 		{"email 255", "attendees[0].email", strings.Repeat("a", 64) + "@" + strings.Repeat("b", 186) + ".com", "Email terlalu panjang.",
 			func(a *AttendeeRequest, v string) { a.Email = v }},
 		{"nama UTF-8 rusak", "attendees[0].full_name", "Budi\xff", "Nama lengkap berisi karakter yang tidak valid.",
@@ -185,7 +183,7 @@ func TestValidate_NamaAkunHanyaAt(t *testing.T) {
 	req.Attendees = append(req.Attendees, AttendeeRequest{FullName: "Sari", Email: "sari@email.com", AccountName: "@"})
 	_, errs := Validate(req)
 	got := errorMap(errs)
-	if got["attendees[0].account_name"] != MsgUsernameNoKey {
+	if got["attendees[0].account_name"] != MsgAccountNoKey {
 		t.Errorf("pendaftar: %q", got["attendees[0].account_name"])
 	}
 	if _, ok := got["attendees[1].account_name"]; ok {
@@ -240,32 +238,5 @@ func TestValidateAttendee_SizeTamuBolehKosong(t *testing.T) {
 	out, errs := ValidateAttendee(guest, true)
 	if len(errs) > 0 || out.Size != "M" {
 		t.Errorf("pendaftar utama: %+v %v", out, errs)
-	}
-}
-
-func TestNormalizePhone(t *testing.T) {
-	cases := map[string]struct{ want, msg string }{
-		"081234567890":         {"6281234567890", ""},
-		" 0812-3456-7890 ":     {"6281234567890", ""},
-		"6281234567890":        {"6281234567890", ""},
-		"+62 812 3456 7890":    {"6281234567890", ""},
-		"+62-812-3456-7890":    {"6281234567890", ""},
-		"0812345678":           {"62812345678", ""},
-		"08123456789012":       {"628123456789012", ""},
-		"":                     {"", MsgPhoneRequired},
-		"   ":                  {"", MsgPhoneRequired},
-		"081234567":            {"", MsgPhoneFormat},
-		"081234567890123":      {"", MsgPhoneFormat},
-		"0212345678":           {"", MsgPhoneFormat},
-		"81234567890":          {"", MsgPhoneFormat},
-		"+6281234567890a":      {"", MsgPhoneFormat},
-		"(0812) 3456 7890":     {"", MsgPhoneFormat},
-		"0812.3456.7890":       {"", MsgPhoneFormat},
-		"0812-3456-7890-12345": {"", MsgPhoneFormat},
-	}
-	for in, c := range cases {
-		if got, msg := NormalizePhone(in); got != c.want || msg != c.msg {
-			t.Errorf("%q = %q %q, mau %q %q", in, got, msg, c.want, c.msg)
-		}
 	}
 }

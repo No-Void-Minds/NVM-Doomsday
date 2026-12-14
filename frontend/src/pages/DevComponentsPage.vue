@@ -11,25 +11,20 @@ import type { AccordionItem } from '@/components/accordion'
 import { useEvent } from '@/composables/useEvent'
 import type { EventInfo } from '@/api/types'
 import EventSpecSheet from '@/components/invite/EventSpecSheet.vue'
+import type { RegistrationResult } from '@/api/types'
 import AccessCard from '@/components/invite/AccessCard.vue'
-import type { AccessCardData } from '@/lib/accessCard'
 
-const sampleVip: AccessCardData = {
+const sampleVip: RegistrationResult = {
+  code: 'NVM-DD-ABC234',
   type: 'vip',
-  name: 'Victor Von Doom',
-  email: 'victor@email.com',
-  account: '@victorvondoom',
-  attendees: [
-    { full_name: 'Victor Von Doom', size: 'XL' },
-    { full_name: 'Contoh Nama Dua dengan nama yang cukup panjang', size: 'M' },
-  ],
+  status: 'confirmed',
+  attendees: ['Contoh Nama Satu', 'Contoh Nama Dua dengan nama yang cukup panjang'],
 }
-const sampleRegular: AccessCardData = {
+const sampleRegular: RegistrationResult = {
+  code: 'NVM-DD-XYZ789',
   type: 'solo',
-  name: 'Contoh Nama Tiga',
-  email: 'tiga@email.com',
-  account: '@tiga',
-  attendees: [{ full_name: 'Contoh Nama Tiga', size: 'S' }],
+  status: 'confirmed',
+  attendees: ['Contoh Nama Tiga'],
 }
 const { state: eventState, reload, refresh } = useEvent()
 // Data contoh khusus halaman development, untuk melihat tampilan saat semua jadwal sudah terisi.
@@ -186,7 +181,7 @@ function simulateLoading() {
       <h2 class="text-2xl">Lembar spesifikasi, data contoh terisi</h2>
       <EventSpecSheet :event="filledSample" />
     </section>
-    <AccessCard :card="sampleVip" :show-at="null" />
-    <AccessCard :card="sampleRegular" show-at="2026-12-16T12:00:00Z" code="NVM-DD-K7M2QX" />
+    <AccessCard :result="sampleVip" :show-at="null" />
+    <AccessCard :result="sampleRegular" show-at="2026-12-16T12:00:00Z" />
   </main>
 </template>

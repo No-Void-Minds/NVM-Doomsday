@@ -20,9 +20,7 @@ GROUP BY a.size;
 -- name: ListExportRows :many
 -- Urut waktu daftar. Di dalam satu registrasi, pendaftar utama (posisi 0) selalu di atas tamunya.
 SELECT
-    r.id AS registration_id,
     r.code,
-    r.code_released_at,
     r.status,
     r.type,
     r.created_at,
@@ -35,10 +33,7 @@ SELECT
     a.size,
     p.full_name AS primary_name,
     -- Kosong untuk registrasi dari sebelum migrasi 0012.
-    COALESCE(b.name, '')::text AS batch_name,
-    -- Kosong untuk registrasi dari sebelum migrasi 0020.
-    COALESCE(r.phone, '')::text AS phone,
-    COALESCE(r.tiktok_username, '')::text AS tiktok_username
+    COALESCE(b.name, '')::text AS batch_name
 FROM registrations r
 JOIN attendees a ON a.registration_id = r.id
 JOIN attendees p ON p.registration_id = r.id AND p.position = 0

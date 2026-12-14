@@ -8,8 +8,6 @@ package sqlc
 import (
 	"context"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const countSizes = `-- name: CountSizes :many
@@ -79,9 +77,7 @@ func (q *Queries) CountSummary(ctx context.Context) (CountSummaryRow, error) {
 
 const listExportRows = `-- name: ListExportRows :many
 SELECT
-    r.id AS registration_id,
     r.code,
-    r.code_released_at,
     r.status,
     r.type,
     r.created_at,
@@ -94,10 +90,7 @@ SELECT
     a.size,
     p.full_name AS primary_name,
     -- Kosong untuk registrasi dari sebelum migrasi 0012.
-    COALESCE(b.name, '')::text AS batch_name,
-    -- Kosong untuk registrasi dari sebelum migrasi 0020.
-    COALESCE(r.phone, '')::text AS phone,
-    COALESCE(r.tiktok_username, '')::text AS tiktok_username
+    COALESCE(b.name, '')::text AS batch_name
 FROM registrations r
 JOIN attendees a ON a.registration_id = r.id
 JOIN attendees p ON p.registration_id = r.id AND p.position = 0
@@ -109,22 +102,18 @@ ORDER BY
 `
 
 type ListExportRowsRow struct {
-	RegistrationID uuid.UUID
-	Code           string
-	CodeReleasedAt *time.Time
-	Status         RegistrationStatus
-	Type           RegistrationType
-	CreatedAt      time.Time
-	Role           AttendeeRole
-	Position       int16
-	FullName       string
-	Email          string
-	AccountName    string
-	Size           NullClothingSize
-	PrimaryName    string
-	BatchName      string
-	Phone          string
-	TiktokUsername string
+	Code        string
+	Status      RegistrationStatus
+	Type        RegistrationType
+	CreatedAt   time.Time
+	Role        AttendeeRole
+	Position    int16
+	FullName    string
+	Email       string
+	AccountName string
+	Size        NullClothingSize
+	PrimaryName string
+	BatchName   string
 }
 
 // Urut waktu daftar. Di dalam satu registrasi, pendaftar utama (posisi 0) selalu di atas tamunya.
@@ -138,9 +127,7 @@ func (q *Queries) ListExportRows(ctx context.Context) ([]ListExportRowsRow, erro
 	for rows.Next() {
 		var i ListExportRowsRow
 		if err := rows.Scan(
-			&i.RegistrationID,
 			&i.Code,
-			&i.CodeReleasedAt,
 			&i.Status,
 			&i.Type,
 			&i.CreatedAt,
@@ -152,8 +139,6 @@ func (q *Queries) ListExportRows(ctx context.Context) ([]ListExportRowsRow, erro
 			&i.Size,
 			&i.PrimaryName,
 			&i.BatchName,
-			&i.Phone,
-			&i.TiktokUsername,
 		); err != nil {
 			return nil, err
 		}

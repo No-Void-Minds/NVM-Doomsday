@@ -4,10 +4,11 @@ package httpapi
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
 
 var codePattern = regexp.MustCompile(`^NVM-DD-[A-HJKMNP-Z2-9]{6}$`)
@@ -51,52 +52,57 @@ func TestEvent_WaktuUTC(t *testing.T) {
 	}
 }
 
-// Pendaftaran umum (0020): username yang tidak ada di daftar mana pun tetap diterima sebagai Regular ('solo' di
-// database dan API), tanpa tautan undangan. No HP disimpan 628..., username setelah CleanAccount, kunci setelah
-// NormalizeAccount. Respons tidak berisi kode registrasi.
-func TestRegistrasi_RegularTanpaDaftar201(t *testing.T) {
+// Nama dari daftar Regular mendapat tipe Regular ('solo' di database dan API, ditampilkan "Regular").
+func TestRegistrasi_RegularDariDaftar201(t *testing.T) {
 	a := newAPI(t)
-	a.ensureTestBatch()
-	body := newReg(person{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: "https://www.tiktok.com/@Budi_NVM?lang=id", Phone: "+62 812-3456-7890"})
+	a.addRegular("budi_nvm")
+	body := newReg(person{FullName: "  Budi Santoso ", Email: " Budi@Email.COM ", AccountName: "@Budi_NVM"})
 	w := a.register(body)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("status = %d %s", w.Code, w.Body)
 	}
 	res := decode[regResult](t, w)
-	if res.Type != "solo" || res.Status != "confirmed" || strings.Join(res.Attendees, ",") != "Budi Santoso" {
+	if !codePattern.MatchString(res.Code) || res.Type != "solo" || res.Status != "confirmed" {
 		t.Errorf("hasil = %+v", res)
 	}
-	code := a.codeOf(body)
-	if !codePattern.MatchString(code) {
-		t.Fatalf("kode di database = %q", code)
+	if strings.Join(res.Attendees, ",") != "Budi Santoso" {
+		t.Errorf("peserta = %v", res.Attendees)
 	}
-	expectNoCode(t, w, code)
+	if strings.Contains(w.Body.String(), "waitlist") {
+		t.Errorf("respons masih memuat daftar tunggu: %s", w.Body)
+	}
 	n := a.env.QueryInt(t, `SELECT count(*) FROM registrations r JOIN attendees x ON x.registration_id = r.id
-		WHERE r.code = $1 AND r.type = 'solo' AND r.status = 'confirmed' AND r.consent_at IS NOT NULL
-		AND r.invited_account_id IS NULL AND r.phone = '6281234567890'
-		AND r.tiktok_username = '@Budi_NVM' AND r.tiktok_key = 'budi_nvm'
-		AND x.email = 'budi@email.com' AND x.full_name = 'Budi Santoso' AND x.role = 'primary' AND x.position = 0`, code)
+		JOIN invited_accounts i ON i.id = r.invited_account_id
+		WHERE r.code = $1 AND r.type = 'solo' AND r.status = 'confirmed' AND r.consent_at IS NOT NULL AND i.tier = 'regular'
+		AND x.email = 'budi@email.com' AND x.full_name = 'Budi Santoso' AND x.role = 'primary' AND x.position = 0`, res.Code)
 	if n != 1 {
 		t.Errorf("baris di database tidak sesuai (%d)", n)
 	}
-	// Regular tidak boleh membawa tamu.
-	e := expectError(t, a.register(newReg(p("rani", "rani"), p("tamu", "tamu"))), http.StatusUnprocessableEntity, CodeValidation)
-	if fieldMessage(e, "attendees") != "Username TikTok ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri." {
-		t.Errorf("Regular dengan tamu = %+v", e.Error)
-	}
 }
 
-// expectNoCode: kode registrasi tidak boleh ada di respons publik, baik sebagai field maupun teks.
-func expectNoCode(t *testing.T, w *httptest.ResponseRecorder, code string) {
-	t.Helper()
-	if _, ok := decode[map[string]any](t, w)["code"]; ok || strings.Contains(w.Body.String(), code) {
-		t.Errorf("respons memuat kode registrasi: %s", w.Body)
+// Nama di luar kedua daftar, atau nonaktif, ditolak di cek nama akun dan di pendaftaran.
+func TestRegistrasi_NamaAsingDitolak(t *testing.T) {
+	a := newAPI(t)
+	a.addRegular("nonaktif")
+	a.env.Exec(t, `UPDATE invited_accounts SET is_active = false WHERE account_key = 'nonaktif'`)
+	for _, name := range []string{"orang_asing", "nonaktif"} {
+		e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": name}), http.StatusNotFound, CodeNotInvited)
+		if e.Error.Message != registration.MsgNotInvited || fieldMessage(e, "account_name") != registration.MsgNotInvited {
+			t.Errorf("cek %s = %+v", name, e.Error)
+		}
+		e = expectError(t, a.register(newReg(p("tamu", name))), http.StatusNotFound, CodeNotInvited)
+		if fieldMessage(e, "attendees[0].account_name") != registration.MsgNotInvited {
+			t.Errorf("daftar %s = %+v", name, e.Error)
+		}
+	}
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations`); n != 0 {
+		t.Errorf("%d registrasi dari nama asing tersimpan", n)
 	}
 }
 
 func TestRegistrasi_Idempotency201Lalu200(t *testing.T) {
 	a := newAPI(t)
-	a.ensureTestBatch()
+	a.addRegular("budi")
 	body := newReg(p("budi", "budi"))
 	first := a.register(body)
 	second := a.register(body)
@@ -104,18 +110,17 @@ func TestRegistrasi_Idempotency201Lalu200(t *testing.T) {
 		t.Fatalf("status = %d lalu %d, mau 201 lalu 200", first.Code, second.Code)
 	}
 	r1, r2 := decode[regResult](t, first), decode[regResult](t, second)
-	if r1.Type != r2.Type || r1.Status != r2.Status {
+	if r1.Code != r2.Code || r1.Status != r2.Status {
 		t.Errorf("kiriman ulang memberi hasil berbeda: %+v vs %+v", r1, r2)
 	}
-	expectNoCode(t, second, a.codeOf(body))
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations`); n != 1 {
 		t.Errorf("%d registrasi tersimpan, mau 1", n)
 	}
 
 	// Key yang sama tetap mengembalikan hasil lama walau pendaftaran sudah ditutup, supaya kiriman ulang
-	// setelah sinyal putus tetap mendapat layar sukses.
+	// setelah sinyal putus tetap mendapat kartu yang sama.
 	a.env.Exec(t, `UPDATE event_config SET is_open = false`)
-	if w := a.register(body); w.Code != http.StatusOK || decode[regResult](t, w).Type != r1.Type {
+	if w := a.register(body); w.Code != http.StatusOK || decode[regResult](t, w).Code != r1.Code {
 		t.Errorf("kiriman ulang saat ditutup = %d %s", w.Code, w.Body)
 	}
 }
@@ -123,9 +128,10 @@ func TestRegistrasi_Idempotency201Lalu200(t *testing.T) {
 func TestRegistrasi_EmailUnik409(t *testing.T) {
 	a := newAPI(t)
 	a.mustRegister(person{FullName: "Budi", Email: "Budi@Email.com", AccountName: "budi"})
+	a.addRegular("budi2")
 
 	e := expectError(t, a.register(newReg(person{FullName: "Budi Dua", Email: "budi@EMAIL.com", AccountName: "budi2"})),
-		http.StatusConflict, CodeDuplicate)
+		http.StatusConflict, CodeDuplicateEmail)
 	if fieldMessage(e, "attendees[0].email") != "Email ini sudah terdaftar." {
 		t.Errorf("pesan kolom = %+v", e.Error.Fields)
 	}
@@ -208,14 +214,14 @@ func TestRegistrasi_TipeDitentukanServer(t *testing.T) {
 
 	// Field type dari browser diabaikan: tipe mengikuti tier nama di daftar.
 	a.addRegular("lainnya", "bukanvip")
-	body := `{"type":"vip","attendees":[{"full_name":"Lain","email":"lain@email.com","account_name":"lainnya","phone":"081234567890","size":"M"}],"consent":true,"idempotency_key":"` + newReg().IdempotencyKey + `"}`
+	body := `{"type":"vip","attendees":[{"full_name":"Lain","email":"lain@email.com","account_name":"lainnya","size":"M"}],"consent":true,"idempotency_key":"` + newReg().IdempotencyKey + `"}`
 	if w := a.send(http.MethodPost, "/api/registrations", body); w.Code != http.StatusCreated || decode[regResult](t, w).Type != "solo" {
 		t.Errorf("type dari browser dipakai: %d %s", w.Code, w.Body)
 	}
 
 	// Nama Regular membawa tamu: 422, tidak ada yang tersimpan.
 	e := expectError(t, a.register(newReg(p("reguler", "bukanvip"), p("tamu2", "tamu2"))), http.StatusUnprocessableEntity, CodeValidation)
-	if fieldMessage(e, "attendees") != "Username TikTok ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri." {
+	if fieldMessage(e, "attendees") != "Nama akun ini ada di daftar Regular, jadi pendaftaran hanya untuk kamu sendiri." {
 		t.Errorf("fields = %+v", e.Error.Fields)
 	}
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM attendees WHERE email = 'reguler@email.com'`); n != 0 {
@@ -265,41 +271,42 @@ func TestRegistrasi_SelaluTerkonfirmasi(t *testing.T) {
 	}
 }
 
-// Satu username TikTok hanya untuk satu registrasi aktif, ada di daftar atau tidak. Penulisan lain dengan kunci
-// sama (huruf besar, @, link profil) ikut ditolak. Setelah batal, username bebas lagi.
-func TestRegistrasi_UsernameSekaliPakai(t *testing.T) {
+// Satu nama Regular hanya untuk satu registrasi aktif, sama seperti VIP.
+func TestRegistrasi_NamaRegularSekaliPakai(t *testing.T) {
 	a := newAPI(t)
+	a.addRegular("ujireguler")
 	first := a.mustRegister(p("rani", "ujireguler"))
-	for _, typed := range []string{" @UjiReguler", "tiktok.com/@ujireguler"} {
-		e := expectError(t, a.register(newReg(p("lain", typed))), http.StatusConflict, CodeDuplicate)
-		if e.Error.Message != "Username TikTok ini sudah terdaftar." || fieldMessage(e, "attendees[0].account_name") != e.Error.Message {
-			t.Errorf("%q = %+v", typed, e.Error)
-		}
+	e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "@UjiReguler"}), http.StatusConflict, CodeAccountTaken)
+	if fieldMessage(e, "account_name") != registration.MsgAccountTaken {
+		t.Errorf("cek kedua = %+v", e.Error)
 	}
+	expectError(t, a.register(newReg(p("lain", " ujireguler"))), http.StatusConflict, CodeAccountTaken)
+
+	// Kartu bisa dibuka lagi dengan email pendaftarnya, seperti nama VIP.
+	if got := decode[regResult](t, a.lookup("ujireguler", "rani@email.com")); got.Code != first.Code || got.Type != "solo" {
+		t.Errorf("lihat kartu Regular = %+v", got)
+	}
+
 	a.cancel(first.Code)
 	if r := a.mustRegister(p("lain", "ujireguler")); r.Type != "solo" {
 		t.Errorf("daftar setelah batal = %+v", r)
-	}
-	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE tiktok_key = 'ujireguler'`); n != 2 {
-		t.Errorf("%d registrasi dengan kunci itu, mau 2 (satu batal)", n)
-	}
-	// Index unik di database menjaga jalur lain, kecuali registrasi yang batal.
-	a.mustRegister(p("satu", "satu"))
-	if err := a.env.ExecErr(`UPDATE registrations SET tiktok_key = 'ujireguler' WHERE tiktok_key = 'satu'`); err == nil ||
-		!strings.Contains(err.Error(), "registrations_tiktok_key_active_key") {
-		t.Errorf("kunci ganda lewat database: %v", err)
 	}
 }
 
 func TestRegistrasi_NamaVIPSekaliPakai(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("ujivip")
-	first := a.mustRegister(p("vina", "ujivip"), p("tamu", "tamu"))
+	first := a.mustRegister(p("vina", "ujivip"))
 	if first.Type != "vip" {
 		t.Fatalf("pendaftaran pertama = %+v", first)
 	}
-	e := expectError(t, a.register(newReg(p("lain", " ujivip"))), http.StatusConflict, CodeDuplicate)
-	if fieldMessage(e, "attendees[0].account_name") != "Username TikTok ini sudah terdaftar." {
+
+	e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "@UjiVIP"}), http.StatusConflict, CodeAccountTaken)
+	if fieldMessage(e, "account_name") != registration.MsgAccountTaken {
+		t.Errorf("cek kedua = %+v", e.Error)
+	}
+	e = expectError(t, a.register(newReg(p("lain", " ujivip"))), http.StatusConflict, CodeAccountTaken)
+	if fieldMessage(e, "attendees[0].account_name") != registration.MsgAccountTaken {
 		t.Errorf("daftar kedua = %+v", e.Error)
 	}
 
@@ -326,7 +333,7 @@ func TestRegistrasi_RateLimit(t *testing.T) {
 		t.Error("tanpa Retry-After")
 	}
 	// IP lain tidak terpengaruh.
-	a.ensureTestBatch()
+	a.addRegular("sari")
 	if w := a.register(newReg(p("sari", "sari"))); w.Code != http.StatusCreated {
 		t.Errorf("IP lain = %d", w.Code)
 	}
@@ -338,9 +345,8 @@ func TestAccountCheck(t *testing.T) {
 	a.addRegular("UjiReguler")
 	a.env.Exec(t, `UPDATE event_config SET max_guests_vip = 2`)
 
-	// Tier dari daftar, dan batas tamu hanya untuk VIP. Nama di luar daftar juga Regular, bukan error.
-	cases := map[string]string{"ujivip": "vip", " @UjiVIP ": "vip", "@@ujivip": "vip", "tiktok.com/@UjiVIP": "vip",
-		"ujireguler": "regular", "@UJIREGULER": "regular", "orang_asing": "regular"}
+	// Tier dari daftar, dan batas tamu hanya untuk VIP.
+	cases := map[string]string{"ujivip": "vip", " @UjiVIP ": "vip", "@@ujivip": "vip", "ujireguler": "regular", "@UJIREGULER": "regular"}
 	for in, want := range cases {
 		w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": in})
 		got := decode[map[string]any](t, w)
@@ -368,11 +374,10 @@ func TestAccountCheck(t *testing.T) {
 
 func TestAccountCheck_RateLimit(t *testing.T) {
 	a := newAPI(t)
-	a.ensureTestBatch()
 	ip := fromIP("192.0.2.20:1234")
-	// Dibatasi supaya daftar VIP tidak bisa ditebak dengan mencoba nama satu per satu.
+	// Nama asing pun dihitung, supaya daftar undangan tidak bisa ditebak dengan mencoba nama satu per satu.
 	for i := 1; i <= 20; i++ {
-		if w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "budi"}, ip); w.Code != http.StatusOK {
+		if w := a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "budi"}, ip); w.Code != http.StatusNotFound {
 			t.Fatalf("cek %d = %d", i, w.Code)
 		}
 	}

@@ -12,9 +12,8 @@ import (
 // Empat peserta dengan isian terpanjang masih jauh di bawah 16 KB. Body yang lebih besar pasti bukan dari formulir.
 const maxRegistrationBody = 16 << 10
 
-// Sengaja tanpa kode registrasi: pendaftar meminta nomornya ke admin lewat WhatsApp. Kode hanya ada di halaman
-// admin dan export.
 type registrationResponse struct {
+	Code      string   `json:"code"`
 	Type      string   `json:"type"`
 	Status    string   `json:"status"`
 	Attendees []string `json:"attendees"`
@@ -47,27 +46,36 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 
 		res, err := deps.Registrations.Register(c.Request.Context(), in)
 		var vErr *registration.ValidationError
-		var dErr *registration.DuplicateError
+		var dErr *registration.DuplicateEmailError
 		var timeErr *registration.InviteTimeError
 		switch {
 		case errors.Is(err, registration.ErrClosed):
 			writeError(c, http.StatusConflict, CodeClosed, "Pendaftaran sudah ditutup.", nil)
 			return
 		case errors.As(err, &timeErr):
-			// Batch tutup di antara membuka formulir dan menekan Kirim.
+			// Biasanya batch tutup di antara cek nama dan tombol Kirim.
 			writeInviteTimeError(c, timeErr, "attendees[0].account_name")
 			return
-		case errors.Is(err, registration.ErrUsernameTaken):
-			writeError(c, http.StatusConflict, CodeDuplicate, registration.MsgUsernameTaken,
-				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgUsernameTaken}})
+		case errors.Is(err, registration.ErrNotInvited):
+			// Nama dinonaktifkan admin di antara cek dan kirim.
+			writeError(c, http.StatusNotFound, CodeNotInvited, registration.MsgNotInvited,
+				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgNotInvited}})
+			return
+		case errors.Is(err, registration.ErrAmbiguous):
+			writeError(c, http.StatusConflict, CodeAmbiguous, registration.MsgAmbiguous,
+				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgAmbiguous}})
+			return
+		case errors.Is(err, registration.ErrAccountTaken):
+			writeError(c, http.StatusConflict, CodeAccountTaken, registration.MsgAccountTaken,
+				[]FieldError{{Field: "attendees[0].account_name", Message: registration.MsgAccountTaken}})
 			return
 		case errors.As(err, &vErr):
 			writeError(c, http.StatusUnprocessableEntity, CodeValidation,
 				"Ada isian yang perlu dicek.", toFieldErrors(vErr.Fields))
 			return
 		case errors.As(err, &dErr):
-			writeError(c, http.StatusConflict, CodeDuplicate,
-				"Ada data yang sudah terdaftar.", toFieldErrors(dErr.Fields))
+			writeError(c, http.StatusConflict, CodeDuplicateEmail,
+				"Ada email yang sudah terdaftar.", toFieldErrors(dErr.Fields))
 			return
 		case err != nil:
 			internalError(c, deps.Log, "simpan pendaftaran", err)
@@ -75,7 +83,7 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 		}
 
 		// 200 untuk kiriman ulang dengan idempotency key yang sama, supaya frontend bisa membedakan
-		// tapi tetap menampilkan layar sukses yang sama.
+		// tapi tetap menampilkan kartu akses yang sama.
 		status := http.StatusCreated
 		if res.Replayed {
 			status = http.StatusOK
@@ -85,8 +93,10 @@ func registerHandler(deps Deps) gin.HandlerFunc {
 	}
 }
 
+// Dipakai juga oleh lookup, supaya kartu yang dibuka lagi persis sama dengan setelah mendaftar.
 func toRegistrationResponse(res registration.Result) registrationResponse {
 	return registrationResponse{
+		Code:      res.Code,
 		Type:      string(res.Type),
 		Status:    string(res.Status),
 		Attendees: res.Names,

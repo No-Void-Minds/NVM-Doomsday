@@ -21,7 +21,7 @@ describe('pemetaan error klien API', () => {
       409,
       JSON.stringify({
         error: {
-          code: 'duplicate',
+          code: 'duplicate_email',
           message: 'Ada email yang sudah terdaftar.',
           fields: [
             { field: 'attendees[1].email', message: 'Email ini sudah terdaftar.' },
@@ -41,7 +41,7 @@ describe('pemetaan error klien API', () => {
       ok: false,
       status: 409,
       error: {
-        code: 'duplicate',
+        code: 'duplicate_email',
         message: 'Ada email yang sudah terdaftar.',
         fields: [{ field: 'attendees[1].email', message: 'Email ini sudah terdaftar.' }],
       },

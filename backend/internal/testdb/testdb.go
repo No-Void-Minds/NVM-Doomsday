@@ -227,23 +227,6 @@ func (e *Env) QueryInt(t testing.TB, sql string, args ...any) int64 {
 	return n
 }
 
-// QueryString seperti QueryInt, untuk kolom teks.
-func (e *Env) QueryString(t testing.TB, sql string, args ...any) string {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	conn, err := pgx.Connect(ctx, e.MigratorURL)
-	if err != nil {
-		t.Fatalf("konek sebagai migrator: %s", redact(err.Error(), e.MigratorURL))
-	}
-	defer conn.Close(ctx)
-	var s string
-	if err := conn.QueryRow(ctx, sql, args...).Scan(&s); err != nil {
-		t.Fatalf("query %q: %v", firstLine(sql), err)
-	}
-	return s
-}
-
 // AppPool login sebagai doomsday_app, sama seperti server dan CLI di produksi.
 func (e *Env) AppPool(t testing.TB) *pgxpool.Pool {
 	t.Helper()

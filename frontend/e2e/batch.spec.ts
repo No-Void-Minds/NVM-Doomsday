@@ -2,6 +2,7 @@ import { TEST_BATCH } from './db'
 import { expect, test } from './fixtures'
 import {
   accountField,
+  cardHeading,
   fillPerson,
   loginAdmin,
   openAdminTab,
@@ -11,7 +12,6 @@ import {
   registerViaApi,
   submitAccount,
   submitRegistration,
-  cardHeading,
   withShipping,
 } from './helpers'
 
@@ -34,10 +34,14 @@ test('nama mana pun bisa daftar di batch terbuka mana pun, batas waktu dari batc
   await db.addBatch('Gelombang 2', "now() - interval '1 hour'", FUTURE)
   await db.addNames('regular', 'budi_buka')
   await openInvite(page)
-  await submitAccount(page, 'budi_buka')
-  await expect(page.getByText(`Konfirmasi sebelum ${FUTURE_TEXT}.`)).toBeVisible()
+  await submitAccount(page, 'budi_buka', { invite: false })
+  const deadline = page.getByText(`Konfirmasi sebelum ${FUTURE_TEXT}.`)
+  await expect(deadline).toBeVisible()
+  const above = await deadline.boundingBox()
+  const group = await primaryGroup(page).boundingBox()
+  expect(above!.y).toBeLessThan(group!.y)
 
-  await fillPerson(primaryGroup(page), withShipping(person('Budi', 'budi_buka')))
+  await fillPerson(primaryGroup(page), withShipping(person('Budi')))
   await submitRegistration(page)
   await expect(cardHeading(page)).toBeFocused()
   // Dicatat di batch terbuka yang tutup paling awal.
@@ -50,7 +54,7 @@ test('nama mana pun bisa daftar di batch terbuka mana pun, batas waktu dari batc
   expect(await db.query(batchOf(reg.code))).toEqual([{ name: 'Gelombang 2' }])
 })
 
-test('jeda antar batch: ditolak di kolom username dengan jam buka batch berikutnya', async ({
+test('jeda antar batch: ditolak di kolom nama akun dengan jam buka batch berikutnya', async ({
   page,
   db,
 }) => {
@@ -59,25 +63,26 @@ test('jeda antar batch: ditolak di kolom username dengan jam buka batch berikutn
   await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
   await db.addBatch('Gelombang 2', FUTURE, "'2100-01-31 21:30+07'")
   await db.addNames('regular', 'budi_nanti')
-  await submitAccount(page, 'budi_nanti')
-  await expect(accountField(page)).toHaveAccessibleDescription(
-    `Contoh: @victorvondoom Konfirmasi dibuka lagi ${FUTURE_TEXT}.`,
-  )
+  await submitAccount(page, 'budi_nanti', { invite: false })
+  await expect(page.getByText(`Konfirmasi dibuka lagi ${FUTURE_TEXT}.`)).toBeVisible()
+  await expect(accountField(page)).toBeFocused()
+  await expect(primaryGroup(page)).toHaveCount(0)
 })
 
 test('setelah batch terakhir tutup: ditolak dengan batas waktunya', async ({ page, db }) => {
   await openInvite(page)
   await db.setBatch(TEST_BATCH, "'1999-12-01 10:00+07'", "'2000-01-01 10:05+07'")
   await db.addNames('vip', 'vip_lama')
-  await submitAccount(page, 'vip_lama')
+  await submitAccount(page, 'vip_lama', { invite: false })
   await expect(
     page.getByText(
       'Batas konfirmasi sudah lewat (Sabtu, 1 Januari 2000 pukul 10.05 WIB). Hubungi admin NVM.',
     ),
   ).toBeVisible()
+  await expect(accountField(page)).toBeFocused()
 })
 
-test('kirim tepat setelah batch tutup: ditolak di kolom username, tanpa registrasi', async ({
+test('kirim tepat setelah batch tutup: ditolak, kembali ke nama akun, tanpa registrasi', async ({
   page,
   db,
 }) => {
@@ -91,6 +96,18 @@ test('kirim tepat setelah batch tutup: ditolak di kolom username, tanpa registra
   await expect(page.getByText(CLOSED_MSG)).toBeVisible()
   await expect(accountField(page)).toBeFocused()
   expect(await db.count('SELECT count(*) FROM registrations')).toBe(0)
+})
+
+test('lihat kartu tetap jalan setelah batch tutup', async ({ page, db, request }) => {
+  await registerViaApi(request, [person('Andi', 'andi_lama')])
+  await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
+  // Semua batch lewat, jadi halaman menawarkan lihat kartu langsung, tanpa cek nama akun.
+  await openInvite(page)
+  await page.getByRole('button', { name: 'Sudah konfirmasi? Lihat kartu saya' }).click()
+  await page.getByRole('textbox', { name: 'Nama', exact: true }).fill('andi_lama')
+  await page.getByRole('textbox', { name: 'E-mail' }).fill('andi@email.com')
+  await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
+  await expect(cardHeading(page)).toBeVisible()
 })
 
 test('admin: buat batch, atur jadwal, jumlah registrasi per batch, nama tanpa batch', async ({

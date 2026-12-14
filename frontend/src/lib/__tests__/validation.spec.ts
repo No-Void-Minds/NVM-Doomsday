@@ -5,15 +5,12 @@ import { describe, expect, it } from 'vitest'
 import type { AttendeeInput } from '@/api/types'
 import {
   cleanAttendee,
-  MSG_USERNAME_NO_KEY,
+  MSG_ACCOUNT_NO_KEY,
   cleanAccount,
-  MSG_PHONE_FORMAT,
-  MSG_PHONE_REQUIRED,
-  normalizePhone,
   rundownProblems,
   looseAccount,
   normalizeAccount,
-  validateUsername,
+  validateAccount,
   validateRegistration,
 } from '@/lib/validation'
 
@@ -79,23 +76,23 @@ describe('looseAccount sama dengan LooseKey di backend', () => {
   })
 })
 
-describe('validateUsername', () => {
-  // Pesan sama dengan ValidateUsername di backend.
+describe('validateAccount', () => {
+  // Pasangan input dan pesan sama dengan TestValidateAccount di backend.
   it.each([
-    ['', 'Username TikTok wajib diisi.'],
-    ['   ', 'Username TikTok wajib diisi.'],
-    ['@', MSG_USERNAME_NO_KEY],
-    ['@@', MSG_USERNAME_NO_KEY],
+    ['', 'Nama akun wajib diisi.'],
+    ['   ', 'Nama akun wajib diisi.'],
+    ['@', MSG_ACCOUNT_NO_KEY],
+    ['@@', MSG_ACCOUNT_NO_KEY],
     // Simbol atau emoji saja: kuncinya kosong.
-    ['\u{1F525} \u2728 \u00b0', MSG_USERNAME_NO_KEY],
-    ['a'.repeat(51), 'Username TikTok maksimal 50 karakter.'],
-    ['bu\u0007di', 'Username TikTok berisi karakter yang tidak valid.'],
+    ['\u{1F525} \u2728 \u00b0', MSG_ACCOUNT_NO_KEY],
+    ['a'.repeat(51), 'Nama akun maksimal 50 karakter.'],
+    ['bu\u0007di', 'Nama akun berisi karakter yang tidak valid.'],
   ])('%j ditolak', (input, message) => {
-    expect(validateUsername(input)).toBe(message)
+    expect(validateAccount(input)).toBe(message)
   })
 
   it.each([' budi ', ' @Budi ', 'a'.repeat(50), '\u00e9'.repeat(50)])('%j lolos', (input) => {
-    expect(validateUsername(input)).toBeNull()
+    expect(validateAccount(input)).toBeNull()
   })
 })
 
@@ -104,7 +101,6 @@ describe('panjang dihitung per karakter seperti backend', () => {
     full_name: 'Budi',
     email: 'budi@email.com',
     account_name: 'budi',
-    phone: '081234567890',
     size: 'M',
   }
   const check = (a: Partial<AttendeeInput>) =>
@@ -123,7 +119,7 @@ describe('panjang dihitung per karakter seperti backend', () => {
 
   it('nama akun 51 ditolak', () => {
     expect(check({ account_name: 'a'.repeat(51) })).toEqual({
-      'attendees[0].account_name': 'Username TikTok maksimal 50 karakter.',
+      'attendees[0].account_name': 'Nama akun maksimal 50 karakter.',
     })
   })
 
@@ -158,7 +154,7 @@ describe('cleanAccount', () => {
       'https://www.tiktok.com/@novoidmindspixar?is_from_webapp=1&sender_device=pc&lang=id'
     expect(link.length).toBeGreaterThan(50)
     expect(cleanAccount(link)).toBe('@novoidmindspixar')
-    expect(validateUsername(link)).toBeNull()
+    expect(validateAccount(link)).toBeNull()
   })
 
   it('@username, tanpa @, dan link jadi kunci yang sama', () => {
@@ -206,35 +202,5 @@ describe('rundownProblems sama dengan eventcontent.ValidateItems di backend', ()
     expect(rundownProblems([row('1', 'A', true), row('2', 'B', true)])).toEqual({
       items: 'Pilih paling banyak satu baris highlight.',
     })
-  })
-})
-
-// Pasangan yang sama dengan TestNormalizePhone di backend.
-describe('normalizePhone sama dengan NormalizePhone di backend', () => {
-  it.each([
-    ['081234567890', '6281234567890'],
-    [' 0812-3456-7890 ', '6281234567890'],
-    ['6281234567890', '6281234567890'],
-    ['+62 812 3456 7890', '6281234567890'],
-    ['+62-812-3456-7890', '6281234567890'],
-    ['0812345678', '62812345678'],
-    ['08123456789012', '628123456789012'],
-  ])('%j jadi %s', (input, phone) => {
-    expect(normalizePhone(input)).toEqual({ phone, problem: null })
-  })
-
-  it.each([
-    ['', MSG_PHONE_REQUIRED],
-    ['   ', MSG_PHONE_REQUIRED],
-    ['081234567', MSG_PHONE_FORMAT],
-    ['081234567890123', MSG_PHONE_FORMAT],
-    ['0212345678', MSG_PHONE_FORMAT],
-    ['81234567890', MSG_PHONE_FORMAT],
-    ['+6281234567890a', MSG_PHONE_FORMAT],
-    ['(0812) 3456 7890', MSG_PHONE_FORMAT],
-    ['0812.3456.7890', MSG_PHONE_FORMAT],
-    ['0812-3456-7890-12345', MSG_PHONE_FORMAT],
-  ])('%j ditolak', (input, problem) => {
-    expect(normalizePhone(input)).toEqual({ phone: '', problem })
   })
 })

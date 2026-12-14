@@ -14,12 +14,11 @@ import { useEvent } from '@/composables/useEvent'
 import { useRecipient } from '@/composables/useRecipient'
 import RegistrationForm from '@/components/invite/RegistrationForm.vue'
 import { api } from '@/api/client'
+import type { RegistrationResult } from '@/api/types'
 import type { RegistrationDraft } from '@/components/invite/RegistrationForm.vue'
 import type { FieldErrors } from '@/lib/validation'
 import { newIdempotencyKey } from '@/lib/uuid'
 import AccessCard from '@/components/invite/AccessCard.vue'
-import CardCheck from '@/components/invite/CardCheck.vue'
-import { readCard, storeCard, type AccessCardData } from '@/lib/accessCard'
 import RundownSheet from '@/components/invite/RundownSheet.vue'
 
 const OPENED_KEY = 'doomsday_opened'
@@ -33,57 +32,72 @@ const faq = computed(() =>
   buildFaq(eventState.value.kind === 'ready' ? eventState.value.event : null),
 )
 // Hanya path yang punya kolom di formulir yang ditempel ke kolom. Sisanya ditampilkan di atas tombol kirim.
-const FORM_FIELD =
-  /^(attendees\[\d+\]\.(full_name|email|account_name|phone|size)|consent|attendees)$/
+const FORM_FIELD = /^(attendees\[\d+\]\.(full_name|email|account_name|size)|consent|attendees)$/
 
 const submitting = ref(false)
 const serverErrors = ref<FieldErrors>({})
 const formError = ref<string | null>(null)
-const storedCard = readCard()
-const card = ref<AccessCardData | null>(storedCard?.card ?? null)
-// Terisi bila kartu dipulihkan dari perangkat, bukan hasil pendaftaran barusan.
-const restoredAt = ref<string | null>(storedCard?.savedAt ?? null)
-// Kode asli dari cek kartu. Hanya di memori, tidak pernah ditulis ke localStorage.
-const releasedCode = ref<string | null>(null)
-const checking = ref(false)
-const checkNote = ref<string | null>(null)
+const CARD_KEY = 'doomsday_card'
 
-// Satu perangkat bisa dipakai mendaftarkan teman. Kartu lama tetap tersimpan sampai pendaftaran baru berhasil.
-async function registerAnother() {
-  card.value = null
-  restoredAt.value = null
-  releasedCode.value = null
-  checkNote.value = null
-  await openForm()
+interface StoredCard {
+  result: RegistrationResult
+  savedAt: string
 }
 
-// Cek ulang kartu yang tampil, untuk melihat apakah admin sudah membuka kodenya. Otomatis sekali saat kartu
-// dipulihkan (diam bila gagal), dan lewat tombol Cek lagi (hasilnya diumumkan).
-async function recheck(manual: boolean) {
-  const c = card.value
-  if (!c?.account || checking.value) return
-  checking.value = true
-  checkNote.value = null
-  const res = await api.checkCard(c.email, c.account)
-  checking.value = false
-  if (res.ok) {
-    releasedCode.value = res.data.code ?? null
-    card.value = { ...c, type: res.data.type, attendees: res.data.attendees }
-    if (manual && !releasedCode.value) {
-      checkNote.value = 'Kode belum dibuka admin. Hubungi admin lewat WhatsApp untuk memintanya.'
+// Isi localStorage bisa rusak atau diubah orang, jadi bentuknya diperiksa sebelum dipakai.
+function isStoredCard(v: unknown): v is StoredCard {
+  if (typeof v !== 'object' || v === null) {
+    return false
+  }
+  const { result, savedAt } = v as Record<string, unknown>
+  if (typeof savedAt !== 'string' || typeof result !== 'object' || result === null) {
+    return false
+  }
+  const r = result as Record<string, unknown>
+  return (
+    typeof r.code === 'string' &&
+    (r.type === 'solo' || r.type === 'vip') &&
+    // 'waitlisted' masih diterima untuk kartu lama yang tersimpan sebelum daftar tunggu dihapus.
+    (r.status === 'confirmed' || r.status === 'waitlisted') &&
+    Array.isArray(r.attendees) &&
+    r.attendees.every((name) => typeof name === 'string')
+  )
+}
+
+// localStorage bisa diblokir di mode privat atau browser bawaan aplikasi. Kalau gagal, kartu tetap tampil
+// di sesi ini, hanya tidak muncul lagi saat link dibuka ulang.
+function readCard(): StoredCard | null {
+  try {
+    const raw = localStorage.getItem(CARD_KEY)
+    if (raw === null) {
+      return null
     }
-  } else if (manual) {
-    checkNote.value = res.error.message
+    const parsed: unknown = JSON.parse(raw)
+    return isStoredCard(parsed) ? parsed : null
+  } catch {
+    return null
   }
 }
 
-async function onCardFound(found: AccessCardData, foundCode: string | null) {
-  card.value = storeCard(found).card
+function storeCard(r: RegistrationResult) {
+  try {
+    const card: StoredCard = { result: r, savedAt: new Date().toISOString() }
+    localStorage.setItem(CARD_KEY, JSON.stringify(card))
+  } catch {
+    // Lihat readCard.
+  }
+}
+
+const storedCard = readCard()
+const result = ref<RegistrationResult | null>(storedCard?.result ?? null)
+const restoredAt = ref<string | null>(storedCard?.savedAt ?? null)
+
+// Satu perangkat bisa dipakai mendaftarkan teman. Kartu lama tetap tersimpan sampai pendaftaran baru berhasil.
+async function registerAnother() {
+  result.value = null
   restoredAt.value = null
-  releasedCode.value = foundCode
-  checkNote.value = null
-  await nextTick()
-  accessCard.value?.focus()
+  lookupOnly.value = false
+  await openForm()
 }
 
 // Formulir baru muncul setelah tombol Konfirmasi Kehadiran diklik, supaya halaman pertama fokus ke undangannya.
@@ -113,6 +127,19 @@ const validUntil = computed(() =>
     : null,
 )
 
+// Lihat kartu dari undangan yang sudah tutup: langsung ke nama akun dan email, tanpa cek nama akun yang akan
+// menolak karena batch-nya tutup.
+const lookupOnly = ref(false)
+
+async function openLookup() {
+  lookupOnly.value = true
+  if (!opened.value) {
+    opened.value = true
+    rememberOpened()
+  }
+  await openForm()
+}
+
 // Video hero tidak dirender sama sekali saat gerak dikurangi, jadi tidak ikut diunduh.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const accessCard = useTemplateRef<InstanceType<typeof AccessCard>>('accessCard')
@@ -120,6 +147,16 @@ const accessCard = useTemplateRef<InstanceType<typeof AccessCard>>('accessCard')
 // Key yang sama dipakai ulang selama isi formulir tidak berubah. Kalau kiriman pertama sebenarnya sudah
 // sampai tapi jawabannya hilang karena sinyal putus, kiriman ulang mendapat pendaftaran yang sama dari server.
 let attempt: { fingerprint: string; key: string } | null = null
+
+// Setelah mendaftar dan setelah kartu lama ditemukan lewat nama akun dan email: tampil, disimpan di
+// perangkat ini, dan fokus pindah ke judul kartu.
+async function showCard(r: RegistrationResult) {
+  result.value = r
+  restoredAt.value = null
+  storeCard(r)
+  await nextTick()
+  accessCard.value?.focus()
+}
 
 async function onRegister(draft: RegistrationDraft) {
   const fingerprint = JSON.stringify(draft)
@@ -136,21 +173,7 @@ async function onRegister(draft: RegistrationDraft) {
   if (res.ok) {
     attempt = null
     refresh()
-    const primary = draft.attendees[0]!
-    // Tipe dari server, nama dan size dari formulir yang dikirim. Tamu hanya ikut kalau server menerimanya
-    // sebagai VIP, dan formulir Regular memang tidak mengirim tamu.
-    card.value = storeCard({
-      type: res.data.type,
-      name: primary.full_name,
-      email: primary.email ?? '',
-      account: primary.account_name ?? '',
-      attendees: draft.attendees.map((a) => ({ full_name: a.full_name, size: a.size ?? '' })),
-    }).card
-    restoredAt.value = null
-    releasedCode.value = null
-    checkNote.value = null
-    await nextTick()
-    accessCard.value?.focus()
+    await showCard(res.data)
     return
   }
 
@@ -211,10 +234,7 @@ function onVisibilityChange() {
   }
 }
 
-onMounted(() => {
-  document.addEventListener('visibilitychange', onVisibilityChange)
-  if (storedCard) void recheck(false)
-})
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibilityChange))
 </script>
 
@@ -226,6 +246,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
     :status="inviteStatus"
     :recheck="loadInviteStatus"
     @open="onOpen"
+    @lookup="openLookup"
   />
 
   <main v-else class="min-h-dvh bg-linear-to-b from-invite-night from-40% to-invite-forest pb-16">
@@ -257,17 +278,13 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
     <!-- Menumpuk 64px di bagian hero yang sudah hampir transparan: tidak ada celah subpiksel di bawah hero,
          dan judul di atas video tetap di atas 4.5:1 terhadap frame paling terang (diukur dengan Playwright). -->
     <div class="relative mx-auto -mt-16 flex w-full max-w-[35rem] flex-col gap-10 px-6">
-      <template v-if="card">
+      <template v-if="result">
         <AccessCard
           ref="accessCard"
-          :card="card"
+          :result="result"
           :show-at="eventState.kind === 'ready' ? eventState.event.show_at : null"
           :show-until="eventState.kind === 'ready' ? eventState.event.show_until : null"
           :saved-at="restoredAt"
-          :code="releasedCode"
-          :checking="checking"
-          :check-note="checkNote"
-          @recheck="recheck(true)"
         />
         <button
           type="button"
@@ -310,8 +327,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
           <EventSpecSheet :event="eventState.event" />
           <RundownSheet />
 
-          <div v-if="!showForm || pageState" class="flex flex-col items-center gap-4">
-            <InviteStateNote v-if="pageState" :text="pageState" />
+          <div
+            v-if="!showForm || (pageState && !lookupOnly)"
+            class="flex flex-col items-center gap-4"
+          >
+            <InviteStateNote v-if="pageState" :text="pageState" @lookup="openLookup" />
             <template v-else>
               <p v-if="validUntil" class="text-center text-sm">
                 Undangan ini berlaku sampai {{ validUntil }}.
@@ -323,15 +343,15 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
             <RegistrationForm
               ref="form"
               :event="eventState.event"
+              :lookup-only="lookupOnly"
               :submitting="submitting"
               :server-errors="serverErrors"
               :form-error="formError"
               @submit="onRegister"
+              @found="showCard"
             />
           </div>
         </template>
-
-        <CardCheck @found="onCardFound" />
 
         <section aria-labelledby="faq-title" class="flex flex-col gap-4">
           <h2 id="faq-title" lang="en" class="text-xl font-normal">Most Asked Questions</h2>

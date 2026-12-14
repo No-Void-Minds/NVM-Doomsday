@@ -59,15 +59,12 @@ export interface AttendeeInput {
   full_name: string
   // Hanya pendaftar utama. Tamu cukup nama lengkap.
   email?: string
-  // Username TikTok pendaftar utama.
   account_name?: string
-  // Hanya pendaftar utama. Dikirim seperti diketik, server menyimpannya dalam format 628...
-  phone?: string
-  // Untuk appreciation product saat tukar tiket. Wajib untuk pendaftar utama dan tamu.
+  // Hanya pendaftar utama, untuk appreciation product saat tukar tiket. Tamu tidak mengirimnya.
   size?: string
 }
 
-// Tipe Regular (solo) atau VIP tidak dikirim. Server menentukannya dari username TikTok pendaftar (attendees[0]).
+// Tipe Regular (solo) atau VIP tidak dikirim. Server menentukannya dari nama akun pendaftar (attendees[0]).
 export interface RegistrationRequest {
   // Indeks 0 selalu pendaftar, sisanya tamu.
   attendees: AttendeeInput[]
@@ -77,8 +74,7 @@ export interface RegistrationRequest {
   website: string
 }
 
-// Cek username TikTok saat kolomnya selesai diisi. Hanya petunjuk tampilan (blok tamu VIP), karena server
-// memutuskan ulang saat mendaftar. Username di luar daftar, atau mirip lebih dari satu nama, tetap 'regular'.
+// Hasil langkah pertama formulir. Hanya petunjuk tampilan, karena server memutuskan ulang saat mendaftar.
 export interface AccountCheckResult {
   tier: InviteTier
   // Hanya untuk VIP: batas tamu saat ini.
@@ -87,8 +83,8 @@ export interface AccountCheckResult {
   closes_at: string
 }
 
-// Sengaja tanpa kode registrasi: nomornya diberikan admin lewat WhatsApp.
 export interface RegistrationResult {
+  code: string
   type: RegistrationType
   status: RegistrationStatus
   attendees: string[]
@@ -103,31 +99,6 @@ export interface AdminSummary {
   sizes: Record<ClothingSize, number>
   // Peserta terkonfirmasi per batch undangan.
   batches: { name: string; confirmed_attendees: number }[]
-}
-
-// Satu baris tabel registrasi di Rekap admin. Kode hanya ada di endpoint admin dan export.
-export interface AdminRegistration {
-  id: string
-  code: string
-  status: 'confirmed' | 'waitlisted' | 'cancelled'
-  type: RegistrationType
-  full_name: string
-  email: string
-  // Format 628... Kosong untuk registrasi dari sebelum pendaftaran umum.
-  phone: string
-  tiktok_username: string
-  guests: number
-  registered_at: string
-  // Terisi: admin sudah membuka kode, pendaftar bisa melihatnya lewat cek kartu.
-  code_released_at: string | null
-}
-
-// Hasil cek kartu publik. code hanya ada kalau admin sudah membukanya.
-export interface CardCheckResult {
-  type: RegistrationType
-  status: 'confirmed' | 'waitlisted' | 'cancelled'
-  attendees: { full_name: string; size: string }[]
-  code?: string
 }
 
 // Status dihitung server dengan aturan yang sama dengan pendaftaran.
@@ -185,7 +156,10 @@ export type ErrorCode =
   | 'validation_failed'
   | 'not_found'
   | 'registration_closed'
-  | 'duplicate'
+  | 'duplicate_email'
+  | 'account_taken'
+  | 'account_not_invited'
+  | 'account_ambiguous'
   | 'invite_in_use'
   | 'invite_not_open'
   | 'invite_expired'

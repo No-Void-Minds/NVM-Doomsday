@@ -204,7 +204,7 @@ test('kata "batch" tidak ada di amplop, surat, halaman, formulir, pesan error, F
   await openInvite(page)
   await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
   await db.addNames('regular', 'budi_nanti')
-  await submitAccount(page, 'budi_nanti')
+  await submitAccount(page, 'budi_nanti', { invite: false })
   await expect(page.getByText('Konfirmasi dibuka lagi')).toBeVisible()
   await noBatchWord(page)
   await db.setBatch('Nanti', "'1999-12-01 10:00+07'", "'2000-01-01 10:05+07'")

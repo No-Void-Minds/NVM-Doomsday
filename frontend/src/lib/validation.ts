@@ -16,7 +16,6 @@ export function cleanAttendee(a: AttendeeInput): AttendeeInput {
   // Tamu tidak punya email dan nama akun, jadi keduanya tidak ikut terkirim.
   if (a.email !== undefined) out.email = a.email.trim().toLowerCase()
   if (a.account_name !== undefined) out.account_name = a.account_name.trim()
-  if (a.phone !== undefined) out.phone = a.phone.trim()
   if (a.size !== undefined) out.size = a.size
   return out
 }
@@ -86,35 +85,17 @@ export function looseAccount(value: string): string {
   return normalizeAccount(value).replace(/[._]/g, '')
 }
 
-export const MSG_USERNAME_NO_KEY =
-  'Username TikTok harus berisi huruf atau angka, bukan hanya simbol atau emoji.'
+export const MSG_ACCOUNT_NO_KEY =
+  'Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji.'
 
-// Sama dengan ValidateUsername di backend. Isian yang kuncinya kosong (simbol atau emoji saja) tidak bisa
-// dicocokkan dengan daftar VIP maupun dicegah terdaftar dua kali.
-export function validateUsername(raw: string): string | null {
+// Langkah pertama formulir. Isian yang kuncinya kosong (simbol atau emoji saja) tidak bisa dicocokkan.
+export function validateAccount(raw: string): string | null {
   const value = cleanAccount(raw)
-  const msg = textProblem(value, 50, 'Username TikTok')
+  const msg = textProblem(value, 50, 'Nama akun')
   if (msg) {
     return msg
   }
-  return normalizeAccount(value) === '' ? MSG_USERNAME_NO_KEY : null
-}
-
-export const MSG_PHONE_REQUIRED = 'No HP wajib diisi.'
-export const MSG_PHONE_FORMAT = 'Format No HP belum benar, contoh: 0812 3456 7890.'
-
-// Sama dengan NormalizePhone di backend: 08..., 628..., atau +628..., boleh berspasi atau bertanda hubung.
-// Hasilnya 628... dengan 9 sampai 13 digit setelah 62.
-export function normalizePhone(raw: string): { phone: string; problem: string | null } {
-  const trimmed = raw.trim()
-  if (trimmed === '') {
-    return { phone: '', problem: MSG_PHONE_REQUIRED }
-  }
-  if (trimmed.length > 24) {
-    return { phone: '', problem: MSG_PHONE_FORMAT }
-  }
-  const m = /^(?:\+62|62|0)(8\d{8,12})$/.exec(trimmed.replace(/[ -]/g, ''))
-  return m ? { phone: `62${m[1]}`, problem: null } : { phone: '', problem: MSG_PHONE_FORMAT }
+  return normalizeAccount(value) === '' ? MSG_ACCOUNT_NO_KEY : null
 }
 
 export function validateRegistration(input: {
@@ -130,14 +111,12 @@ export function validateRegistration(input: {
     const nameMsg = textProblem(a.full_name, 100, 'Nama lengkap')
     if (nameMsg) errors[`${prefix}.full_name`] = nameMsg
 
-    // Sama dengan backend: tamu cukup nama lengkap dan size, email, username, dan No HP-nya tidak dicek.
+    // Sama dengan backend: tamu cukup nama lengkap dan size, email dan nama akunnya tidak dicek.
     if (i === 0) {
-      const accountMsg = validateUsername(a.account_name ?? '')
-      if (accountMsg) errors[`${prefix}.account_name`] = accountMsg
       const emailMsg = emailProblem(a.email ?? '')
       if (emailMsg) errors[`${prefix}.email`] = emailMsg
-      const { problem } = normalizePhone(a.phone ?? '')
-      if (problem) errors[`${prefix}.phone`] = problem
+      const accountMsg = textProblem(a.account_name ?? '', 50, 'Nama akun')
+      if (accountMsg) errors[`${prefix}.account_name`] = accountMsg
     }
 
     sizeProblems(a, prefix, errors)

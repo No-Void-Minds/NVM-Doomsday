@@ -12,14 +12,9 @@ SELECT email::text AS email FROM attendees WHERE is_active AND email = ANY(@emai
 -- name: InsertRegistration :one
 -- Tanpa batas kursi: registrasi baru selalu confirmed. Waktu memakai clock_timestamp(), bukan now(), supaya
 -- urutan created_at sama dengan urutan pendaftaran diproses di bawah kunci acara (dipakai urutan ekspor).
--- invited_account_id hanya terisi untuk VIP sejak pendaftaran dibuka untuk umum (migrasi 0020).
-INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, batch_id, phone, tiktok_username, tiktok_key, consent_at, created_at, status_changed_at)
-VALUES (@code, @type, 'confirmed', @idempotency_key, @invited_account_id, @batch_id, @phone, @tiktok_username, @tiktok_key, clock_timestamp(), clock_timestamp(), clock_timestamp())
+INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, batch_id, consent_at, created_at, status_changed_at)
+VALUES (@code, @type, 'confirmed', @idempotency_key, @invited_account_id, @batch_id, clock_timestamp(), clock_timestamp(), clock_timestamp())
 RETURNING *;
-
--- name: TiktokKeyTaken :one
--- Dicek sebelum insert di bawah kunci event. Index unik registrations_tiktok_key_active_key tetap penjaga terakhir.
-SELECT EXISTS (SELECT 1 FROM registrations WHERE tiktok_key = @tiktok_key AND status <> 'cancelled');
 
 -- name: InsertAttendee :exec
 -- size wajib untuk pendaftar utama (CHECK attendees_primary_size), NULL untuk tamu lama. Email dan nama akun
@@ -41,21 +36,18 @@ SET full_name = @full_name, email = @email, account_name = @account_name,
 WHERE registration_id = (SELECT id FROM registrations WHERE code = @code)
   AND position = @position
 RETURNING *;
--- name: UpdateRegistrationTiktok :exec
--- Dipanggil CLI rename saat nama akun pendaftar utama diganti, supaya kunci anti pendaftaran ganda ikut berubah.
-UPDATE registrations SET tiktok_username = @tiktok_username, tiktok_key = @tiktok_key WHERE code = @code;
-
--- name: SetCodeReleased :execrows
--- Buka kode untuk cek kartu publik. Waktu pertama dibuka dipertahankan kalau diklik ulang.
-UPDATE registrations SET code_released_at = COALESCE(code_released_at, now()) WHERE id = @id;
-
--- name: ClearCodeReleased :execrows
-UPDATE registrations SET code_released_at = NULL WHERE id = @id;
-
--- name: FindRegistrationForCheck :one
--- Cek kartu publik: email pendaftar utama dan kunci username TikTok harus cocok pada registrasi yang belum batal.
--- Email aktif unik (attendees_email_active_key), jadi paling banyak satu baris.
-SELECT r.id, r.code, r.type, r.status, r.code_released_at
-FROM registrations r
-JOIN attendees p ON p.registration_id = r.id AND p.position = 0
-WHERE p.email = @email::text AND r.tiktok_key = @tiktok_key::text AND r.status <> 'cancelled';
+-- name: LookupRegistration :one
+-- Lihat kartu dari perangkat lain. Satu query yang sama untuk cocok dan tidak cocok, termasuk nama peserta
+-- supaya waktu respons tidak membocorkan email mana yang terdaftar.
+-- Email aktif unik (attendees_email_active_key), jadi paling banyak satu baris. Nama akun dicocokkan di Go
+-- dengan NormalizeAccount, sama seperti saat mendaftar.
+SELECT
+    r.code,
+    r.type,
+    r.status,
+    -- Pendaftar utama selalu punya nama akun (CHECK attendees_primary_email_account).
+    COALESCE(p.account_name, '')::text AS account_name,
+    (SELECT array_agg(x.full_name ORDER BY x.position) FROM attendees x WHERE x.registration_id = r.id)::text[] AS names
+FROM attendees p
+JOIN registrations r ON r.id = p.registration_id
+WHERE p.email = @email::text AND p.position = 0 AND p.is_active AND r.status <> 'cancelled';

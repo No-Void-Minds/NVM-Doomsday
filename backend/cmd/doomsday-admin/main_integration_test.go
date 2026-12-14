@@ -80,10 +80,6 @@ func (e cliEnv) register(t *testing.T, people ...registration.AttendeeRequest) r
 			people[i].Size = "M"
 		}
 	}
-	// No HP wajib untuk pendaftar utama sejak migrasi 0020.
-	if people[0].Phone == "" {
-		people[0].Phone = "081234567890"
-	}
 	in, errs := registration.Validate(registration.Request{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()})
 	if len(errs) > 0 {
 		t.Fatalf("data uji tidak valid: %v", errs)

@@ -156,7 +156,6 @@ type person struct {
 	FullName    string `json:"full_name"`
 	Email       string `json:"email"`
 	AccountName string `json:"account_name"`
-	Phone       string `json:"phone,omitempty"`
 	Size        string `json:"size,omitempty"`
 }
 
@@ -167,10 +166,8 @@ type regBody struct {
 	Website        string   `json:"website"`
 }
 
-// Code sengaja tidak dibaca dari JSON: respons publik tidak lagi berisi kode. mustRegister dan codeOf
-// mengisinya dari database supaya test admin tetap bisa memakai kode.
 type regResult struct {
-	Code      string   `json:"-"`
+	Code      string   `json:"code"`
 	Type      string   `json:"type"`
 	Status    string   `json:"status"`
 	Attendees []string `json:"attendees"`
@@ -188,22 +185,13 @@ func p(name, account string) person {
 	return person{FullName: name, Email: name + "@email.com", AccountName: account}
 }
 
-// codeOf mengambil kode registrasi dari database lewat idempotency key, karena respons publik tidak memuatnya.
-func (a *api) codeOf(body regBody) string {
-	a.t.Helper()
-	return a.env.QueryString(a.t, `SELECT code FROM registrations WHERE idempotency_key = $1`, body.IdempotencyKey)
-}
-
-// newReg melengkapi size yang kosong (wajib untuk pendaftar utama sejak Sprint 13, dan untuk tamu sejak migrasi
-// 0019) dan No HP pendaftar utama (wajib sejak 0020). Test yang menguji isian kosong menyusun regBody sendiri.
+// newReg melengkapi size yang kosong: wajib untuk pendaftar utama sejak Sprint 13, dan untuk tamu sejak migrasi
+// 0019. Test yang menguji size kosong menyusun regBody sendiri.
 func newReg(people ...person) regBody {
 	for i := range people {
 		if people[i].Size == "" {
 			people[i].Size = "M"
 		}
-	}
-	if len(people) > 0 && people[0].Phone == "" {
-		people[0].Phone = "0812 3456 7890"
 	}
 	return regBody{Attendees: people, Consent: true, IdempotencyKey: uuid.NewString()}
 }
@@ -214,19 +202,22 @@ func (a *api) register(body regBody, opts ...reqOpt) *httptest.ResponseRecorder 
 }
 
 // mustRegister untuk menyiapkan keadaan: gagal di sini berarti test-nya sendiri yang salah susun.
-// Batch uji (selalu terbuka) dibuat; pendaftaran terbuka untuk umum, jadi tidak perlu undangan. Test VIP
-// memanggil addVip lebih dulu.
+// Nama pendaftar utama yang belum ada di daftar mana pun otomatis masuk daftar Regular, dan batch uji (selalu
+// terbuka) dibuat, supaya test yang hanya butuh registrasi tidak perlu menyiapkan undangan. Test VIP memanggil addVip
+// lebih dulu.
 func (a *api) mustRegister(people ...person) regResult {
 	a.t.Helper()
-	a.ensureTestBatch()
-	body := newReg(people...)
-	w := a.register(body)
+	if len(people) > 0 {
+		name := people[0].AccountName
+		a.ensureTestBatch()
+		a.env.Exec(a.t, `INSERT INTO invited_accounts (account_name, account_key, tier)
+			VALUES ($1, $2, 'regular') ON CONFLICT (account_key) DO NOTHING`, name, registration.NormalizeAccount(name))
+	}
+	w := a.register(newReg(people...))
 	if w.Code != http.StatusCreated {
 		a.t.Fatalf("pendaftaran %v = %d %s", people, w.Code, w.Body)
 	}
-	res := decode[regResult](a.t, w)
-	res.Code = a.codeOf(body)
-	return res
+	return decode[regResult](a.t, w)
 }
 
 // invite menambah nama ke daftar lewat API admin asli, seperti yang dilakukan admin. Batch uji ikut dibuat

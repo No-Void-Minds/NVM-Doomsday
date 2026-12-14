@@ -14,7 +14,8 @@ const props = defineProps<{
   // Status diambil ulang saat amplop diketuk, karena jam tutup bisa lewat selama halaman terbuka.
   recheck: () => Promise<InviteStatus>
 }>()
-const emit = defineEmits<{ open: [] }>()
+// lookup: pengunjung undangan yang sudah tutup ingin melihat kartu yang sudah ada.
+const emit = defineEmits<{ open: []; lookup: [] }>()
 
 // Undangan yang tidak terbuka: amplop tetap tersegel, dengan cap dan teks keadaannya.
 const sealed = computed(() => inviteStateText(props.status))
@@ -383,7 +384,13 @@ function accept() {
 
       <!-- Petunjuk dan tombol berbagi satu sel grid, supaya amplop tidak bergeser saat tombol muncul. -->
       <div class="mt-3 grid min-h-11 justify-items-center">
-        <InviteStateNote v-if="sealed" ref="note" class="[grid-area:1/1]" :text="sealed" />
+        <InviteStateNote
+          v-if="sealed"
+          ref="note"
+          class="[grid-area:1/1]"
+          :text="sealed"
+          @lookup="emit('lookup')"
+        />
         <!-- Selama status dimuat petunjuknya belum tampil, supaya tidak berganti teks begitu status datang. -->
         <p
           v-else

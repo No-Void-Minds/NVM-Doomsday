@@ -67,7 +67,7 @@ func TestSize_TersimpanTanpaAlamat(t *testing.T) {
 	a := newAPI(t)
 	a.addVip("vipku")
 	a.ensureTestBatch()
-	body := `{"attendees":[{"full_name":"Vina","email":"vina@email.com","account_name":"vipku","phone":"081234567890","address":"Jl. Lama No. 1, Jakarta","size":"XL"},` +
+	body := `{"attendees":[{"full_name":"Vina","email":"vina@email.com","account_name":"vipku","address":"Jl. Lama No. 1, Jakarta","size":"XL"},` +
 		`{"full_name":"sari","email":"sari@email.com","account_name":"sari","size":"S"}],"consent":true,"idempotency_key":"` + uuid.NewString() + `"}`
 	w := a.send(http.MethodPost, "/api/registrations", body)
 	if w.Code != http.StatusCreated || decode[regResult](t, w).Type != "vip" {
@@ -205,7 +205,7 @@ func TestEvent_ExchangeUntil(t *testing.T) {
 	}
 }
 
-// Tamu dari registrasi sebelum migrasi 0019 tidak punya size. Datanya tetap diekspor (size
+// Tamu dari registrasi sebelum migrasi 0019 tidak punya size. Datanya tetap bisa di-lookup, diekspor (size
 // kosong), dan dihitung di rekap, berdampingan dengan tamu baru yang size-nya tersimpan.
 func TestSize_TamuLamaTanpaSizeTetapJalan(t *testing.T) {
 	a := newAPI(t)
@@ -220,8 +220,13 @@ func TestSize_TamuLamaTanpaSizeTetapJalan(t *testing.T) {
 		t.Error("size tamu baru tidak tersimpan")
 	}
 
+	w := a.lookup("viplama", "lina@email.com")
+	if w.Code != http.StatusOK || decode[regResult](t, w).Code != lama.Code {
+		t.Fatalf("lookup registrasi lama = %d %s", w.Code, w.Body)
+	}
+
 	a.login()
-	w := a.send(http.MethodGet, "/api/admin/export?format=csv", nil)
+	w = a.send(http.MethodGet, "/api/admin/export?format=csv", nil)
 	if w.Code != http.StatusOK {
 		t.Fatalf("ekspor = %d %s", w.Code, w.Body)
 	}
