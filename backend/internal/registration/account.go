@@ -14,24 +14,18 @@ import (
 	"unicode"
 )
 
-// ErrAccountTaken: nama akun undangan sudah dipakai registrasi lain yang belum batal.
-var ErrAccountTaken = errors.New("nama akun sudah dipakai")
+// ErrUsernameTaken: username TikTok (kuncinya) sudah dipakai registrasi lain yang belum batal, atau nama VIP yang
+// cocok sudah dipakai.
+var ErrUsernameTaken = errors.New("username tiktok sudah terdaftar")
 
-// ErrNotInvited: nama akun tidak ada di daftar Regular maupun VIP, atau sudah dinonaktifkan.
+const MsgUsernameTaken = "Username TikTok ini sudah terdaftar."
+
+// ErrNotInvited dan ErrAmbiguous hanya dipakai di dalam paket: sejak pendaftaran dibuka untuk umum, keduanya
+// berarti pendaftaran Regular.
 var ErrNotInvited = errors.New("nama akun tidak ada di daftar undangan")
-
-// Daftar tim campuran @username dan nama profil, jadi pendaftar diarahkan mencoba bentuk lainnya. Pesan sama untuk
-// semua yang tidak cocok, supaya tidak membocorkan ada tidaknya nama yang mirip.
-const MsgNotInvited = "Nama kamu tidak ditemukan. Hubungi admin NVM untuk informasi lebih lanjut!"
 
 // ErrAmbiguous: kunci persis tidak ketemu, dan kunci longgar cocok dengan lebih dari satu nama aktif.
 var ErrAmbiguous = errors.New("nama akun cocok dengan lebih dari satu nama undangan")
-
-// Tidak menyebut nama-nama yang mirip, supaya isi daftar undangan tidak bocor.
-const MsgAmbiguous = "Ada lebih dari satu nama yang mirip. Tulis @username persis, termasuk titik atau garis bawahnya."
-
-// Dipakai API dan frontend. Pemilik akun bisa melihat kartunya lagi lewat /api/registrations/lookup.
-const MsgAccountTaken = "Nama akun ini sudah terdaftar. Kalau ini nama akunmu, lihat kartumu dengan email yang dipakai waktu mendaftar."
 
 // NormalizeAccount menghasilkan kunci pencocokan daftar undangan dari nama tampilan TikTok ("AREZ  store°"):
 // huruf kotak dan bulat hitam dipetakan ke A sampai Z, lalu Unicode NFKC (huruf gaya seperti 𝓐 dan huruf lebar
@@ -115,7 +109,7 @@ func CleanAccount(s string) string {
 // MsgAccountNoKey: nama yang isinya hanya simbol atau emoji tidak punya kunci untuk dicocokkan.
 const MsgAccountNoKey = "Nama akun harus berisi huruf atau angka, bukan hanya simbol atau emoji."
 
-// ValidateAccount untuk langkah pertama formulir: aturan yang sama dengan kolom nama akun pendaftar.
+// ValidateAccount untuk nama yang ditambahkan admin ke daftar undangan Regular dan VIP.
 func ValidateAccount(raw string) (string, []FieldError) {
 	var errs []FieldError
 	add := func(field, msg string) {
@@ -131,17 +125,43 @@ func ValidateAccount(raw string) (string, []FieldError) {
 	return account, errs
 }
 
-// CheckAccount hanya petunjuk untuk tampilan formulir. Register mengambil keputusan ulang di bawah
-// kunci event, karena di antara cek dan kirim nama itu bisa dinonaktifkan, dipindah, atau dipakai orang lain.
-// Urutannya: tidak diundang, sudah dipakai (supaya Lihat kartu saya tetap ditawarkan kapan pun), baru jadwal batch.
-func (s *Service) CheckAccount(ctx context.Context, account string) (AccountCheck, error) {
-	q := sqlc.New(s.pool)
+// MsgUsernameNoKey: username yang isinya hanya simbol atau emoji tidak punya kunci untuk dicocokkan.
+const MsgUsernameNoKey = "Username TikTok harus berisi huruf atau angka, bukan hanya simbol atau emoji."
+
+// ValidateUsername untuk cek VIP saat kolom username selesai diisi: aturan yang sama dengan Validate.
+func ValidateUsername(raw string) (string, []FieldError) {
+	var errs []FieldError
+	add := func(field, msg string) {
+		errs = append(errs, FieldError{Field: field, Message: msg})
+	}
+	account := CleanAccount(raw)
+	checkText(account, 50, "account_name", "Username TikTok", add)
+	if len(errs) == 0 && NormalizeAccount(account) == "" {
+		add("account_name", MsgUsernameNoKey)
+	}
+	return account, errs
+}
+
+// matchInvited: username cocok (persis lalu longgar) dengan satu nama aktif di daftar. Tidak ketemu atau ambigu
+// bukan error: pendaftaran tetap jalan sebagai Regular tanpa nama undangan.
+func matchInvited(ctx context.Context, q *sqlc.Queries, account string) (sqlc.FindInvitedAccountRow, bool, error) {
 	inv, err := findInvited(ctx, q, account)
 	switch {
+	case errors.Is(err, ErrNotInvited), errors.Is(err, ErrAmbiguous):
+		return inv, false, nil
 	case err != nil:
+		return inv, false, err
+	}
+	return inv, true, nil
+}
+
+// CheckAccount hanya petunjuk untuk tampilan formulir (blok tamu VIP). Register memutuskan ulang di bawah kunci
+// event. Jadwal batch tetap dicek di sini seperti sebelum pendaftaran dibuka untuk umum.
+func (s *Service) CheckAccount(ctx context.Context, account string) (AccountCheck, error) {
+	q := sqlc.New(s.pool)
+	inv, found, err := matchInvited(ctx, q, account)
+	if err != nil {
 		return AccountCheck{}, err
-	case inv.Used:
-		return AccountCheck{}, ErrAccountTaken
 	}
 	all, err := schedules(ctx, q)
 	if err != nil {
@@ -151,12 +171,13 @@ func (s *Service) CheckAccount(ctx context.Context, account string) (AccountChec
 	if err != nil {
 		return AccountCheck{}, err
 	}
-	return AccountCheck{Tier: inv.Tier, ClosesAt: closesAt}, nil
+	vip := found && inv.Tier == sqlc.InviteTierVip
+	return AccountCheck{VIP: vip, ClosesAt: closesAt}, nil
 }
 
 type AccountCheck struct {
-	Tier sqlc.InviteTier
-	// Akhir menit batas konfirmasi batch, ditampilkan formulir di langkah 2.
+	VIP bool
+	// Akhir menit batas konfirmasi batch.
 	ClosesAt time.Time
 }
 

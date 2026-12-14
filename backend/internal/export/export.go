@@ -28,6 +28,9 @@ var header = []string{
 	"Nama akun",
 	"Waktu daftar (WIB)",
 	"Batch",
+	// Di akhir supaya urutan kolom lama tidak bergeser. Diisi di semua baris registrasi, termasuk baris tamu.
+	"No HP",
+	"Username TikTok",
 }
 
 var statusLabel = map[sqlc.RegistrationStatus]string{
@@ -56,6 +59,9 @@ type Row struct {
 	RegisteredAt time.Time
 	// Nama batch saat mendaftar. Kosong untuk registrasi dari sebelum migrasi 0012.
 	Batch string
+	// Milik pendaftar utama. No HP kosong untuk registrasi dari sebelum migrasi 0020.
+	Phone          string
+	TiktokUsername string
 }
 
 // FromDB mempertahankan urutan dari query ListExportRows: waktu daftar, pendaftar utama di atas tamunya.
@@ -63,17 +69,19 @@ func FromDB(rows []sqlc.ListExportRowsRow) []Row {
 	out := make([]Row, 0, len(rows))
 	for _, r := range rows {
 		row := Row{
-			Code:         r.Code,
-			Status:       statusLabel[r.Status],
-			Type:         registration.TypeLabel(r.Type),
-			Role:         roleLabel[r.Role],
-			PrimaryName:  r.PrimaryName,
-			FullName:     r.FullName,
-			Email:        r.Email,
-			Size:         string(r.Size.ClothingSize),
-			AccountName:  r.AccountName,
-			RegisteredAt: r.CreatedAt,
-			Batch:        r.BatchName,
+			Code:           r.Code,
+			Status:         statusLabel[r.Status],
+			Type:           registration.TypeLabel(r.Type),
+			Role:           roleLabel[r.Role],
+			PrimaryName:    r.PrimaryName,
+			FullName:       r.FullName,
+			Email:          r.Email,
+			Size:           string(r.Size.ClothingSize),
+			AccountName:    r.AccountName,
+			RegisteredAt:   r.CreatedAt,
+			Batch:          r.BatchName,
+			Phone:          r.Phone,
+			TiktokUsername: r.TiktokUsername,
 		}
 		out = append(out, row)
 	}
@@ -112,6 +120,8 @@ func WriteCSV(w io.Writer, rows []Row) error {
 			safeCSVCell(r.AccountName),
 			r.registeredCell(),
 			safeCSVCell(r.Batch),
+			r.Phone,
+			safeCSVCell(r.TiktokUsername),
 		}
 		if err := cw.Write(record); err != nil {
 			return err
@@ -164,6 +174,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 		values := []any{
 			r.Code, r.Status, r.Type, r.Role,
 			r.PrimaryName, r.FullName, r.Email, r.Size, r.AccountName, r.registeredCell(), r.Batch,
+			r.Phone, r.TiktokUsername,
 		}
 		if err := f.SetSheetRow(sheet, cell, &values); err != nil {
 			return err
@@ -176,7 +187,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 	}); err != nil {
 		return err
 	}
-	widths := []float64{18, 15, 9, 11, 26, 26, 30, 6, 20, 20, 16}
+	widths := []float64{18, 15, 9, 11, 26, 26, 30, 6, 20, 20, 16, 16, 20}
 	for i, width := range widths {
 		col, err := excelize.ColumnNumberToName(i + 1)
 		if err != nil {

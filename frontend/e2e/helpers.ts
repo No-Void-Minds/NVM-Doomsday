@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
-import { accountKey, TestDb } from './db'
+import { TestDb } from './db'
 import { E2E_ADMIN_PASSWORD } from './env'
 import { expect } from './fixtures'
 
@@ -12,10 +12,14 @@ export const CONSENT = 'Data ini hanya dipakai untuk acara nonton bareng ini.'
 export interface Person {
   name: string
   email: string
+  // Username TikTok. Hanya pendaftar utama.
   account?: string
   // Hanya pendaftar utama. Diisi otomatis oleh registerSolo dan registerViaApi kalau kosong.
+  phone?: string
   size?: string
 }
+
+export const DEFAULT_PHONE = '0812 3456 7890'
 
 export function person(name: string, account = name): Person {
   return { name, email: `${name.toLowerCase().replace(/\s+/g, '.')}@email.com`, account }
@@ -30,45 +34,48 @@ export async function openInvite(page: Page, path = '/') {
 
 export const confirmButton = (page: Page) =>
   page.getByRole('button', { name: 'Konfirmasi Kehadiran' })
-export const accountField = (page: Page) => page.getByRole('textbox', { name: 'Nama', exact: true })
+export const primaryGroup = (page: Page) => page.getByRole('group', { name: 'Data Kamu' })
+export const accountField = (page: Page) =>
+  primaryGroup(page).getByRole('textbox', { name: 'Username TikTok', exact: true })
+export const guestGroup = (page: Page, n: number) =>
+  page.getByRole('group', { name: `Tamu ${n}`, exact: true })
+export const VIP_NOTE = 'Username ini ada di daftar VIP.'
+export const SOLO_NOTE = '*Undangan berlaku untuk 1 orang (1 kursi)'
 
-// Hanya nama undangan yang bisa mendaftar. Nama yang belum ada di daftar mana pun dimasukkan ke daftar Regular,
-// supaya test yang tidak menguji daftar undangan tetap ringkas. Nama VIP disiapkan test dengan db.addVip lebih
-// dulu. Nama yang memang tidak valid (kosong, hanya @, terlalu panjang) dilewati: test itu menguji validasinya.
-export async function inviteAsRegular(...names: string[]) {
-  const valid = names.filter((n) => accountKey(n) !== '' && n.trim().length <= 50)
-  await new TestDb().addRegular(...valid)
-}
-
-// Formulir baru muncul setelah Konfirmasi Kehadiran diklik, jadi tombol itu diklik dulu kalau masih ada.
-// invite: false untuk test nama yang memang tidak ada di daftar undangan.
-export async function submitAccount(page: Page, account: string, opts = { invite: true }) {
-  if (opts.invite) {
-    await inviteAsRegular(account)
-  }
+// Formulir muncul setelah Konfirmasi Kehadiran diklik, jadi tombol itu diklik dulu kalau masih ada.
+export async function openForm(page: Page) {
   // Tunggu data acara selesai dimuat, baru tahu formulir sudah terbuka atau belum.
-  await expect(confirmButton(page).or(accountField(page))).toBeVisible()
+  await expect(confirmButton(page).or(primaryGroup(page))).toBeVisible()
   if (await confirmButton(page).isVisible()) {
     await confirmButton(page).click()
   }
-  await accountField(page).fill(account)
-  await page.getByRole('button', { name: 'Lanjutkan Isi Data' }).click()
+  await expect(primaryGroup(page)).toBeVisible()
 }
 
-export const primaryGroup = (page: Page) => page.getByRole('group', { name: 'Data Kamu' })
-export const guestGroup = (page: Page, n: number) =>
-  page.getByRole('group', { name: `Tamu ${n}`, exact: true })
+// Mengisi username TikTok lalu keluar dari kolomnya, seperti pengunjung. Cek VIP berjalan saat kolom ditinggal.
+export async function submitAccount(page: Page, account: string) {
+  await openForm(page)
+  const check = page.waitForResponse('**/api/account-check').catch(() => null)
+  await accountField(page).fill(account)
+  await accountField(page).blur()
+  await check
+}
 
 export async function fillPerson(scope: Locator, p: Person) {
   await scope.getByRole('textbox', { name: 'Nama Lengkap', exact: true }).fill(p.name)
-  // Tamu hanya punya Nama Lengkap: E-mail dan Nama Akun diisi kalau kolomnya ada.
-  const email = scope.getByRole('textbox', { name: 'E-mail', exact: true })
+  // Tamu hanya punya Nama Lengkap: No HP, Email, dan Username TikTok diisi kalau kolomnya ada.
+  const phone = scope.getByRole('textbox', { name: 'No HP', exact: true })
+  if ((await phone.count()) > 0) {
+    await phone.fill(p.phone ?? DEFAULT_PHONE)
+  }
+  const email = scope.getByRole('textbox', { name: 'Email', exact: true })
   if ((await email.count()) > 0) {
     await email.fill(p.email)
   }
-  const account = scope.getByRole('textbox', { name: 'Nama', exact: true })
+  const account = scope.getByRole('textbox', { name: 'Username TikTok', exact: true })
   if (p.account !== undefined && (await account.count()) > 0) {
     await account.fill(p.account)
+    await account.blur()
   }
   if (p.size !== undefined) {
     // Radio asli tersembunyi di dalam pil, jadi yang diklik pilnya, seperti pengunjung.
@@ -90,42 +97,54 @@ export async function submitRegistration(page: Page) {
   await page.getByRole('button', { name: 'Kirim Konfirmasi' }).click()
 }
 
-export const cardHeading = (page: Page) => page.getByRole('heading', { name: 'YOUR ACCESS CODE' })
+// Layar setelah mendaftar. Kode registrasi sengaja tidak tampil: pendaftar memintanya ke admin lewat WhatsApp.
+export const successHeading = (page: Page) =>
+  page.getByRole('heading', { name: 'Pendaftaran berhasil' })
 
-export async function cardCode(page: Page): Promise<string> {
-  const code = page.getByText(/^\s*NVM-DD-[A-HJKMNP-Z2-9]{6}\s*$/)
-  await expect(code).toBeVisible()
-  return (await code.textContent())?.trim() ?? ''
+// Kode hanya bisa dibaca dari database (atau halaman admin), tidak dari halaman publik.
+export async function codeOfEmail(email: string): Promise<string> {
+  const rows = await new TestDb().query<{ code: string }>(
+    `SELECT r.code FROM registrations r JOIN attendees a ON a.registration_id = r.id
+     WHERE a.position = 0 AND a.email = $1 AND r.status <> 'cancelled'`,
+    [email.trim().toLowerCase()],
+  )
+  return rows[0]?.code ?? ''
 }
 
-// Seluruh pendaftaran Regular dari langkah nama akun sampai kartu akses.
+// Seluruh pendaftaran Regular sampai layar sukses. Kode diambil dari database.
 export async function registerSolo(page: Page, p: Person): Promise<string> {
-  await submitAccount(page, p.account ?? p.name)
+  await openForm(page)
   await fillPerson(primaryGroup(page), withShipping(p))
   await submitRegistration(page)
-  await expect(cardHeading(page)).toBeFocused()
-  return cardCode(page)
+  await expect(successHeading(page)).toBeFocused()
+  return codeOfEmail(p.email)
 }
 
 // Untuk menyiapkan keadaan lewat API asli, dengan header yang sama dengan halaman (termasuk IP uji).
+// Pendaftaran terbuka untuk umum, jadi tidak perlu undangan. Kode diambil dari database karena respons publik
+// tidak memuatnya.
 export async function registerViaApi(request: APIRequestContext, people: Person[]) {
-  await inviteAsRegular(people[0]?.account ?? people[0]?.name ?? '')
   const res = await request.post('/api/registrations', {
     data: {
-      attendees: people.map((p, i) => ({
-        full_name: p.name,
-        email: p.email,
-        account_name: p.account ?? p.name,
-        // Size wajib untuk pendaftar utama dan tamu (migrasi 0019).
-        size: p.size ?? 'M',
-      })),
+      attendees: people.map((p, i) =>
+        i === 0
+          ? {
+              full_name: p.name,
+              email: p.email,
+              account_name: p.account ?? p.name,
+              phone: p.phone ?? DEFAULT_PHONE,
+              size: p.size ?? 'M',
+            }
+          : { full_name: p.name, size: p.size ?? 'M' },
+      ),
       consent: true,
       idempotency_key: randomUUID(),
       website: '',
     },
   })
   expect(res.status(), await res.text()).toBe(201)
-  return (await res.json()) as { code: string; status: string; type: string }
+  const body = (await res.json()) as { status: string; type: string }
+  return { ...body, code: await codeOfEmail(people[0]?.email ?? '') }
 }
 
 export async function loginAdmin(page: Page) {

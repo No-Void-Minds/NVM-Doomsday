@@ -47,3 +47,42 @@ func exportHandler(deps Deps) gin.HandlerFunc {
 		c.Data(http.StatusOK, contentType, buf.Bytes())
 	}
 }
+
+// Satu baris per registrasi untuk tabel di Rekap admin. Kode hanya ada di endpoint admin dan export.
+type adminRegistration struct {
+	Code           string    `json:"code"`
+	Status         string    `json:"status"`
+	Type           string    `json:"type"`
+	FullName       string    `json:"full_name"`
+	Email          string    `json:"email"`
+	Phone          string    `json:"phone"`
+	TiktokUsername string    `json:"tiktok_username"`
+	Guests         int       `json:"guests"`
+	RegisteredAt   time.Time `json:"registered_at"`
+}
+
+// Memakai query export supaya isi tabel Rekap dan file export selalu sama.
+func adminRegistrationsHandler(deps Deps) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		rows, err := deps.Queries.ListExportRows(c.Request.Context())
+		if err != nil {
+			internalError(c, deps.Log, "ambil daftar registrasi", err)
+			return
+		}
+		out := []adminRegistration{}
+		for _, r := range rows {
+			// Baris diurutkan per registrasi dengan pendaftar utama lebih dulu, jadi tamu selalu milik baris terakhir.
+			if r.Position > 0 {
+				out[len(out)-1].Guests++
+				continue
+			}
+			out = append(out, adminRegistration{
+				Code: r.Code, Status: string(r.Status), Type: string(r.Type),
+				FullName: r.FullName, Email: r.Email, Phone: r.Phone, TiktokUsername: r.TiktokUsername,
+				RegisteredAt: r.CreatedAt.UTC(),
+			})
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, gin.H{"registrations": out})
+	}
+}

@@ -80,14 +80,14 @@ func TestBalapan_NamaVIPSamaHanyaSatuLolos(t *testing.T) {
 		switch {
 		case s == http.StatusCreated:
 			created++
-		case s == http.StatusConflict && codes[i] == CodeAccountTaken:
+		case s == http.StatusConflict && codes[i] == CodeDuplicate:
 			taken++
 		default:
 			t.Errorf("goroutine %d = %d %s", i, s, codes[i])
 		}
 	}
 	if created != 1 || taken != n-1 {
-		t.Errorf("%d berhasil dan %d account_taken, mau 1 dan %d", created, taken, n-1)
+		t.Errorf("%d berhasil dan %d duplikat, mau 1 dan %d", created, taken, n-1)
 	}
 	if db := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE invited_account_id IS NOT NULL AND status <> 'cancelled'`); db != 1 {
 		t.Errorf("database mencatat %d registrasi untuk nama VIP itu", db)

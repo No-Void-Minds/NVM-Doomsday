@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
 import {
   acceptButton,
-  cardHeading,
+  successHeading,
   envelopeButton,
   INVITE_HEADING,
   letterDialog,
@@ -152,8 +152,8 @@ test('kartu akses: acara Watch Party & Fashion Showcase, jadwal rentang', async 
   await db.setEvent({ show_at: '2026-12-16 18:00+07', show_until: '2026-12-16 23:00+07' })
   await openInvite(page)
   await registerSolo(page, person('Budi'))
-  await expect(cardHeading(page)).toBeFocused()
-  await expect(cardHeading(page)).toHaveCSS('outline-style', 'none')
+  await expect(successHeading(page)).toBeFocused()
+  await expect(successHeading(page)).toHaveCSS('outline-style', 'none')
   const row = (label: string) =>
     page
       .locator('dl > div')

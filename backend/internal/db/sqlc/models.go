@@ -291,6 +291,9 @@ type Registration struct {
 	StatusChangedAt  time.Time
 	InvitedAccountID *uuid.UUID
 	BatchID          *uuid.UUID
+	Phone            *string
+	TiktokUsername   *string
+	TiktokKey        *string
 }
 
 type RundownItem struct {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -20,9 +21,10 @@ type ValidationError struct{ Fields []FieldError }
 
 func (e *ValidationError) Error() string { return "input pendaftaran tidak valid" }
 
-type DuplicateEmailError struct{ Fields []FieldError }
+// DuplicateError: email atau username TikTok sudah dipakai registrasi lain yang belum batal.
+type DuplicateError struct{ Fields []FieldError }
 
-func (e *DuplicateEmailError) Error() string { return "email sudah terdaftar" }
+func (e *DuplicateError) Error() string { return "data sudah terdaftar" }
 
 type Result struct {
 	Code   string
@@ -74,17 +76,26 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		return Result{}, ErrClosed
 	}
 
-	// Tipe diputuskan di sini dari tier nama undangan, di bawah kunci event, bukan dari hasil cek di langkah
-	// pertama formulir. Klien tidak bisa memilih tipe sendiri.
-	inv, err := findInvited(ctx, q, in.Attendees[0].AccountName)
+	// Pendaftaran terbuka untuk umum (migrasi 0020). Tipe diputuskan di sini, di bawah kunci event: VIP kalau
+	// username cocok dengan nama VIP aktif, selain itu Regular. Klien tidak bisa memilih tipe sendiri.
+	primary := in.Attendees[0]
+	key := NormalizeAccount(primary.AccountName)
+	inv, found, err := matchInvited(ctx, q, primary.AccountName)
+	vip := found && inv.Tier == sqlc.InviteTierVip
 	switch {
 	case err != nil:
 		return Result{}, err
-	case inv.Used:
-		return Result{}, ErrAccountTaken
+	case vip && inv.Used:
+		return Result{}, ErrUsernameTaken
 	}
-	// Diulang di sini, di bawah kunci, supaya kiriman tepat setelah jam tutup ditolak walau cek nama di
-	// langkah pertama masih lolos.
+	taken, err := q.TiktokKeyTaken(ctx, &key)
+	switch {
+	case err != nil:
+		return Result{}, fmt.Errorf("cek username terdaftar: %w", err)
+	case taken:
+		return Result{}, ErrUsernameTaken
+	}
+	// Batch tetap berlaku seperti sebelumnya: pendaftaran hanya diterima selama ada batch yang terbuka.
 	all, err := schedules(ctx, q)
 	if err != nil {
 		return Result{}, err
@@ -93,13 +104,22 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	regType := RegistrationType(inv.Tier)
+	regType := sqlc.RegistrationTypeSolo
+	if vip {
+		regType = sqlc.RegistrationTypeVip
+	}
+	// Nama di daftar (VIP atau Regular) ditautkan supaya admin melihat siapa yang sudah memakainya. Nama Regular
+	// yang sudah terpakai (cocok longgar dengan username lain) tidak memblokir: registrasi jalan tanpa tautan.
+	var invitedID *uuid.UUID
+	if found && !inv.Used {
+		invitedID = &inv.ID
+	}
 
 	guests := len(in.Attendees) - 1
 	if regType == sqlc.RegistrationTypeSolo && guests > 0 {
 		return Result{}, &ValidationError{Fields: []FieldError{{
 			Field:   "attendees",
-			Message: "Nama akun ini ada di daftar Regular, jadi pendaftaran hanya untuk kamu sendiri.",
+			Message: "Username TikTok ini tidak ada di daftar VIP, jadi pendaftaran hanya untuk kamu sendiri.",
 		}}}
 	}
 	if guests > int(ev.MaxGuestsVip) {
@@ -112,7 +132,7 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 	if fields, err := duplicateEmails(ctx, q, in.Attendees); err != nil {
 		return Result{}, err
 	} else if len(fields) > 0 {
-		return Result{}, &DuplicateEmailError{Fields: fields}
+		return Result{}, &DuplicateError{Fields: fields}
 	}
 
 	code, err := uniqueCode(ctx, q)
@@ -124,12 +144,16 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		Code:             code,
 		Type:             regType,
 		IdempotencyKey:   in.IdempotencyKey,
-		InvitedAccountID: &inv.ID,
+		InvitedAccountID: invitedID,
 		BatchID:          &batchID,
+		Phone:            &primary.Phone,
+		TiktokUsername:   &primary.AccountName,
+		TiktokKey:        &key,
 	})
-	if isUniqueViolation(err, "registrations_invited_account_active_key") {
-		// Seharusnya sudah tertangkap findInvited di atas. Ini jaring terakhir dari index unik.
-		return Result{}, ErrAccountTaken
+	if isUniqueViolation(err, "registrations_invited_account_active_key") ||
+		isUniqueViolation(err, "registrations_tiktok_key_active_key") {
+		// Seharusnya sudah tertangkap di atas. Ini jaring terakhir dari index unik.
+		return Result{}, ErrUsernameTaken
 	}
 	if err != nil {
 		return Result{}, fmt.Errorf("simpan registrasi: %w", err)
@@ -151,7 +175,7 @@ func (s *Service) Register(ctx context.Context, in Input) (Result, error) {
 		})
 		if isUniqueViolation(err, "attendees_email_active_key") {
 			// Seharusnya sudah tertangkap duplicateEmails di atas. Ini jaring terakhir dari index unik.
-			return Result{}, &DuplicateEmailError{Fields: []FieldError{{
+			return Result{}, &DuplicateError{Fields: []FieldError{{
 				Field:   fmt.Sprintf("attendees[%d].email", i),
 				Message: "Email ini sudah terdaftar.",
 			}}}

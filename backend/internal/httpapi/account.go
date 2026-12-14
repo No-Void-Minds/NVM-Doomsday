@@ -7,7 +7,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/db/sqlc"
 	"github.com/No-Void-Minds/nvm-doomsday/backend/internal/registration"
 )
 
@@ -18,16 +17,18 @@ type accountCheckRequest struct {
 	AccountName string `json:"account_name"`
 }
 
+// Hanya tier, tanpa status terdaftar atau jadwal: cukup untuk memunculkan blok tamu VIP di formulir.
 type accountCheckResponse struct {
+	// "vip" atau "regular". Tidak ketemu dan ambigu sama-sama "regular".
 	Tier string `json:"tier"`
 	// Hanya untuk VIP: batas tamu saat ini, supaya formulir tidak perlu menebak.
 	MaxGuests *int16 `json:"max_guests,omitempty"`
-	// Menit terakhir batch masih terbuka (berlaku sampai akhir menit itu). Ditampilkan formulir di langkah 2.
+	// Menit terakhir batch masih terbuka (berlaku sampai akhir menit itu).
 	ClosesAt time.Time `json:"closes_at"`
 }
 
 // Batch belum buka atau sudah tutup: 403 dengan kode berbeda, supaya frontend bisa menampilkan pesannya di
-// kolom nama akun. Dipakai account-check dan pendaftaran.
+// kolom username. Dipakai account-check dan pendaftaran.
 func writeInviteTimeError(c *gin.Context, e *registration.InviteTimeError, field string) {
 	code := CodeInviteNotOpen
 	if e.State == registration.BatchClosed {
@@ -36,7 +37,7 @@ func writeInviteTimeError(c *gin.Context, e *registration.InviteTimeError, field
 	writeError(c, http.StatusForbidden, code, e.Message(), []FieldError{{Field: field, Message: e.Message()}})
 }
 
-// POST, bukan GET, supaya nama akun tidak tercatat di URL. JSON wajib dengan alasan yang sama
+// Cek VIP saat kolom username TikTok selesai diisi. POST, bukan GET, supaya username tidak tercatat di URL. JSON wajib dengan alasan yang sama
 // seperti pendaftaran: kiriman dari situs lain ditahan pemeriksaan CORS browser.
 func accountCheckHandler(deps Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -54,7 +55,7 @@ func accountCheckHandler(deps Deps) gin.HandlerFunc {
 			return
 		}
 
-		account, fieldErrs := registration.ValidateAccount(req.AccountName)
+		account, fieldErrs := registration.ValidateUsername(req.AccountName)
 		if len(fieldErrs) > 0 {
 			writeError(c, http.StatusUnprocessableEntity, CodeValidation,
 				"Ada isian yang perlu dicek.", toFieldErrors(fieldErrs))
@@ -67,30 +68,18 @@ func accountCheckHandler(deps Deps) gin.HandlerFunc {
 		case errors.As(err, &timeErr):
 			writeInviteTimeError(c, timeErr, "account_name")
 			return
-		case errors.Is(err, registration.ErrNotInvited):
-			writeError(c, http.StatusNotFound, CodeNotInvited, registration.MsgNotInvited,
-				[]FieldError{{Field: "account_name", Message: registration.MsgNotInvited}})
-			return
-		case errors.Is(err, registration.ErrAmbiguous):
-			writeError(c, http.StatusConflict, CodeAmbiguous, registration.MsgAmbiguous,
-				[]FieldError{{Field: "account_name", Message: registration.MsgAmbiguous}})
-			return
-		case errors.Is(err, registration.ErrAccountTaken):
-			writeError(c, http.StatusConflict, CodeAccountTaken, registration.MsgAccountTaken,
-				[]FieldError{{Field: "account_name", Message: registration.MsgAccountTaken}})
-			return
 		case err != nil:
-			internalError(c, deps.Log, "cek nama akun", err)
+			internalError(c, deps.Log, "cek username VIP", err)
 			return
 		}
-
-		res := accountCheckResponse{Tier: string(check.Tier), ClosesAt: check.ClosesAt.UTC()}
-		if check.Tier == sqlc.InviteTierVip {
+		res := accountCheckResponse{Tier: "regular", ClosesAt: check.ClosesAt.UTC()}
+		if check.VIP {
 			ev, err := deps.Queries.GetEvent(c.Request.Context())
 			if err != nil {
 				internalError(c, deps.Log, "ambil event_config", err)
 				return
 			}
+			res.Tier = "vip"
 			res.MaxGuests = &ev.MaxGuestsVip
 		}
 		c.Header("Cache-Control", "no-store")

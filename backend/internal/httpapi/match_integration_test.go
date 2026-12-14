@@ -5,7 +5,6 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,43 +52,38 @@ func TestCocok_KunciLonggar(t *testing.T) {
 			a.env.QueryInt(t, `SELECT count(*) FROM invited_accounts WHERE account_key = $1 AND loose_key = $2`, key, c.Longgar) != 1 {
 			t.Errorf("%q: loose_key database atau Go bukan %q", c.Daftar, c.Longgar)
 		}
-		w := a.check(c.Ketik)
-		switch {
-		case c.Cocok && (w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != "vip"):
-			t.Errorf("%q vs %q: account-check = %d %s", c.Daftar, c.Ketik, w.Code, w.Body)
-		case !c.Cocok:
-			expectError(t, w, http.StatusNotFound, CodeNotInvited)
+		// Tidak cocok bukan error lagi: pendaftar diperlakukan sebagai Regular.
+		want := map[bool]string{true: "vip", false: "regular"}[c.Cocok]
+		if w := a.check(c.Ketik); w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != want {
+			t.Errorf("%q vs %q: account-check = %d %s, mau %s", c.Daftar, c.Ketik, w.Code, w.Body, want)
 		}
 	}
 }
 
-// Kunci longgar sama untuk dua nama aktif: tulisan tanpa titik atau garis bawah ditolak sebagai ambigu tanpa
-// menyebut nama-nama itu, tulisan persis tetap cocok. Pendaftaran memakai aturan yang sama.
-func TestCocok_Ambigu(t *testing.T) {
+// Kunci longgar sama untuk dua nama VIP aktif: tulisan tanpa titik atau garis bawah tidak memblokir, tapi
+// dianggap Regular tanpa menyebut nama-nama itu. Tulisan persis tetap VIP. Pendaftaran memakai aturan yang sama.
+func TestCocok_AmbiguJadiRegular(t *testing.T) {
 	a := newAPI(t)
-	a.invite("regular", "fredi.praseptio", "fredi_praseptio")
+	a.invite("vip", "fredi.praseptio", "fredi_praseptio")
 
-	for _, w := range []*httptest.ResponseRecorder{a.check("fredipraseptio"), a.register(newReg(p("fredi", "fredi praseptio")))} {
-		e := expectError(t, w, http.StatusConflict, CodeAmbiguous)
-		body := w.Body.String()
-		if e.Error.Message != registration.MsgAmbiguous || strings.Contains(body, "fredi.praseptio") || strings.Contains(body, "fredi_praseptio") {
-			t.Errorf("respons ambigu = %s", body)
-		}
+	w := a.check("fredipraseptio")
+	if body := w.Body.String(); w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != "regular" ||
+		strings.Contains(body, "fredi.praseptio") || strings.Contains(body, "fredi_praseptio") {
+		t.Errorf("cek ambigu = %d %s", w.Code, body)
 	}
-	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations`); n != 0 {
-		t.Errorf("%d registrasi tersimpan dari nama ambigu", n)
+	code := a.registerCode(p("fredi", "fredi praseptio"))
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE code = $1 AND type = 'solo' AND invited_account_id IS NULL`, code); n != 1 {
+		t.Errorf("registrasi ambigu bukan Regular tanpa tautan")
 	}
 
 	for _, typed := range []string{"fredi.praseptio", "@Fredi_Praseptio"} {
-		if w := a.check(typed); w.Code != http.StatusOK {
+		if w := a.check(typed); w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != "vip" {
 			t.Errorf("%q: account-check = %d %s", typed, w.Code, w.Body)
 		}
 	}
-	a.registerCode(p("fredi", "fredi.praseptio"))
-	// Nama yang persis sudah dipakai, yang satunya tetap bebas.
-	expectError(t, a.check("fredi.praseptio"), http.StatusConflict, CodeAccountTaken)
-	if w := a.check("fredi_praseptio"); w.Code != http.StatusOK {
-		t.Errorf("fredi_praseptio = %d %s", w.Code, w.Body)
+	code = a.registerCode(p("fredo", "fredi.praseptio"), p("tamu", "tamu"))
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE code = $1 AND type = 'vip'`, code); n != 1 {
+		t.Errorf("tulisan persis bukan VIP")
 	}
 }
 
@@ -97,21 +91,21 @@ func TestCocok_Ambigu(t *testing.T) {
 // nama aktif, jadi kalau yang mirip nonaktif, satu-satunya nama aktif tetap cocok.
 func TestCocok_NonaktifTidakJatuhKeLonggar(t *testing.T) {
 	a := newAPI(t)
-	a.invite("regular", "kiki.rr", "kiki_rr")
+	a.invite("vip", "kiki.rr", "kiki_rr")
 	a.login()
 	if w := a.patchInvite(a.inviteList().find("kiki.rr").ID, map[string]bool{"is_active": false}); w.Code != http.StatusNoContent {
 		t.Fatalf("nonaktifkan = %d %s", w.Code, w.Body)
 	}
 	a.cookie = nil
-	expectError(t, a.check("kiki.rr"), http.StatusNotFound, CodeNotInvited)
-	if w := a.check("kikirr"); w.Code != http.StatusOK {
-		t.Errorf("kikirr = %d %s", w.Code, w.Body)
+	for typed, want := range map[string]string{"kiki.rr": "regular", "kikirr": "vip"} {
+		if w := a.check(typed); w.Code != http.StatusOK || decode[map[string]any](t, w)["tier"] != want {
+			t.Errorf("%s = %d %s, mau %s", typed, w.Code, w.Body, want)
+		}
 	}
 }
 
-// Daftar "Iben M.D.", pendaftar menulis "iben md": mendaftar lewat kunci longgar, lalu kartu bisa dilihat lagi
-// dengan tulisan lain yang kunci longgarnya sama.
-func TestCocok_DaftarDanLookupLonggar(t *testing.T) {
+// Daftar "Iben M.D.", pendaftar menulis "iben md": terdaftar sebagai VIP lewat kunci longgar.
+func TestCocok_DaftarLonggar(t *testing.T) {
 	a := newAPI(t)
 	a.invite("vip", "Iben M.D.")
 	code := a.registerCode(p("iben", "iben md"))
@@ -119,13 +113,6 @@ func TestCocok_DaftarDanLookupLonggar(t *testing.T) {
 		WHERE r.code = $1 AND i.account_name = 'Iben M.D.' AND r.type = 'vip'`, code); got != 1 {
 		t.Errorf("registrasi %s tidak terhubung ke nama Iben M.D. sebagai VIP", code)
 	}
-	for _, typed := range []string{"iben md", "iben_md", "Iben M.D."} {
-		w := a.lookup(typed, "iben@email.com")
-		if w.Code != http.StatusOK || decode[regResult](t, w).Code != code {
-			t.Errorf("lookup %q = %d %s", typed, w.Code, w.Body)
-		}
-	}
-	expectNoMatch(t, a.lookup("iben ma", "iben@email.com"))
 }
 
 // Admin tetap boleh menambah nama yang kunci longgarnya sama dengan nama lain, tapi laporan memberi peringatan

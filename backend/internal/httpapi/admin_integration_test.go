@@ -69,12 +69,15 @@ func TestAdmin_SummaryCocokDenganDatabase(t *testing.T) {
 }
 
 // Urutan daftar: A (Regular), B (VIP 2 orang, lalu batal), C (Regular). Ekspor urut waktu daftar saja.
-func exportScenario(a *api) {
+// Kode tiga registrasi, urut waktu daftar. Registrasi citra meniru data lama dari sebelum migrasi 0020 (tanpa No HP).
+func exportScenario(a *api) []string {
 	a.addVip("vipb")
-	a.mustRegister(person{FullName: "=1+1", Email: "a@email.com", AccountName: "@uji2"})
+	r1 := a.mustRegister(person{FullName: "=1+1", Email: "a@email.com", AccountName: "@uji2"})
 	b := a.mustRegister(p("bayu", "vipb"), p("bella", "x"))
-	a.mustRegister(p("citra", "c"))
+	c := a.mustRegister(p("citra", "c"))
 	a.cancel(b.Code)
+	a.env.Exec(a.t, `UPDATE registrations SET phone = NULL WHERE code = $1`, c.Code)
+	return []string{r1.Code, b.Code, c.Code}
 }
 
 var fileNamePattern = regexp.MustCompile(`^attachment; filename="nvm-doomsday-peserta-\d{8}-\d{4}\.(csv|xlsx)"$`)
@@ -89,7 +92,7 @@ func TestAdmin_EksporCSV(t *testing.T) {
 		expectError(t, a.send(http.MethodGet, "/api/admin/export?format="+f, nil), http.StatusUnprocessableEntity, CodeValidation)
 	}
 
-	exportScenario(a)
+	codes := exportScenario(a)
 	w := a.send(http.MethodGet, "/api/admin/export?format=csv", nil)
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "text/csv; charset=utf-8" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("csv = %d, %q, %q", w.Code, w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"))
@@ -109,19 +112,23 @@ func TestAdmin_EksporCSV(t *testing.T) {
 		t.Errorf("judul kolom masih memuat daftar tunggu: %v", records[0])
 	}
 
-	type line struct{ status, typ, role, primary, name, account string }
+	if h := records[0]; h[0] != "Kode registrasi" || h[11] != "No HP" || h[12] != "Username TikTok" {
+		t.Errorf("judul kolom = %v", h)
+	}
+	// Kode tetap ada di export. No HP dan username milik pendaftar utama, ikut di baris tamunya.
+	type line struct{ code, status, typ, role, primary, name, account, phone, tiktok string }
 	want := []line{
-		{"Terkonfirmasi", "Regular", "Pendaftar", "'=1+1", "'=1+1", "'@uji2"},
-		{"Batal", "VIP", "Pendaftar", "bayu", "bayu", "vipb"},
-		{"Batal", "VIP", "Tamu", "bayu", "bella", ""}, // Nama akun tamu NULL sejak migrasi 0014.
-		{"Terkonfirmasi", "Regular", "Pendaftar", "citra", "citra", "c"},
+		{codes[0], "Terkonfirmasi", "Regular", "Pendaftar", "'=1+1", "'=1+1", "'@uji2", "6281234567890", "'@uji2"},
+		{codes[1], "Batal", "VIP", "Pendaftar", "bayu", "bayu", "vipb", "6281234567890", "vipb"},
+		{codes[1], "Batal", "VIP", "Tamu", "bayu", "bella", "", "6281234567890", "vipb"}, // Nama akun tamu NULL sejak migrasi 0014.
+		{codes[2], "Terkonfirmasi", "Regular", "Pendaftar", "citra", "citra", "c", "", "c"},
 	}
 	if len(records) != len(want)+1 {
 		t.Fatalf("%d baris, mau %d: %v", len(records)-1, len(want), records)
 	}
 	for i, wl := range want {
 		r := records[i+1]
-		got := line{r[1], r[2], r[3], r[4], r[5], r[8]}
+		got := line{r[0], r[1], r[2], r[3], r[4], r[5], r[8], r[11], r[12]}
 		if got != wl {
 			t.Errorf("baris %d = %+v, mau %+v", i+1, got, wl)
 		}
@@ -154,11 +161,40 @@ func TestAdmin_EksporXLSX(t *testing.T) {
 	if len(rows) != 5 {
 		t.Fatalf("%d baris, mau 5", len(rows))
 	}
+	if !codePattern.MatchString(rows[1][0]) || rows[1][11] != "6281234567890" || rows[1][12] != "@uji2" {
+		t.Errorf("kode, No HP, username = %v", rows[1])
+	}
 	if rows[1][5] != "=1+1" || rows[1][8] != "@uji2" {
 		t.Errorf("isian rumus diubah: %q %q", rows[1][5], rows[1][8])
 	}
 	if formula, _ := f.GetCellFormula("Peserta", "F2"); formula != "" {
 		t.Errorf("=1+1 tersimpan sebagai rumus %q", formula)
+	}
+}
+
+// Tabel registrasi di Rekap: satu baris per registrasi, dengan kode, No HP, dan username. Hanya untuk admin.
+func TestAdmin_DaftarRegistrasi(t *testing.T) {
+	a := newAPI(t)
+	expectError(t, a.send(http.MethodGet, "/api/admin/registrations", nil), http.StatusUnauthorized, CodeUnauthorized)
+	a.login()
+	codes := exportScenario(a)
+	w := a.send(http.MethodGet, "/api/admin/registrations", nil)
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("daftar = %d %s", w.Code, w.Body)
+	}
+	got := decode[struct {
+		Registrations []adminRegistration `json:"registrations"`
+	}](t, w).Registrations
+	if len(got) != 3 {
+		t.Fatalf("%d registrasi, mau 3: %+v", len(got), got)
+	}
+	b := got[1]
+	if b.Code != codes[1] || b.Type != "vip" || b.Status != "cancelled" || b.FullName != "bayu" || b.Email != "bayu@email.com" ||
+		b.Phone != "6281234567890" || b.TiktokUsername != "vipb" || b.Guests != 1 {
+		t.Errorf("registrasi VIP = %+v", b)
+	}
+	if c := got[2]; c.Code != codes[2] || c.Phone != "" || c.Guests != 0 {
+		t.Errorf("registrasi lama = %+v", c)
 	}
 }
 
@@ -381,10 +417,9 @@ func TestAdminInvites_NonaktifkanDanAktifkanLagi(t *testing.T) {
 	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE code = $1 AND type = 'vip' AND status = 'confirmed'`, reg.Code); n != 1 {
 		t.Error("registrasi ikut berubah saat namanya dinonaktifkan")
 	}
-	// Nama nonaktif sama dengan tidak diundang.
-	e := expectError(t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "kosong"}), http.StatusNotFound, CodeNotInvited)
-	if e.Error.Message != registration.MsgNotInvited {
-		t.Errorf("pesan = %q", e.Error.Message)
+	// Nama nonaktif sama dengan tidak diundang: tetap boleh mendaftar, tapi sebagai Regular.
+	if got := decode[map[string]any](t, a.send(http.MethodPost, "/api/account-check", map[string]string{"account_name": "kosong"})); got["tier"] != "regular" {
+		t.Errorf("nama nonaktif terbaca %v", got)
 	}
 
 	// Menambah nama yang dinonaktifkan berarti mengaktifkannya lagi.

@@ -11,6 +11,7 @@ import BaseSkeleton from '@/components/BaseSkeleton.vue'
 import BatchList from '@/components/admin/BatchList.vue'
 import EventDetailsForm from '@/components/admin/EventDetailsForm.vue'
 import InviteList from '@/components/admin/InviteList.vue'
+import RegistrationTable from '@/components/admin/RegistrationTable.vue'
 import RundownEditor from '@/components/admin/RundownEditor.vue'
 
 type View = 'checking' | 'login' | 'ready'
@@ -94,6 +95,13 @@ async function toLogin(message: string | null) {
   loginError.value = null
   await nextTick()
   passwordField.value?.focus()
+}
+
+const registrations = useTemplateRef<InstanceType<typeof RegistrationTable>>('registrations')
+
+function reloadRekap() {
+  loadSummary()
+  registrations.value?.reload()
 }
 
 async function loadSummary() {
@@ -354,7 +362,9 @@ async function logout() {
             File berisi satu baris per peserta, urut waktu daftar.
           </p>
 
-          <BaseButton variant="text" class="mt-4" @click="loadSummary">Muat ulang angka</BaseButton>
+          <RegistrationTable ref="registrations" />
+
+          <BaseButton variant="text" class="mt-4" @click="reloadRekap">Muat ulang</BaseButton>
         </template>
 
         <div role="status">

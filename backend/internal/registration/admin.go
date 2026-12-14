@@ -113,7 +113,12 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 		return AttendeeChange{}, fmt.Errorf("posisi harus 0 (pendaftar) sampai %d (tamu)", maxGuestsHard)
 	}
 
-	q := sqlc.New(s.pool)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return AttendeeChange{}, fmt.Errorf("mulai transaksi: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	q := sqlc.New(s.pool).WithTx(tx)
 	reg, err := q.GetRegistrationByCode(ctx, code)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AttendeeChange{}, ErrNotFound
@@ -180,6 +185,21 @@ func (s *Service) UpdateAttendee(ctx context.Context, rawCode string, position i
 		return AttendeeChange{}, errors.New("email ini sudah dipakai peserta aktif lain")
 	}
 	if err != nil {
+		return AttendeeChange{}, fmt.Errorf("simpan perubahan: %w", err)
+	}
+	if position == 0 && after.AccountName != before.AccountName {
+		key := NormalizeAccount(after.AccountName)
+		err = q.UpdateRegistrationTiktok(ctx, sqlc.UpdateRegistrationTiktokParams{
+			TiktokUsername: &after.AccountName, TiktokKey: &key, Code: code,
+		})
+		if isUniqueViolation(err, "registrations_tiktok_key_active_key") {
+			return AttendeeChange{}, errors.New("username TikTok ini sudah dipakai registrasi aktif lain")
+		}
+		if err != nil {
+			return AttendeeChange{}, fmt.Errorf("simpan username TikTok: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return AttendeeChange{}, fmt.Errorf("simpan perubahan: %w", err)
 	}
 	return AttendeeChange{Code: code, Position: position, Before: before, After: after}, nil

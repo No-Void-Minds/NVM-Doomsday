@@ -57,8 +57,7 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	api.POST("/account-check", rateLimit(newIPLimiter(3*time.Second, 20)), accountCheckHandler(deps))
 	// Batas yang sama dengan account-check, dengan penghitung sendiri.
 	api.GET("/invite-status", rateLimit(newIPLimiter(3*time.Second, 20)), inviteStatusHandler(deps))
-	lookupPerIP, lookupPerAccount := newLookupLimiters()
-	api.POST("/registrations/lookup", lookupHandler(deps, lookupPerIP, lookupPerAccount))
+	// /api/registrations/lookup sengaja tidak ada lagi (404): kode registrasi hanya diberikan admin lewat WhatsApp.
 	admin := api.Group("/admin")
 	// Lebih ketat dari pendaftaran: 5 percobaan beruntun, lalu 1 per 12 detik per IP.
 	admin.POST("/login", rateLimit(newIPLimiter(12*time.Second, 5)), loginHandler(cfg, deps))
@@ -69,6 +68,7 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	authed.GET("/session", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 	authed.GET("/summary", summaryHandler(deps))
 	authed.GET("/export", exportHandler(deps))
+	authed.GET("/registrations", adminRegistrationsHandler(deps))
 	authed.GET("/invites", inviteListHandler(deps))
 	authed.POST("/invites", inviteAddHandler(deps))
 	authed.PATCH("/invites/:id", inviteUpdateHandler(deps))

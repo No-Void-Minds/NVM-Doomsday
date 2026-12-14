@@ -90,7 +90,10 @@ SELECT
     a.size,
     p.full_name AS primary_name,
     -- Kosong untuk registrasi dari sebelum migrasi 0012.
-    COALESCE(b.name, '')::text AS batch_name
+    COALESCE(b.name, '')::text AS batch_name,
+    -- Kosong untuk registrasi dari sebelum migrasi 0020.
+    COALESCE(r.phone, '')::text AS phone,
+    COALESCE(r.tiktok_username, '')::text AS tiktok_username
 FROM registrations r
 JOIN attendees a ON a.registration_id = r.id
 JOIN attendees p ON p.registration_id = r.id AND p.position = 0
@@ -102,18 +105,20 @@ ORDER BY
 `
 
 type ListExportRowsRow struct {
-	Code        string
-	Status      RegistrationStatus
-	Type        RegistrationType
-	CreatedAt   time.Time
-	Role        AttendeeRole
-	Position    int16
-	FullName    string
-	Email       string
-	AccountName string
-	Size        NullClothingSize
-	PrimaryName string
-	BatchName   string
+	Code           string
+	Status         RegistrationStatus
+	Type           RegistrationType
+	CreatedAt      time.Time
+	Role           AttendeeRole
+	Position       int16
+	FullName       string
+	Email          string
+	AccountName    string
+	Size           NullClothingSize
+	PrimaryName    string
+	BatchName      string
+	Phone          string
+	TiktokUsername string
 }
 
 // Urut waktu daftar. Di dalam satu registrasi, pendaftar utama (posisi 0) selalu di atas tamunya.
@@ -139,6 +144,8 @@ func (q *Queries) ListExportRows(ctx context.Context) ([]ListExportRowsRow, erro
 			&i.Size,
 			&i.PrimaryName,
 			&i.BatchName,
+			&i.Phone,
+			&i.TiktokUsername,
 		); err != nil {
 			return nil, err
 		}

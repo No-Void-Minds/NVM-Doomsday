@@ -3,16 +3,13 @@ import type { Page } from '@playwright/test'
 import { TEST_BATCH } from './db'
 import { expect, test } from './fixtures'
 import {
-  cardHeading,
   confirmButton,
   envelopeButton,
   INVITE_HEADING,
   loginAdmin,
   openAdminTab,
   openInvite,
-  person,
   readLetterButton,
-  registerViaApi,
   statusLoaded,
   tapHint,
 } from './helpers'
@@ -26,6 +23,7 @@ test.beforeEach(async ({ page }) => {
 const letterHeading = (page: Page) =>
   page.getByRole('heading', { level: 1, name: "There's a Letter for you" })
 const stamp = (page: Page, text: string) => page.getByText(text, { exact: true })
+// Lihat kartu publik dimatikan sejak pendaftaran umum: kode registrasi hanya dari admin lewat WhatsApp.
 const lookupButton = (page: Page) =>
   page.getByRole('button', { name: 'Sudah konfirmasi? Lihat kartu saya' })
 
@@ -52,12 +50,10 @@ test('link batch terbuka membuka surat seperti biasa', async ({ page, db }) => {
   await expect(readLetterButton(page)).toBeFocused()
 })
 
-test('link batch lewat: cap EXPIRED, amplop tidak bisa diklik atau difokus, lihat kartu jalan', async ({
+test('link batch lewat: cap EXPIRED, amplop tidak bisa diklik atau difokus, tanpa lihat kartu', async ({
   page,
   db,
-  request,
 }) => {
-  await registerViaApi(request, [person('Andi', 'andi_lama')])
   await db.addBatch('Lama', "'1999-12-01 10:00+07'", PAST_CLOSE)
   await page.goto(`/?b=${await db.linkCode('Lama')}`)
   await expectSealed(page, 'EXPIRED')
@@ -65,21 +61,7 @@ test('link batch lewat: cap EXPIRED, amplop tidak bisa diklik atau difokus, liha
   await expect(en).toBeVisible()
   await expect(en).toHaveAttribute('lang', 'en')
   await expect(page.getByText('Batas konfirmasi undangan ini sudah lewat.')).toBeVisible()
-  // Tombol surat masih inert dan amplop tidak punya tombol, jadi Tab pertama langsung ke lihat kartu.
-  await page.keyboard.press('Tab')
-  await expect(lookupButton(page)).toBeFocused()
-  await page.keyboard.press('Enter')
-
-  // Langsung ke nama akun dan email, tanpa cek nama akun yang menolak batch tutup.
-  await expect(page.getByRole('heading', { name: 'Lihat Kartu Saya' })).toBeVisible()
-  const account = page.getByRole('textbox', { name: 'Nama', exact: true })
-  await expect(account).toBeFocused()
-  await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
-  await expect(page.getByText('Nama akun wajib diisi.')).toBeVisible()
-  await account.fill('andi_lama')
-  await page.getByRole('textbox', { name: 'E-mail' }).fill('andi@email.com')
-  await page.getByRole('button', { name: 'Tampilkan Kartu' }).click()
-  await expect(cardHeading(page)).toBeFocused()
+  await expect(lookupButton(page)).toHaveCount(0)
 })
 
 test('link batch belum buka: cap SEALED dengan tanggal buka, tanpa lihat kartu', async ({
@@ -100,22 +82,7 @@ test('is_open false: cap CLOSED, juga untuk link batch yang terbuka', async ({ p
   await expectSealed(page, 'CLOSED')
   await expect(page.getByText('Confirmations are closed.')).toBeVisible()
   await expect(page.getByText('Pendaftaran sedang ditutup.')).toBeVisible()
-  await expect(lookupButton(page)).toBeVisible()
-})
-
-test('kartu tersimpan menang atas undangan yang sudah lewat', async ({ page, db, request }) => {
-  const result = await registerViaApi(request, [person('Andi', 'andi_simpan')])
-  await page.addInitScript((r) => {
-    localStorage.setItem(
-      'doomsday_card',
-      JSON.stringify({ result: r, savedAt: new Date().toISOString() }),
-    )
-  }, result)
-  await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
-  await page.goto('/')
-  await expect(cardHeading(page)).toBeVisible()
-  await expect(page.getByText(result.code)).toBeVisible()
-  await expect(stamp(page, 'EXPIRED')).toHaveCount(0)
+  await expect(lookupButton(page)).toHaveCount(0)
 })
 
 test('tanpa kode mengikuti aturan umum: batch terdekat yang akan buka, lalu terbuka', async ({
@@ -152,7 +119,7 @@ test('jam tutup lewat saat halaman terbuka: ketukan menampilkan EXPIRED tanpa me
   await expect(page.locator(':focus')).toContainText('This invitation expired on')
 })
 
-test('halaman undangan tanpa amplop saat batch lewat: teks keadaan dan lihat kartu', async ({
+test('halaman undangan tanpa amplop saat batch lewat: teks keadaan tanpa lihat kartu', async ({
   page,
   db,
 }) => {
@@ -161,8 +128,7 @@ test('halaman undangan tanpa amplop saat batch lewat: teks keadaan dan lihat kar
   await expect(page.getByRole('heading', { level: 1, name: INVITE_HEADING })).toBeVisible()
   await expect(page.getByText('Batas konfirmasi undangan ini sudah lewat.')).toBeVisible()
   await expect(confirmButton(page)).toHaveCount(0)
-  await lookupButton(page).click()
-  await expect(page.getByRole('heading', { name: 'Lihat Kartu Saya' })).toBeVisible()
+  await expect(lookupButton(page)).toHaveCount(0)
 })
 
 test('admin menyalin link batch', async ({ page, db, context }) => {

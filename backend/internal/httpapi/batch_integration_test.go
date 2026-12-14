@@ -67,11 +67,12 @@ func (a *api) batchOf(code string) string {
 // registerCode mendaftar tanpa membuat batch uji (beda dengan mustRegister), supaya jadwal test tetap berlaku.
 func (a *api) registerCode(people ...person) string {
 	a.t.Helper()
-	w := a.register(newReg(people...))
+	body := newReg(people...)
+	w := a.register(body)
 	if w.Code != http.StatusCreated {
 		a.t.Fatalf("pendaftaran %v = %d %s", people, w.Code, w.Body)
 	}
-	return decode[regResult](a.t, w).Code
+	return a.codeOf(body)
 }
 
 func TestBatch_SemuaKombinasiWaktu(t *testing.T) {
@@ -167,11 +168,7 @@ func TestBatch_NamaManaPunDiBatchTerbuka(t *testing.T) {
 	}
 
 	a.setNow(b2Opens.Add(time.Hour))
-	reg := a.register(newReg(p("vina", "vina"), p("tamu", "tamu")))
-	if reg.Code != http.StatusCreated {
-		t.Fatalf("vina di gelombang 2 = %d %s", reg.Code, reg.Body)
-	}
-	if got := a.batchOf(decode[regResult](t, reg).Code); got != b2 {
+	if got := a.batchOf(a.registerCode(p("vina", "vina"), p("tamu", "tamu"))); got != b2 {
 		t.Errorf("vina di batch %q, mau %q", got, b2)
 	}
 
@@ -223,23 +220,17 @@ func TestBatch_TutupDiAntaraCekDanKirim(t *testing.T) {
 	}
 }
 
-// Nama yang sudah terdaftar tetap account_taken dan kartunya tetap bisa dibuka setelah batch tutup.
-func TestBatch_SetelahTutupKartuTetapBisaDibuka(t *testing.T) {
+// Registrasi yang sudah masuk tetap berlaku setelah batch tutup; pendaftar baru ditolak.
+func TestBatch_SetelahTutupRegistrasiTetapBerlaku(t *testing.T) {
 	a := newAPI(t)
 	a.newBatch("Gelombang 1", &batchOpens, &batchCloses)
-	a.addNames("regular", "rani")
 	a.setNow(batchOpens.Add(time.Hour))
-	reg := a.register(newReg(p("rani", "rani")))
-	if reg.Code != http.StatusCreated {
-		t.Fatalf("daftar = %d %s", reg.Code, reg.Body)
-	}
-	code := decode[regResult](t, reg).Code
+	code := a.registerCode(p("rani", "rani"))
 
 	a.setNow(batchCloses.Add(24 * time.Hour))
-	expectError(t, a.check("rani"), http.StatusConflict, CodeAccountTaken)
-	got := decode[regResult](t, a.lookup("rani", "rani@email.com"))
-	if got.Code != code || got.Status != "confirmed" {
-		t.Errorf("lihat kartu setelah tutup = %+v", got)
+	expectError(t, a.check("rina"), http.StatusForbidden, CodeInviteExpired)
+	if n := a.env.QueryInt(t, `SELECT count(*) FROM registrations WHERE code = $1 AND status = 'confirmed'`, code); n != 1 {
+		t.Errorf("registrasi %s tidak lagi terkonfirmasi setelah tutup", code)
 	}
 }
 

@@ -225,7 +225,7 @@ func TestPendaftaran_422TanpaDatabase(t *testing.T) {
 	for _, f := range body.Error.Fields {
 		fields[f.Field] = true
 	}
-	for _, want := range []string{"attendees[0].full_name", "attendees[0].email", "attendees[0].account_name", "consent", "idempotency_key"} {
+	for _, want := range []string{"attendees[0].full_name", "attendees[0].email", "attendees[0].account_name", "attendees[0].phone", "consent", "idempotency_key"} {
 		if !fields[want] {
 			t.Errorf("tidak ada pesan untuk %s: %s", want, w.Body)
 		}
@@ -238,7 +238,7 @@ func TestPendaftaran_422TanpaDatabase(t *testing.T) {
 	}
 
 	w = do(r, http.MethodPost, "/api/account-check", "application/json", `{"account_name":"@@"}`)
-	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "Nama akun harus berisi huruf atau angka") {
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "Username TikTok harus berisi huruf atau angka") {
 		t.Errorf("account-check @@ = %d %s", w.Code, w.Body)
 	}
 }

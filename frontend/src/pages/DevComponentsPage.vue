@@ -11,21 +11,7 @@ import type { AccordionItem } from '@/components/accordion'
 import { useEvent } from '@/composables/useEvent'
 import type { EventInfo } from '@/api/types'
 import EventSpecSheet from '@/components/invite/EventSpecSheet.vue'
-import type { RegistrationResult } from '@/api/types'
-import AccessCard from '@/components/invite/AccessCard.vue'
-
-const sampleVip: RegistrationResult = {
-  code: 'NVM-DD-ABC234',
-  type: 'vip',
-  status: 'confirmed',
-  attendees: ['Contoh Nama Satu', 'Contoh Nama Dua dengan nama yang cukup panjang'],
-}
-const sampleRegular: RegistrationResult = {
-  code: 'NVM-DD-XYZ789',
-  type: 'solo',
-  status: 'confirmed',
-  attendees: ['Contoh Nama Tiga'],
-}
+import RegistrationSuccess from '@/components/invite/RegistrationSuccess.vue'
 const { state: eventState, reload, refresh } = useEvent()
 // Data contoh khusus halaman development, untuk melihat tampilan saat semua jadwal sudah terisi.
 const filledSample = computed<EventInfo | null>(() =>
@@ -181,7 +167,6 @@ function simulateLoading() {
       <h2 class="text-2xl">Lembar spesifikasi, data contoh terisi</h2>
       <EventSpecSheet :event="filledSample" />
     </section>
-    <AccessCard :result="sampleVip" :show-at="null" />
-    <AccessCard :result="sampleRegular" show-at="2026-12-16T12:00:00Z" />
+    <RegistrationSuccess name="Victor Von Doom" email="victor@email.com" />
   </main>
 </template>

@@ -16,10 +16,13 @@ import (
 const maxGuestsHard = 3
 
 type AttendeeRequest struct {
-	FullName    string `json:"full_name"`
-	Email       string `json:"email"`
+	FullName string `json:"full_name"`
+	Email    string `json:"email"`
+	// Username TikTok pendaftar utama. Diabaikan untuk tamu.
 	AccountName string `json:"account_name"`
-	// Hanya untuk pendaftar utama. Tamu yang mengirimnya ditolak.
+	// No HP pendaftar utama. Diabaikan untuk tamu.
+	Phone string `json:"phone"`
+	// Wajib untuk pendaftar utama dan tamu (migrasi 0019).
 	Size string `json:"size"`
 }
 
@@ -36,7 +39,9 @@ type Attendee struct {
 	FullName    string
 	Email       string
 	AccountName string
-	// Kosong untuk tamu.
+	// Format 628..., hanya pendaftar utama. Disimpan di registrations.phone, bukan di attendees.
+	Phone string
+	// Kosong untuk tamu lama.
 	Size string
 }
 
@@ -93,23 +98,27 @@ func Validate(req Request) (Input, []FieldError) {
 
 		// Tamu cukup nama lengkap. Email dan nama akun tamu diabaikan, termasuk dari formulir versi lama
 		// yang masih terbuka di browser, dan disimpan NULL.
-		var email, account string
+		var email, account, phone string
 		if i == 0 {
 			email = strings.ToLower(strings.TrimSpace(a.Email))
 			account = CleanAccount(a.AccountName)
-			checkText(account, 50, prefix+".account_name", "Nama akun", add)
-			// Nama akun pendaftar dicocokkan dengan daftar VIP, jadi kuncinya tidak boleh kosong.
+			checkText(account, 50, prefix+".account_name", "Username TikTok", add)
+			// Username dicocokkan dengan daftar VIP dan dipakai mencegah daftar ganda, jadi kuncinya tidak boleh kosong.
 			if account != "" && NormalizeAccount(account) == "" {
-				add(prefix+".account_name", MsgAccountNoKey)
+				add(prefix+".account_name", MsgUsernameNoKey)
 			}
 			if msg := emailProblem(email); msg != "" {
 				add(prefix+".email", msg)
+			}
+			var msg string
+			if phone, msg = NormalizePhone(a.Phone); msg != "" {
+				add(prefix+".phone", msg)
 			}
 		}
 
 		in.Attendees = append(in.Attendees, Attendee{
 			// Registrasi baru: tamu ikut wajib size, sama dengan pendaftar utama.
-			FullName: name, Email: email, AccountName: account, Size: checkSize(a, true, prefix, add),
+			FullName: name, Email: email, AccountName: account, Phone: phone, Size: checkSize(a, true, prefix, add),
 		})
 	}
 
@@ -134,6 +143,40 @@ func checkSize(a AttendeeRequest, required bool, prefix string, add func(string,
 		add(prefix+".size", msgSize)
 	}
 	return a.Size
+}
+
+const (
+	MsgPhoneRequired = "No HP wajib diisi."
+	MsgPhoneFormat   = "Format No HP belum benar, contoh: 0812 3456 7890."
+)
+
+// NormalizePhone menerima 08..., 628..., atau +628..., boleh berspasi atau bertanda hubung, dan mengembalikan
+// 628... dengan 9 sampai 13 digit setelah 62. Pesan kedua kosong kalau lolos. Selaras dengan normalizePhone di
+// frontend dan CHECK registrations.phone (migrasi 0020).
+func NormalizePhone(raw string) (string, string) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", MsgPhoneRequired
+	}
+	// Isian sepanjang ini pasti bukan nomor HP, jadi tidak perlu diproses lebih jauh.
+	if len(s) > 24 {
+		return "", MsgPhoneFormat
+	}
+	s = strings.NewReplacer(" ", "", "-", "").Replace(s)
+	switch {
+	case strings.HasPrefix(s, "+62"):
+		s = s[3:]
+	case strings.HasPrefix(s, "62"):
+		s = s[2:]
+	case strings.HasPrefix(s, "0"):
+		s = s[1:]
+	default:
+		return "", MsgPhoneFormat
+	}
+	if len(s) < 9 || len(s) > 13 || s[0] != '8' || strings.ContainsFunc(s, func(r rune) bool { return r < '0' || r > '9' }) {
+		return "", MsgPhoneFormat
+	}
+	return "62" + s, ""
 }
 
 func checkText(v string, max int, field, label string, add func(string, string)) {

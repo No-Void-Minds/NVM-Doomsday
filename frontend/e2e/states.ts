@@ -136,7 +136,7 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
   // Nama di luar daftar undangan ditolak di kolom nama akun.
   'nama-tidak-diundang': async ({ page }) => {
     await openInvite(page)
-    await submitAccount(page, 'nama_yang_tidak_ada_di_daftar_undangan', { invite: false })
+    await submitAccount(page, 'nama_yang_tidak_ada_di_daftar_undangan')
     await expect(
       page.getByText('Nama kamu tidak ditemukan. Hubungi admin NVM untuk informasi lebih lanjut!'),
     ).toBeVisible()
@@ -148,14 +148,14 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await db.setBatch(TEST_BATCH, "now() - interval '2 days'", "now() - interval '1 day'")
     await db.addBatch('Gelombang 2', "'2099-09-30 21:30+07'", "'2099-10-31 21:30+07'")
     await db.addNames('regular', 'budi_nanti')
-    await submitAccount(page, 'budi_nanti', { invite: false })
+    await submitAccount(page, 'budi_nanti')
     await expect(page.getByText('Konfirmasi dibuka lagi')).toBeVisible()
   },
   'batch-tutup': async ({ page, db }) => {
     await openInvite(page)
     await db.setBatch(TEST_BATCH, "'1999-12-01 10:00+07'", "'2000-09-30 10:05+07'")
     await db.addNames('regular', 'budi_lama')
-    await submitAccount(page, 'budi_lama', { invite: false })
+    await submitAccount(page, 'budi_lama')
     await expect(page.getByText('Batas konfirmasi sudah lewat')).toBeVisible()
   },
   // Tab Batch dengan nama batch panjang.
