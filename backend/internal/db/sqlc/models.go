@@ -294,6 +294,7 @@ type Registration struct {
 	Phone            *string
 	TiktokUsername   *string
 	TiktokKey        *string
+	CodeReleasedAt   *time.Time
 }
 
 type RundownItem struct {

@@ -20,7 +20,9 @@ GROUP BY a.size;
 -- name: ListExportRows :many
 -- Urut waktu daftar. Di dalam satu registrasi, pendaftar utama (posisi 0) selalu di atas tamunya.
 SELECT
+    r.id AS registration_id,
     r.code,
+    r.code_released_at,
     r.status,
     r.type,
     r.created_at,

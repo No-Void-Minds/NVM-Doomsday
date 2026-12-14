@@ -54,6 +54,8 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	api.GET("/event", eventHandler(deps))
 	api.GET("/event-rundown", publicRundownHandler(deps))
 	api.POST("/registrations", rateLimit(newIPLimiter(6*time.Second, 10)), registerHandler(deps))
+	// Batas sama dengan pendaftaran, supaya pasangan email dan username tidak bisa ditebak beruntun.
+	api.POST("/registrations/check", rateLimit(newIPLimiter(6*time.Second, 10)), cardCheckHandler(deps))
 	api.POST("/account-check", rateLimit(newIPLimiter(3*time.Second, 20)), accountCheckHandler(deps))
 	// Batas yang sama dengan account-check, dengan penghitung sendiri.
 	api.GET("/invite-status", rateLimit(newIPLimiter(3*time.Second, 20)), inviteStatusHandler(deps))
@@ -69,6 +71,8 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	authed.GET("/summary", summaryHandler(deps))
 	authed.GET("/export", exportHandler(deps))
 	authed.GET("/registrations", adminRegistrationsHandler(deps))
+	authed.POST("/registrations/:id/release-code", releaseCodeHandler(deps, true))
+	authed.DELETE("/registrations/:id/release-code", releaseCodeHandler(deps, false))
 	authed.GET("/invites", inviteListHandler(deps))
 	authed.POST("/invites", inviteAddHandler(deps))
 	authed.PATCH("/invites/:id", inviteUpdateHandler(deps))

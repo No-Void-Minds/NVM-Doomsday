@@ -107,6 +107,7 @@ export interface AdminSummary {
 
 // Satu baris tabel registrasi di Rekap admin. Kode hanya ada di endpoint admin dan export.
 export interface AdminRegistration {
+  id: string
   code: string
   status: 'confirmed' | 'waitlisted' | 'cancelled'
   type: RegistrationType
@@ -117,6 +118,16 @@ export interface AdminRegistration {
   tiktok_username: string
   guests: number
   registered_at: string
+  // Terisi: admin sudah membuka kode, pendaftar bisa melihatnya lewat cek kartu.
+  code_released_at: string | null
+}
+
+// Hasil cek kartu publik. code hanya ada kalau admin sudah membukanya.
+export interface CardCheckResult {
+  type: RegistrationType
+  status: 'confirmed' | 'waitlisted' | 'cancelled'
+  attendees: { full_name: string; size: string }[]
+  code?: string
 }
 
 // Status dihitung server dengan aturan yang sama dengan pendaftaran.

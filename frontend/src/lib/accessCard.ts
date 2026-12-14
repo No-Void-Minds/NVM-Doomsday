@@ -1,13 +1,15 @@
 import type { RegistrationType } from '@/api/types'
 
-// Isi kartu akses yang ditampilkan dan disimpan di perangkat. Sengaja tanpa kode registrasi: respons API tidak
-// memuatnya, dan pendaftar memintanya ke admin lewat WhatsApp. Nama dan size diambil dari formulir yang dikirim,
-// tipe dari jawaban server.
+// Isi kartu akses yang ditampilkan dan disimpan di perangkat. Sengaja tanpa kode registrasi: kode hanya datang
+// dari cek kartu setelah admin membukanya, dan tetap di memori saja. Email dan username disimpan supaya kartu
+// bisa dicek ulang otomatis saat halaman dibuka lagi.
 export interface AccessCardData {
   type: RegistrationType
   // Pendaftar utama, untuk pesan WhatsApp ke admin.
   name: string
   email: string
+  // Username TikTok seperti diisi pendaftar. Kosong untuk kartu yang tersimpan sebelum cek kartu ada.
+  account: string
   // Indeks 0 pendaftar, sisanya tamu.
   attendees: { full_name: string; size: string }[]
 }
@@ -33,6 +35,7 @@ export function isStoredCard(v: unknown): v is StoredCard {
     (c.type === 'solo' || c.type === 'vip') &&
     isString(c.name) &&
     isString(c.email) &&
+    (c.account === undefined || isString(c.account)) &&
     Array.isArray(c.attendees) &&
     c.attendees.length > 0 &&
     c.attendees.every(
@@ -49,7 +52,8 @@ export function readCard(): StoredCard | null {
     const raw = localStorage.getItem(CARD_KEY)
     if (raw === null) return null
     const parsed: unknown = JSON.parse(raw)
-    return isStoredCard(parsed) ? parsed : null
+    if (!isStoredCard(parsed)) return null
+    return { ...parsed, card: { ...parsed.card, account: parsed.card.account ?? '' } }
   } catch {
     return null
   }
@@ -62,6 +66,7 @@ export function storeCard(card: AccessCardData): StoredCard {
       type: card.type,
       name: card.name,
       email: card.email,
+      account: card.account,
       attendees: card.attendees.map(({ full_name, size }) => ({ full_name, size })),
     },
     savedAt: new Date().toISOString(),

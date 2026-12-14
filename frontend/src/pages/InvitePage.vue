@@ -18,6 +18,7 @@ import type { RegistrationDraft } from '@/components/invite/RegistrationForm.vue
 import type { FieldErrors } from '@/lib/validation'
 import { newIdempotencyKey } from '@/lib/uuid'
 import AccessCard from '@/components/invite/AccessCard.vue'
+import CardCheck from '@/components/invite/CardCheck.vue'
 import { readCard, storeCard, type AccessCardData } from '@/lib/accessCard'
 import RundownSheet from '@/components/invite/RundownSheet.vue'
 
@@ -42,12 +43,47 @@ const storedCard = readCard()
 const card = ref<AccessCardData | null>(storedCard?.card ?? null)
 // Terisi bila kartu dipulihkan dari perangkat, bukan hasil pendaftaran barusan.
 const restoredAt = ref<string | null>(storedCard?.savedAt ?? null)
+// Kode asli dari cek kartu. Hanya di memori, tidak pernah ditulis ke localStorage.
+const releasedCode = ref<string | null>(null)
+const checking = ref(false)
+const checkNote = ref<string | null>(null)
 
 // Satu perangkat bisa dipakai mendaftarkan teman. Kartu lama tetap tersimpan sampai pendaftaran baru berhasil.
 async function registerAnother() {
   card.value = null
   restoredAt.value = null
+  releasedCode.value = null
+  checkNote.value = null
   await openForm()
+}
+
+// Cek ulang kartu yang tampil, untuk melihat apakah admin sudah membuka kodenya. Otomatis sekali saat kartu
+// dipulihkan (diam bila gagal), dan lewat tombol Cek lagi (hasilnya diumumkan).
+async function recheck(manual: boolean) {
+  const c = card.value
+  if (!c?.account || checking.value) return
+  checking.value = true
+  checkNote.value = null
+  const res = await api.checkCard(c.email, c.account)
+  checking.value = false
+  if (res.ok) {
+    releasedCode.value = res.data.code ?? null
+    card.value = { ...c, type: res.data.type, attendees: res.data.attendees }
+    if (manual && !releasedCode.value) {
+      checkNote.value = 'Kode belum dibuka admin. Hubungi admin lewat WhatsApp untuk memintanya.'
+    }
+  } else if (manual) {
+    checkNote.value = res.error.message
+  }
+}
+
+async function onCardFound(found: AccessCardData, foundCode: string | null) {
+  card.value = storeCard(found).card
+  restoredAt.value = null
+  releasedCode.value = foundCode
+  checkNote.value = null
+  await nextTick()
+  accessCard.value?.focus()
 }
 
 // Formulir baru muncul setelah tombol Konfirmasi Kehadiran diklik, supaya halaman pertama fokus ke undangannya.
@@ -107,9 +143,12 @@ async function onRegister(draft: RegistrationDraft) {
       type: res.data.type,
       name: primary.full_name,
       email: primary.email ?? '',
+      account: primary.account_name ?? '',
       attendees: draft.attendees.map((a) => ({ full_name: a.full_name, size: a.size ?? '' })),
     }).card
     restoredAt.value = null
+    releasedCode.value = null
+    checkNote.value = null
     await nextTick()
     accessCard.value?.focus()
     return
@@ -172,7 +211,10 @@ function onVisibilityChange() {
   }
 }
 
-onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
+onMounted(() => {
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  if (storedCard) void recheck(false)
+})
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibilityChange))
 </script>
 
@@ -222,6 +264,10 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
           :show-at="eventState.kind === 'ready' ? eventState.event.show_at : null"
           :show-until="eventState.kind === 'ready' ? eventState.event.show_until : null"
           :saved-at="restoredAt"
+          :code="releasedCode"
+          :checking="checking"
+          :check-note="checkNote"
+          @recheck="recheck(true)"
         />
         <button
           type="button"
@@ -284,6 +330,8 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
             />
           </div>
         </template>
+
+        <CardCheck @found="onCardFound" />
 
         <section aria-labelledby="faq-title" class="flex flex-col gap-4">
           <h2 id="faq-title" lang="en" class="text-xl font-normal">Most Asked Questions</h2>

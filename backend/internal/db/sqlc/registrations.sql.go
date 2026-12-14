@@ -7,9 +7,22 @@ package sqlc
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const clearCodeReleased = `-- name: ClearCodeReleased :execrows
+UPDATE registrations SET code_released_at = NULL WHERE id = $1
+`
+
+func (q *Queries) ClearCodeReleased(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, clearCodeReleased, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
 
 const findActiveEmails = `-- name: FindActiveEmails :many
 SELECT email::text AS email FROM attendees WHERE is_active AND email = ANY($1::text[])
@@ -37,8 +50,43 @@ func (q *Queries) FindActiveEmails(ctx context.Context, emails []string) ([]stri
 	return items, nil
 }
 
+const findRegistrationForCheck = `-- name: FindRegistrationForCheck :one
+SELECT r.id, r.code, r.type, r.status, r.code_released_at
+FROM registrations r
+JOIN attendees p ON p.registration_id = r.id AND p.position = 0
+WHERE p.email = $1::text AND r.tiktok_key = $2::text AND r.status <> 'cancelled'
+`
+
+type FindRegistrationForCheckParams struct {
+	Email     string
+	TiktokKey string
+}
+
+type FindRegistrationForCheckRow struct {
+	ID             uuid.UUID
+	Code           string
+	Type           RegistrationType
+	Status         RegistrationStatus
+	CodeReleasedAt *time.Time
+}
+
+// Cek kartu publik: email pendaftar utama dan kunci username TikTok harus cocok pada registrasi yang belum batal.
+// Email aktif unik (attendees_email_active_key), jadi paling banyak satu baris.
+func (q *Queries) FindRegistrationForCheck(ctx context.Context, arg FindRegistrationForCheckParams) (FindRegistrationForCheckRow, error) {
+	row := q.db.QueryRow(ctx, findRegistrationForCheck, arg.Email, arg.TiktokKey)
+	var i FindRegistrationForCheckRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Type,
+		&i.Status,
+		&i.CodeReleasedAt,
+	)
+	return i, err
+}
+
 const getRegistrationByCode = `-- name: GetRegistrationByCode :one
-SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key FROM registrations WHERE code = $1
+SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key, code_released_at FROM registrations WHERE code = $1
 `
 
 func (q *Queries) GetRegistrationByCode(ctx context.Context, code string) (Registration, error) {
@@ -58,12 +106,13 @@ func (q *Queries) GetRegistrationByCode(ctx context.Context, code string) (Regis
 		&i.Phone,
 		&i.TiktokUsername,
 		&i.TiktokKey,
+		&i.CodeReleasedAt,
 	)
 	return i, err
 }
 
 const getRegistrationByIdempotencyKey = `-- name: GetRegistrationByIdempotencyKey :one
-SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key FROM registrations WHERE idempotency_key = $1
+SELECT id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key, code_released_at FROM registrations WHERE idempotency_key = $1
 `
 
 func (q *Queries) GetRegistrationByIdempotencyKey(ctx context.Context, idempotencyKey uuid.UUID) (Registration, error) {
@@ -83,6 +132,7 @@ func (q *Queries) GetRegistrationByIdempotencyKey(ctx context.Context, idempoten
 		&i.Phone,
 		&i.TiktokUsername,
 		&i.TiktokKey,
+		&i.CodeReleasedAt,
 	)
 	return i, err
 }
@@ -120,7 +170,7 @@ func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) 
 const insertRegistration = `-- name: InsertRegistration :one
 INSERT INTO registrations (code, type, status, idempotency_key, invited_account_id, batch_id, phone, tiktok_username, tiktok_key, consent_at, created_at, status_changed_at)
 VALUES ($1, $2, 'confirmed', $3, $4, $5, $6, $7, $8, clock_timestamp(), clock_timestamp(), clock_timestamp())
-RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key
+RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key, code_released_at
 `
 
 type InsertRegistrationParams struct {
@@ -163,6 +213,7 @@ func (q *Queries) InsertRegistration(ctx context.Context, arg InsertRegistration
 		&i.Phone,
 		&i.TiktokUsername,
 		&i.TiktokKey,
+		&i.CodeReleasedAt,
 	)
 	return i, err
 }
@@ -200,6 +251,19 @@ func (q *Queries) ListAttendees(ctx context.Context, registrationID uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const setCodeReleased = `-- name: SetCodeReleased :execrows
+UPDATE registrations SET code_released_at = COALESCE(code_released_at, now()) WHERE id = $1
+`
+
+// Buka kode untuk cek kartu publik. Waktu pertama dibuka dipertahankan kalau diklik ulang.
+func (q *Queries) SetCodeReleased(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, setCodeReleased, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const tiktokKeyTaken = `-- name: TiktokKeyTaken :one
@@ -258,7 +322,7 @@ func (q *Queries) UpdateAttendee(ctx context.Context, arg UpdateAttendeeParams) 
 }
 
 const updateRegistrationStatus = `-- name: UpdateRegistrationStatus :one
-UPDATE registrations SET status = $1 WHERE code = $2 RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key
+UPDATE registrations SET status = $1 WHERE code = $2 RETURNING id, code, type, status, idempotency_key, consent_at, created_at, status_changed_at, invited_account_id, batch_id, phone, tiktok_username, tiktok_key, code_released_at
 `
 
 type UpdateRegistrationStatusParams struct {
@@ -284,6 +348,7 @@ func (q *Queries) UpdateRegistrationStatus(ctx context.Context, arg UpdateRegist
 		&i.Phone,
 		&i.TiktokUsername,
 		&i.TiktokKey,
+		&i.CodeReleasedAt,
 	)
 	return i, err
 }

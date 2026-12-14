@@ -24,6 +24,7 @@ import {
   usernameHelpButton,
   VIP_NOTE,
   withShipping,
+  cardCheckToggle,
 } from './helpers'
 import { BASE_URL } from './env'
 
@@ -527,3 +528,33 @@ for (const { width, height } of [
     await expect(button).toBeFocused()
   })
 }
+
+test('link cek kartu terlihat di bawah tombol Konfirmasi Kehadiran dan di bawah formulir yang sedang diisi', async ({
+  page,
+}) => {
+  await openInvite(page)
+  const toggle = cardCheckToggle(page)
+  await expect(confirmButton(page)).toBeVisible()
+  await expect(toggle).toBeVisible()
+  const below = async (above: import('@playwright/test').Locator) => {
+    const a = (await above.boundingBox())!
+    const b = (await toggle.boundingBox())!
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height)
+  }
+  await below(confirmButton(page))
+
+  await openForm(page)
+  await fillPerson(primaryGroup(page), withShipping(person('Budi')))
+  await expect(toggle).toBeVisible()
+  await below(page.getByRole('button', { name: 'Kirim Konfirmasi' }))
+  // Sisi pendaftar tidak memakai kata kupon.
+  await expect(page.locator('body')).not.toContainText(/kupon/i)
+
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  const form = page.getByRole('form', { name: 'Cek kartu akses' })
+  await expect(form.getByRole('textbox', { name: 'Email', exact: true })).toBeFocused()
+  await form.getByRole('button', { name: 'Cek kartu' }).click()
+  await expect(form.getByText('Email wajib diisi.')).toBeVisible()
+})

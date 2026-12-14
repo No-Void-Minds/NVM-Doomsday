@@ -8,6 +8,8 @@ package sqlc
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const countSizes = `-- name: CountSizes :many
@@ -77,7 +79,9 @@ func (q *Queries) CountSummary(ctx context.Context) (CountSummaryRow, error) {
 
 const listExportRows = `-- name: ListExportRows :many
 SELECT
+    r.id AS registration_id,
     r.code,
+    r.code_released_at,
     r.status,
     r.type,
     r.created_at,
@@ -105,7 +109,9 @@ ORDER BY
 `
 
 type ListExportRowsRow struct {
+	RegistrationID uuid.UUID
 	Code           string
+	CodeReleasedAt *time.Time
 	Status         RegistrationStatus
 	Type           RegistrationType
 	CreatedAt      time.Time
@@ -132,7 +138,9 @@ func (q *Queries) ListExportRows(ctx context.Context) ([]ListExportRowsRow, erro
 	for rows.Next() {
 		var i ListExportRowsRow
 		if err := rows.Scan(
+			&i.RegistrationID,
 			&i.Code,
+			&i.CodeReleasedAt,
 			&i.Status,
 			&i.Type,
 			&i.CreatedAt,

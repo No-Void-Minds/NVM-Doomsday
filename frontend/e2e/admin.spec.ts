@@ -6,6 +6,7 @@ import { E2E_ADMIN_PASSWORD } from './env'
 import { expect, test } from './fixtures'
 import { xlsxText } from './xlsx'
 import { loginAdmin, openAdminTab, openInvite, person, registerViaApi } from './helpers'
+import type { TestDb } from './db'
 import { horizontalOverflow } from './states'
 
 const passwordField = (page: Page) => page.getByLabel('Sandi admin')
@@ -275,8 +276,11 @@ test('ekspor berisi kolom Size tanpa Alamat, tipe Regular dan VIP', async ({
   const csv = (await read('Unduh CSV')).subarray(3).toString('utf8').split('\r\n')
   expect(csv[0]).toContain('Email,Size,Nama akun')
   expect(csv.find((l) => l.includes('andi@email.com'))).toContain(',Regular,')
-  // Tamu cukup nama (migrasi 0014): email, size, dan nama akun kosong.
-  expect(csv.find((l) => l.includes(',vina,tamu,'))).toContain(',vina,tamu,,,,')
+  // Tamu tanpa email dan nama akun (migrasi 0014), size wajib sejak 0019. Kolom terakhir: Kode dibuka.
+  expect(csv[0]).toMatch(/,Kode dibuka$/)
+  const guest = csv.find((l) => l.includes(',vina,tamu,'))
+  expect(guest).toContain(',vina,tamu,,M,,')
+  expect(guest).toMatch(/,tidak$/)
   expect(csv.join('\n')).not.toContain('tamu@email.com')
 })
 
@@ -411,4 +415,124 @@ test.describe('navbar admin', () => {
       }
     }
   })
+})
+
+const releasedAt = async (db: TestDb, code: string) =>
+  (
+    await db.query<{ at: Date | null }>(
+      'SELECT code_released_at AS at FROM registrations WHERE code = $1',
+      [code],
+    )
+  )[0]?.at ?? null
+
+test('registrasi terbaru di atas, pencarian, tampilkan dan sembunyikan kode dengan konfirmasi', async ({
+  page,
+  db,
+  request,
+}) => {
+  const lama = await registerViaApi(request, [{ ...person('Lama'), phone: '0811 1111 1111' }])
+  const baru = await registerViaApi(request, [person('Baru', '@Baru_TikTok')])
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginAdmin(page)
+  const rows = page.getByRole('table', { name: /Daftar registrasi/ }).locator('tbody tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toHaveAttribute('data-registration', baru.code)
+  await expect(rows.nth(1)).toHaveAttribute('data-registration', lama.code)
+
+  // Pencarian: kode, nama, email, No HP (format 08...), dan username TikTok, tanpa beda huruf besar.
+  const search = page.getByRole('textbox', { name: 'Cari registrasi' })
+  for (const [q, code] of [
+    [lama.code.toLowerCase(), lama.code],
+    ['BARU', baru.code],
+    ['lama@EMAIL', lama.code],
+    ['0811-1111', lama.code],
+    ['@baru_tik', baru.code],
+  ] as const) {
+    await search.fill(q)
+    await expect(rows, q).toHaveCount(1)
+    await expect(rows.first()).toHaveAttribute('data-registration', code)
+  }
+  await search.fill('tidak-ada-yang-cocok')
+  await expect(page.getByText('Tidak ada registrasi yang cocok.')).toBeVisible()
+  await search.fill('')
+  await expect(rows).toHaveCount(2)
+
+  const row = rows.filter({ has: page.getByRole('rowheader', { name: baru.code }) })
+  const show = row.getByRole('button', { name: /^Tampilkan kode ke pendaftar/ })
+
+  // Batal di dialog konfirmasi: tidak berubah.
+  page.once('dialog', (d) => void d.dismiss())
+  await show.click()
+  await expect(show).toBeVisible()
+  expect(await releasedAt(db, baru.code)).toBeNull()
+
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain(baru.code)
+    void d.accept()
+  })
+  await show.click()
+  await expect(row.getByText('Kode sudah dibuka')).toBeVisible()
+  await expect(show).toHaveCount(0)
+  await expect.poll(() => releasedAt(db, baru.code)).not.toBeNull()
+
+  page.once('dialog', (d) => void d.accept())
+  await row.getByRole('button', { name: /^Sembunyikan lagi/ }).click()
+  await expect(show).toBeVisible()
+  await expect.poll(() => releasedAt(db, baru.code)).toBeNull()
+
+  // Status ikut dimuat ulang dari server.
+  await page.reload()
+  await expect(
+    rows.first().getByRole('button', { name: /^Tampilkan kode ke pendaftar/ }),
+  ).toBeVisible()
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await rows
+    .first()
+    .getByRole('button', { name: /^Salin kode/ })
+    .click()
+  await expect(rows.first().getByText('Kode disalin.')).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(baru.code)
+})
+
+test('di 375 dan 320 registrasi tampil sebagai kartu, tombol minimal 44px, tanpa scroll horizontal', async ({
+  page,
+  request,
+}) => {
+  const r = await registerViaApi(request, [
+    {
+      ...person('Nama Pendaftar Yang Cukup Panjang Sekali'),
+      email: 'alamat.email.yang.panjang.sekali.untuk.layar.kecil@email.com',
+      account: '@username_tiktok_yang_panjang_sekali',
+    },
+  ])
+  await page.setViewportSize({ width: 375, height: 800 })
+  await loginAdmin(page)
+  await expect(page.getByRole('table', { name: /Daftar registrasi/ })).toBeHidden()
+  const card = page.locator(`li[data-registration="${r.code}"]`)
+  await expect(card).toBeVisible()
+  for (const text of [
+    r.code,
+    'Nama Pendaftar Yang Cukup Panjang Sekali',
+    '+62 812-3456-7890',
+    '@username_tiktok_yang_panjang_sekali',
+    'alamat.email.yang.panjang.sekali.untuk.layar.kecil@email.com',
+    'Regular',
+    'Terkonfirmasi',
+  ]) {
+    await expect(card).toContainText(text)
+  }
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await horizontalOverflow(page), `${width}px`).toBe(0)
+    for (const b of await card.getByRole('button').all()) {
+      expect((await b.boundingBox())!.height, `${width}px tombol`).toBeGreaterThanOrEqual(44)
+    }
+  }
+
+  page.once('dialog', (d) => void d.accept())
+  await card.getByRole('button', { name: /^Tampilkan kode ke pendaftar/ }).click()
+  await expect(card.getByText('Kode sudah dibuka')).toBeVisible()
+  await expect(card.getByRole('button', { name: /^Sembunyikan lagi/ })).toBeVisible()
+  expect(await horizontalOverflow(page)).toBe(0)
 })

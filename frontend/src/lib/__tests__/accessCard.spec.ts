@@ -6,6 +6,7 @@ const card = {
   type: 'vip' as const,
   name: 'Vina',
   email: 'vina@email.com',
+  account: '@Vina_NVM',
   attendees: [
     { full_name: 'Vina', size: 'XL' },
     { full_name: 'Tono', size: 'L' },
@@ -46,8 +47,15 @@ describe('kartu akses di localStorage', () => {
     { card: { ...card, type: 'admin' }, savedAt: 'x' },
     { card: { ...card, attendees: [] }, savedAt: 'x' },
     { card: { ...card, attendees: [{ full_name: 'A' }] }, savedAt: 'x' },
+    { card: { ...card, account: 5 }, savedAt: 'x' },
   ])('isi rusak %j ditolak', (v) => {
     expect(isStoredCard(v)).toBe(false)
+  })
+
+  it('kartu tanpa username (sebelum cek kartu ada) dipulihkan dengan username kosong', () => {
+    const { account: _account, ...older } = card
+    localStorage.setItem(CARD_KEY, JSON.stringify({ card: older, savedAt: 'x' }))
+    expect(readCard()?.card).toEqual({ ...card, account: '' })
   })
 
   it('isi localStorage bukan JSON diabaikan', () => {

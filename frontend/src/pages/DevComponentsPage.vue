@@ -18,6 +18,7 @@ const sampleVip: AccessCardData = {
   type: 'vip',
   name: 'Victor Von Doom',
   email: 'victor@email.com',
+  account: '@victorvondoom',
   attendees: [
     { full_name: 'Victor Von Doom', size: 'XL' },
     { full_name: 'Contoh Nama Dua dengan nama yang cukup panjang', size: 'M' },
@@ -27,6 +28,7 @@ const sampleRegular: AccessCardData = {
   type: 'solo',
   name: 'Contoh Nama Tiga',
   email: 'tiga@email.com',
+  account: '@tiga',
   attendees: [{ full_name: 'Contoh Nama Tiga', size: 'S' }],
 }
 const { state: eventState, reload, refresh } = useEvent()
@@ -185,6 +187,6 @@ function simulateLoading() {
       <EventSpecSheet :event="filledSample" />
     </section>
     <AccessCard :card="sampleVip" :show-at="null" />
-    <AccessCard :card="sampleRegular" show-at="2026-12-16T12:00:00Z" />
+    <AccessCard :card="sampleRegular" show-at="2026-12-16T12:00:00Z" code="NVM-DD-K7M2QX" />
   </main>
 </template>

@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
 import LetterHeader from '@/components/invite/LetterHeader.vue'
 import PillButton from '@/components/invite/PillButton.vue'
 import type { AccessCardData } from '@/lib/accessCard'
+import { copyText } from '@/lib/clipboard'
 import { formatDateWIB, formatScheduleWIB } from '@/lib/datetime'
 import { typeLabel } from '@/lib/registrationType'
 
@@ -14,7 +15,13 @@ const props = defineProps<{
   showUntil?: string | null
   // Terisi bila kartu dipulihkan dari perangkat, bukan hasil pendaftaran barusan.
   savedAt?: string | null
+  // Kode asli, hanya ada setelah admin membukanya dan cek kartu mengembalikannya. Tidak pernah disimpan.
+  code?: string | null
+  checking?: boolean
+  // Hasil tombol Cek lagi, misalnya kode belum dibuka.
+  checkNote?: string | null
 }>()
+const emit = defineEmits<{ recheck: [] }>()
 
 const titleId = useId()
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
@@ -24,7 +31,7 @@ const capture = useTemplateRef<HTMLDivElement>('capture')
 defineExpose({ focus: () => heading.value?.focus() })
 
 const ADMIN_WA = '628132277707'
-// Kode asli tidak pernah sampai ke browser (respons API tanpa kode), jadi slotnya selalu tersamar.
+// Selama admin belum membuka kode, slotnya tersamar dan pendaftar memintanya lewat WhatsApp.
 const MASK = '\u25CF'.repeat(6)
 const waUrl = computed(
   () =>
@@ -35,6 +42,11 @@ const waUrl = computed(
 
 // "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB". Null jadi SOON.
 const schedule = computed(() => formatScheduleWIB(props.showAt, props.showUntil ?? null))
+
+const copied = ref<boolean | null>(null)
+async function copyCode() {
+  if (props.code) copied.value = await copyText(props.code)
+}
 
 const saving = ref(false)
 const previewUrl = ref<string | null>(null)
@@ -110,7 +122,10 @@ async function saveCard() {
       <h1 :id="titleId" ref="heading" tabindex="-1" lang="en" class="text-[1.75rem] font-medium">
         YOUR ACCESS CODE
       </h1>
-      <p class="mt-3 text-pretty text-fg">
+      <p v-if="code" class="mt-3 text-pretty text-fg">
+        Kode registrasi kamu sudah dibuka admin NVM. Simpan kartu ini.
+      </p>
+      <p v-else class="mt-3 text-pretty text-fg">
         Pendaftaran berhasil. Simpan kartu ini, kodenya kamu dapat dari admin NVM.
       </p>
       <p v-if="savedAt" class="mt-2 text-sm text-invite-hint">
@@ -121,7 +136,6 @@ async function saveCard() {
 
     <!-- Wadah ini yang digambar jadi PNG. Padding memberi ruang segel yang keluar dari tepi kartu. -->
     <div ref="capture" class="mx-auto w-full max-w-sm px-5 pt-2 pb-8">
-      <!-- Kode asli sengaja tidak ada di kartu: pendaftar memintanya ke admin lewat WhatsApp. -->
       <article
         class="relative rounded-card bg-letter-paper px-4 pt-5 pb-6 text-ink shadow-paper sm:rounded-card-lg"
       >
@@ -129,15 +143,24 @@ async function saveCard() {
 
         <p lang="en" class="mt-6 text-sm">Your Registration Code</p>
         <p
+          v-if="code"
           class="font-heading text-[1.75rem] leading-tight font-bold tracking-wide break-all text-mission"
+          data-testid="registration-code"
         >
-          <span aria-hidden="true">NVM-DD-{{ MASK }}</span>
-          <span class="sr-only">Kode registrasi dirahasiakan</span>
+          {{ code }}
         </p>
-        <!-- ink-faded di atas letter-paper 5,1:1. -->
-        <p class="text-xs text-ink-faded" aria-hidden="true">Kode dirahasiakan</p>
+        <template v-else>
+          <p
+            class="font-heading text-[1.75rem] leading-tight font-bold tracking-wide break-all text-mission"
+          >
+            <span aria-hidden="true">NVM-DD-{{ MASK }}</span>
+            <span class="sr-only">Kode registrasi dirahasiakan</span>
+          </p>
+          <!-- ink-faded di atas letter-paper 5,1:1. -->
+          <p class="text-xs text-ink-faded" aria-hidden="true">Kode dirahasiakan</p>
+        </template>
 
-        <div class="mt-3 flex flex-col items-start gap-2 text-sm">
+        <div v-if="!code" class="mt-3 flex flex-col items-start gap-2 text-sm">
           <p>Untuk mendapatkan kode registrasi, hubungi admin NVM lewat WhatsApp.</p>
           <!-- letter-paper di atas invite-forest 8,4:1. -->
           <a
@@ -221,10 +244,25 @@ async function saveCard() {
       <PillButton :loading="saving" @click="saveCard">
         {{ saving ? 'Membuat gambar...' : 'Simpan Kartu Akses' }}
       </PillButton>
+      <PillButton v-if="code" variant="thin" @click="copyCode">Salin Kode</PillButton>
+      <!-- Kartu lama tanpa username tidak bisa dicek ulang, pendaftar memakai form cek kartu. -->
+      <PillButton
+        v-else-if="card.account"
+        variant="thin"
+        :loading="checking"
+        @click="emit('recheck')"
+      >
+        {{ checking ? 'Mengecek...' : 'Cek lagi' }}
+      </PillButton>
 
       <!-- Wadah status selalu ada supaya pembaca layar mengumumkan perubahannya. -->
       <div role="status" class="text-sm">
         <p v-if="saveError" class="text-error">{{ saveError }}</p>
+        <p v-if="code && copied === true">Kode disalin.</p>
+        <p v-else-if="code && copied === false" class="text-error">
+          Gagal menyalin. Salin kode di kartu secara manual.
+        </p>
+        <p v-if="!code && checkNote">{{ checkNote }}</p>
       </div>
 
       <figure v-if="previewUrl" class="mt-2 flex flex-col gap-2">

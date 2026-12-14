@@ -44,3 +44,18 @@ RETURNING *;
 -- name: UpdateRegistrationTiktok :exec
 -- Dipanggil CLI rename saat nama akun pendaftar utama diganti, supaya kunci anti pendaftaran ganda ikut berubah.
 UPDATE registrations SET tiktok_username = @tiktok_username, tiktok_key = @tiktok_key WHERE code = @code;
+
+-- name: SetCodeReleased :execrows
+-- Buka kode untuk cek kartu publik. Waktu pertama dibuka dipertahankan kalau diklik ulang.
+UPDATE registrations SET code_released_at = COALESCE(code_released_at, now()) WHERE id = @id;
+
+-- name: ClearCodeReleased :execrows
+UPDATE registrations SET code_released_at = NULL WHERE id = @id;
+
+-- name: FindRegistrationForCheck :one
+-- Cek kartu publik: email pendaftar utama dan kunci username TikTok harus cocok pada registrasi yang belum batal.
+-- Email aktif unik (attendees_email_active_key), jadi paling banyak satu baris.
+SELECT r.id, r.code, r.type, r.status, r.code_released_at
+FROM registrations r
+JOIN attendees p ON p.registration_id = r.id AND p.position = 0
+WHERE p.email = @email::text AND r.tiktok_key = @tiktok_key::text AND r.status <> 'cancelled';

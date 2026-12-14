@@ -112,7 +112,7 @@ func TestAdmin_EksporCSV(t *testing.T) {
 		t.Errorf("judul kolom masih memuat daftar tunggu: %v", records[0])
 	}
 
-	if h := records[0]; h[0] != "Kode registrasi" || h[11] != "No HP" || h[12] != "Username TikTok" {
+	if h := records[0]; h[0] != "Kode registrasi" || h[11] != "No HP" || h[12] != "Username TikTok" || h[13] != "Kode dibuka" {
 		t.Errorf("judul kolom = %v", h)
 	}
 	// Kode tetap ada di export. No HP dan username milik pendaftar utama, ikut di baris tamunya.
@@ -188,12 +188,16 @@ func TestAdmin_DaftarRegistrasi(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("%d registrasi, mau 3: %+v", len(got), got)
 	}
+	// Terbaru di atas.
+	if got[0].Code != codes[2] || got[2].Code != codes[0] {
+		t.Errorf("urutan = %s %s %s, mau %v terbalik", got[0].Code, got[1].Code, got[2].Code, codes)
+	}
 	b := got[1]
 	if b.Code != codes[1] || b.Type != "vip" || b.Status != "cancelled" || b.FullName != "bayu" || b.Email != "bayu@email.com" ||
 		b.Phone != "6281234567890" || b.TiktokUsername != "vipb" || b.Guests != 1 {
 		t.Errorf("registrasi VIP = %+v", b)
 	}
-	if c := got[2]; c.Code != codes[2] || c.Phone != "" || c.Guests != 0 {
+	if c := got[0]; c.Code != codes[2] || c.Phone != "" || c.Guests != 0 || c.CodeReleasedAt != nil || c.ID == "" {
 		t.Errorf("registrasi lama = %+v", c)
 	}
 }

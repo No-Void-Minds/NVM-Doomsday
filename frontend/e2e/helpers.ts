@@ -158,6 +158,33 @@ export async function registerViaApi(request: APIRequestContext, people: Person[
   return { ...body, code: await codeOfEmail(people[0]?.email ?? '') }
 }
 
+// Membuka atau menyembunyikan kode lewat API admin asli, seperti tombol di tab Rekap.
+export async function setCodeReleased(request: APIRequestContext, code: string, released: boolean) {
+  const login = await request.post('/api/admin/login', { data: { password: E2E_ADMIN_PASSWORD } })
+  expect(login.status()).toBe(204)
+  const [row] = await new TestDb().query<{ id: string }>(
+    'SELECT id::text FROM registrations WHERE code = $1',
+    [code],
+  )
+  const path = `/api/admin/registrations/${row!.id}/release-code`
+  const res = released ? await request.post(path) : await request.delete(path)
+  expect(res.status(), await res.text()).toBe(204)
+}
+
+export const cardCheckToggle = (page: Page) =>
+  page.getByRole('button', { name: 'Sudah pernah daftar? Cek kartu akses kamu di sini' })
+
+// Membuka form cek kartu di bawah formulir, mengisi, lalu menekan Cek kartu.
+export async function checkCard(page: Page, email: string, account: string) {
+  const form = page.getByRole('form', { name: 'Cek kartu akses' })
+  if (!(await form.isVisible())) {
+    await cardCheckToggle(page).click()
+  }
+  await form.getByRole('textbox', { name: 'Email', exact: true }).fill(email)
+  await form.getByRole('textbox', { name: 'Username TikTok', exact: true }).fill(account)
+  await form.getByRole('button', { name: 'Cek kartu' }).click()
+}
+
 export async function loginAdmin(page: Page) {
   await page.goto('/admin')
   await page.getByLabel('Sandi admin').fill(E2E_ADMIN_PASSWORD)

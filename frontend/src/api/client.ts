@@ -16,6 +16,7 @@ import type {
   InviteTier,
   InviteStatus,
   BatchInput,
+  CardCheckResult,
   RundownItem,
 } from './types'
 
@@ -31,7 +32,7 @@ const MESSAGES: Record<'network_error' | 'timeout' | 'internal_error' | 'rate_li
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'PUT'
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: string
   headers?: Record<string, string>
 }
@@ -122,12 +123,18 @@ export const api = {
   checkAccount: (accountName: string) =>
     sendJSON<AccountCheckResult>('/api/account-check', { account_name: accountName }),
   register: (req: RegistrationRequest) => sendJSON<RegistrationResult>('/api/registrations', req),
+  checkCard: (email: string, accountName: string) =>
+    sendJSON<CardCheckResult>('/api/registrations/check', { email, account_name: accountName }),
   adminLogin: (password: string) => sendJSON<void>('/api/admin/login', { password }),
   adminLogout: () => request<void>('/api/admin/logout', { method: 'POST' }),
   adminSession: () => request<void>('/api/admin/session'),
   adminSummary: () => request<AdminSummary>('/api/admin/summary'),
   adminRegistrations: () =>
     request<{ registrations: AdminRegistration[] }>('/api/admin/registrations'),
+  adminSetCodeReleased: (id: string, released: boolean) =>
+    request<void>(`/api/admin/registrations/${encodeURIComponent(id)}/release-code`, {
+      method: released ? 'POST' : 'DELETE',
+    }),
   adminInviteList: () => request<{ accounts: InviteAccount[] }>('/api/admin/invites'),
   adminInviteAdd: (tier: InviteTier, names: string[]) =>
     sendJSON<InviteAddResult>('/api/admin/invites', { tier, names }),
