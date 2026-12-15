@@ -23,7 +23,8 @@ const touching = ref(false)
 </script>
 
 <template>
-  <section aria-labelledby="retail-title">
+  <!-- id produk: tujuan /go/{slug} saat link belum ada (fallbackPath di backend). -->
+  <section id="produk" aria-labelledby="retail-title" class="scroll-mt-6">
     <h2 id="retail-title" class="mb-8 flex justify-center px-4">
       <AnimImage
         name="heading-retail-release"

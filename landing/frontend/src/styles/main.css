@@ -53,12 +53,6 @@
   }
 }
 
-@keyframes pulse-soft {
-  50% {
-    opacity: 0.5;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -8,7 +8,9 @@ const viewMore = (page: Page) => page.getByRole('button', { name: /View all|Show
 
 async function ready(page: Page) {
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'LIMITED Cut-Off T-Shirt di Shopee' })).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Doom Charcoal - OVZ di Shopee' }).first(),
+  ).toBeVisible()
 }
 
 test('semua bagian tampil', async ({ page }) => {
@@ -19,7 +21,9 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(page.locator('video')).toHaveAttribute('aria-hidden', 'true')
   await expect(page.locator('video source').first()).toHaveAttribute('src', '/media/hero.webm')
   await expect(page.getByText('THE FUTURE IS IN YOUR HANDS.')).toBeVisible()
-  await expect(page.locator('#produk [data-category="limited"]')).toHaveCount(6)
+  // Section Limited sudah dihapus, yang tersisa hanya Retail.
+  await expect(page.getByText(/limited/i)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Our Limited Release' })).toHaveCount(0)
   await expect(carousel(page)).toBeVisible()
   const rundown = page.getByRole('region', { name: 'Rundown' })
   await expect(rundown.getByRole('listitem')).toHaveText([
@@ -43,15 +47,7 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(
     page.getByRole('region', { name: 'Retail Release' }).getByRole('listitem'),
   ).toHaveCount(21)
-  // Urutan tampil limited dan retail mengikuti katalog.
-  await expect(page.locator('#produk [data-category="limited"]')).toContainText([
-    'Cut-Off T-Shirt',
-    'Half Zipped Sweatshirt',
-    'Oversized T-Shirt',
-    'Oversized Polo Shirt',
-    'Work Baggy Sweatpants',
-    'Long Sleeve T-Shirt',
-  ])
+  // Urutan tampil retail mengikuti katalog.
   const retailNames = page.locator('[data-view="marquee"] ul:not([aria-hidden]) li')
   await expect(retailNames.first()).toContainText('Doom')
   await expect(retailNames.nth(7)).toContainText('Doctor Doom')
@@ -66,8 +62,10 @@ test('semua bagian tampil', async ({ page }) => {
 
 test('kartu dengan link membuka /go/{slug} di tab baru', async ({ page, context }) => {
   await ready(page)
-  const card = page.getByRole('link', { name: 'LIMITED Cut-Off T-Shirt di Shopee' })
-  await expect(card).toHaveAttribute('href', '/go/cut-off-tshirt')
+  const card = page
+    .locator('[data-view="marquee"] ul:not([aria-hidden])')
+    .getByRole('link', { name: 'Doom Charcoal - OVZ di Shopee' })
+  await expect(card).toHaveAttribute('href', '/go/doom')
   await expect(card).toHaveAttribute('target', '_blank')
   await expect(card).toHaveAttribute('rel', 'noopener')
   // Tab baru diarahkan backend ke Shopee. Shopee dicegat supaya test tidak keluar ke internet.
@@ -75,7 +73,7 @@ test('kartu dengan link membuka /go/{slug} di tab baru', async ({ page, context 
     route.fulfill({ status: 200, contentType: 'text/html', body: 'shopee' }),
   )
   const [popup] = await Promise.all([context.waitForEvent('page'), card.click()])
-  await popup.waitForURL('https://shopee.co.id/nvm-cut-off-tshirt-i.1.1')
+  await popup.waitForURL('https://shopee.co.id/nvm-doom-i.1.2')
 })
 
 test('kartu TikTok Shop mengarah ke /go/{slug} dengan nama "di TikTok Shop"', async ({ page }) => {
@@ -88,7 +86,10 @@ test('kartu TikTok Shop mengarah ke /go/{slug} dengan nama "di TikTok Shop"', as
 
 test('kartu tanpa link bukan link dan bertuliskan Coming soon', async ({ page }) => {
   await ready(page)
-  const card = page.locator('#produk li').filter({ hasText: 'Half Zipped Sweatshirt' })
+  await page.getByRole('button', { name: /View all/ }).click()
+  const card = page
+    .locator('[data-view="grid"] li')
+    .filter({ has: page.getByText('Mask', { exact: true }) })
   await expect(card).toContainText('Coming soon')
   await expect(card.getByRole('link')).toHaveCount(0)
 })
@@ -162,7 +163,9 @@ test('katalog gagal dimuat, Try again memuat ulang', async ({ page }) => {
   await expect(alert).toContainText('load the collection')
   fail = false
   await alert.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('link', { name: 'LIMITED Cut-Off T-Shirt di Shopee' })).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Doom Charcoal - OVZ di Shopee' }).first(),
+  ).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -235,7 +238,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
 test.describe('animasi desainer', () => {
   test('judul section dan logo punya nama aksesibel', async ({ page }) => {
     await ready(page)
-    for (const name of ['Our Limited Release', 'Our Retail Release', 'Rundown']) {
+    for (const name of ['Our Retail Release', 'Rundown']) {
       await expect(page.getByRole('heading', { level: 2, name, exact: true })).toHaveCount(1)
     }
     await expect(page.getByRole('img', { name: 'Avengers: Doomsday', exact: true })).toBeVisible()
@@ -276,7 +279,7 @@ test.describe('animasi desainer', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await ready(page)
     const anims = page.locator('[data-anim]')
-    await expect(anims).toHaveCount(4)
+    await expect(anims).toHaveCount(3)
     for (const img of await anims.all()) {
       await expect(img).toHaveAttribute('src', /\.png$/)
       await expect(img).toHaveCSS('opacity', '1')
@@ -284,23 +287,18 @@ test.describe('animasi desainer', () => {
   })
 })
 
-test('foto produk webp 625x625, hanya dua kartu limited dan empat kartu retail pertama tidak ditunda', async ({
+test('foto produk webp 625x625, hanya empat kartu retail pertama tidak ditunda', async ({
   page,
 }) => {
   await ready(page)
-  const imgs = page.locator('#produk li img')
-  await expect(imgs).toHaveCount(6)
-  for (const [i, img] of (await imgs.all()).entries()) {
-    await expect(img).toHaveAttribute('src', /^\/products\/limited-[a-z-]+\.webp$/)
-    await expect(img).toHaveAttribute('width', '625')
-    await expect(img).toHaveAttribute('height', '625')
-    await expect(img).toHaveAttribute('decoding', 'async')
-    await expect(img).toHaveAttribute('loading', i < 2 ? 'eager' : 'lazy')
-  }
   // Retail: 4 kartu pertama langsung, sisanya dan seluruh salinan marquee ditunda.
   const retail = page.locator('[data-view="marquee"] ul:not([aria-hidden]) img')
   await expect(retail).toHaveCount(21)
   for (const [i, img] of (await retail.all()).entries()) {
+    await expect(img).toHaveAttribute('src', /^\/products\/retail-[a-z-]+\.webp$/)
+    await expect(img).toHaveAttribute('width', '625')
+    await expect(img).toHaveAttribute('height', '625')
+    await expect(img).toHaveAttribute('decoding', 'async')
     await expect(img).toHaveAttribute('loading', i < 4 ? 'eager' : 'lazy')
   }
   for (const img of await page.locator('[data-view="marquee"] ul[aria-hidden] img').all()) {
@@ -319,21 +317,27 @@ test.describe('carousel photoshoot', () => {
     await ready(page)
     const imgs = carousel(page).getByRole('img')
     await expect(imgs).toHaveCount(9)
-    await expect(imgs.first()).toHaveAccessibleName(
-      'Tiga model memakai kaos koleksi Doomsday di set markas berasap hijau',
-    )
-    await expect(imgs.last()).toHaveAccessibleName('Dua model memakai kaos koleksi Doomsday')
+    const model = 'Model memakai kaos Doomsday No Void Minds di set bertema Avengers: Doomsday'
+    const alts = Array<string>(9).fill(model)
+    alts[5] = 'Doomsday T-Shirt Vol. 3, latest drop, enam desain kaos'
+    alts[7] = 'Logo Marvel Studios Avengers: Doomsday'
+    for (const [i, alt] of alts.entries()) {
+      await expect(imgs.nth(i)).toHaveAccessibleName(alt)
+    }
     for (const [i, img] of (await imgs.all()).entries()) {
       const n = String(i + 1).padStart(2, '0')
       await expect(img).toHaveAttribute(
         'srcset',
-        `/media/photoshoot/photoshoot-${n}-640.webp 640w, /media/photoshoot/photoshoot-${n}.webp 1080w`,
+        `/slides/doomsday-feed-${n}-640.webp 640w, /slides/doomsday-feed-${n}.webp 1080w`,
       )
+      await expect(img).toHaveAttribute('src', `/slides/doomsday-feed-${n}.webp`)
+      await expect(img).toHaveAttribute('width', '1080')
+      await expect(img).toHaveAttribute('height', '1350')
       await expect(img).toHaveAttribute('loading', i === 0 ? 'eager' : 'lazy')
     }
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
-      'https://doomsday.novoidminds.com/media/photoshoot/photoshoot-01.webp',
+      'https://doomsday.novoidminds.com/slides/doomsday-feed-01.webp',
     )
   })
 

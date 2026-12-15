@@ -8,8 +8,6 @@ import type { Product } from '@/lib/catalog'
 
 const product = (over: Partial<Product> = {}): Product => ({
   slug: 'doom',
-  category: 'retail',
-  label: '',
   name: 'Doom',
   variant: 'Charcoal - OVZ',
   image: '/products/retail-doom.webp',
@@ -30,17 +28,16 @@ describe('ProductCard', () => {
 
   it('link TikTok Shop: nama menyebut TikTok Shop', () => {
     const a = mount(ProductCard, {
-      props: { product: product({ label: 'LIMITED', platform: 'tiktok' }) },
+      props: { product: product({ platform: 'tiktok' }) },
     }).get('a')
-    expect(a.text()).toBe('LIMITEDDoomCharcoal - OVZdi TikTok Shop')
+    expect(a.text()).toBe('DoomCharcoal - OVZdi TikTok Shop')
   })
 
   it('tanpa link: bukan link dan menampilkan Coming soon', () => {
     const w = mount(ProductCard, {
-      props: { product: product({ has_link: false, label: 'LIMITED', category: 'limited' }) },
+      props: { product: product({ has_link: false }) },
     })
     expect(w.find('a').exists()).toBe(false)
-    expect(w.text()).toContain('LIMITED')
     expect(w.text()).toContain('Coming soon')
   })
 })

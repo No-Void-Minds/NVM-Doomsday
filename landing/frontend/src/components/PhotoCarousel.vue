@@ -4,19 +4,20 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { createAutoplay, type Autoplay } from '@/lib/carousel'
 import { usePrefersReducedMotion } from '@/lib/motion'
 
+const MODEL = 'Model memakai kaos Doomsday No Void Minds di set bertema Avengers: Doomsday'
 const alts = [
-  'Tiga model memakai kaos koleksi Doomsday di set markas berasap hijau',
-  'Detail kaos Long Live Latveria dengan kalung dog tag',
-  'Model perempuan memakai kaos Doomsday dan rok hitam',
-  'Model laki-laki memakai kaos Doctor Doom dan celana kargo',
-  'Poster Marvel Studios Doomsday T-Shirt Collection',
-  'Empat model berpose bersama memakai kaos koleksi Doomsday',
-  'Tiga model, salah satunya memakai kaos Latveria Is Mine',
-  'Poster Latest Drop Doomsday T-Shirt Vol 3 dengan enam desain kaos',
-  'Dua model memakai kaos koleksi Doomsday',
+  MODEL,
+  MODEL,
+  MODEL,
+  MODEL,
+  MODEL,
+  'Doomsday T-Shirt Vol. 3, latest drop, enam desain kaos',
+  MODEL,
+  'Logo Marvel Studios Avengers: Doomsday',
+  MODEL,
 ]
 const photos = alts.map((alt, i) => {
-  const base = `/media/photoshoot/photoshoot-${String(i + 1).padStart(2, '0')}`
+  const base = `/slides/doomsday-feed-${String(i + 1).padStart(2, '0')}`
   return { alt, src: `${base}.webp`, srcset: `${base}-640.webp 640w, ${base}.webp 1080w` }
 })
 // Sama dengan lebar kolom di App.vue: 35rem dikurangi gutter 2rem.

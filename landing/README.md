@@ -18,12 +18,10 @@ Produk:
 
 ```json
 {
-  "slug": "cut-off-tshirt",
-  "category": "limited",
-  "label": "LIMITED",
-  "name": "Cut Off T-Shirt",
-  "variant": "",
-  "image": "/products/limited-cut-off-tshirt.webp",
+  "slug": "doom",
+  "name": "Doom",
+  "variant": "Charcoal - OVZ",
+  "image": "/products/retail-doom.webp",
   "shopee_url": "https://shopee.co.id/..."
 }
 ```
@@ -42,10 +40,11 @@ Produk:
 
 - `platform` opsional, `shopee` atau `tiktok`. Kalau kosong atau tidak ditulis, diisi dari host link. Kalau
   ditulis, harus cocok dengan host link, misalnya `tiktok` dengan link `shopee.co.id` ditolak. Nilai ini
-  menentukan nama kartu untuk pembaca layar: "LIMITED Cut Off T-Shirt di Shopee" atau "... di TikTok Shop".
+  menentukan nama kartu untuk pembaca layar: "Doom Charcoal - OVZ di Shopee" atau "... di TikTok Shop".
 - Browser tidak pernah melihat link toko. Kartu menuju `/go/{slug}`, backend mencatat klik di log
-  (waktu, slug, kategori, tanpa IP), lalu mengalihkan ke Shopee atau TikTok Shop.
-- `category` hanya `limited` (grid hijau) atau `retail` (marquee abu-abu). Urutan di file adalah urutan tampil.
+  (waktu dan slug, tanpa IP), lalu mengalihkan ke Shopee atau TikTok Shop.
+- Semua produk tampil di Retail Release (marquee). Urutan di file adalah urutan tampil. Field `category` dan
+  `label` (dulu untuk Limited) sudah dihapus dan ditolak kalau masih ditulis.
 - Gambar baru diletakkan di `frontend/public/products/` (625x625, latar transparan, webp; jpg dan png juga diterima), lalu `image`
   diisi `/products/nama-file.webp`. Gambar baru butuh build ulang frontend.
 
@@ -58,7 +57,7 @@ Rundown:
 ]
 ```
 
-Panel Rundown tampil setelah carousel photoshoot, sebelum Retail Release. `time` boleh teks bebas dan
+Panel Rundown tampil setelah carousel foto (`frontend/public/slides/`), sebelum Retail Release. `time` boleh teks bebas dan
 ditampilkan di atas `title`.
 
 Rundown kosong (`[]`) tampil sebagai "SOON".

@@ -20,12 +20,10 @@ type Config struct {
 const fallbackPath = "/#produk"
 
 type productResponse struct {
-	Slug     string `json:"slug"`
-	Category string `json:"category"`
-	Label    string `json:"label"`
-	Name     string `json:"name"`
-	Variant  string `json:"variant"`
-	Image    string `json:"image"`
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Variant string `json:"variant"`
+	Image   string `json:"image"`
 	// Link Shopee sendiri tidak dikirim. Browser selalu lewat /go/{slug}, supaya klik tercatat dan link bisa
 	// diganti di server tanpa build ulang frontend.
 	HasLink bool `json:"has_link"`
@@ -71,7 +69,7 @@ func toResponse(cat catalog.Catalog) catalogResponse {
 	out := catalogResponse{Products: make([]productResponse, len(cat.Products)), Rundown: cat.Rundown}
 	for i, p := range cat.Products {
 		out.Products[i] = productResponse{
-			Slug: p.Slug, Category: p.Category, Label: p.Label, Name: p.Name, Variant: p.Variant, Image: p.Image,
+			Slug: p.Slug, Name: p.Name, Variant: p.Variant, Image: p.Image,
 			HasLink: p.ShopeeURL != "", Platform: p.Platform,
 		}
 	}
@@ -90,7 +88,7 @@ func goHandler(cat catalog.Catalog, log *slog.Logger) gin.HandlerFunc {
 			return
 		}
 		// Tanpa IP dan user agent: yang dibutuhkan hanya produk mana yang diminati.
-		log.Info("klik produk", "slug", p.Slug, "category", p.Category)
+		log.Info("klik produk", "slug", p.Slug)
 		c.Redirect(http.StatusFound, p.ShopeeURL)
 	}
 }

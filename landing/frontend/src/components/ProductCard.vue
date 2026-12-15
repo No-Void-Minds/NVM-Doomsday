@@ -14,15 +14,10 @@ defineProps<{ product: Product; flat?: boolean; priority?: boolean }>()
     :href="product.has_link ? `/go/${product.slug}` : undefined"
     :target="product.has_link ? '_blank' : undefined"
     :rel="product.has_link ? 'noopener' : undefined"
-    :data-category="product.category"
     class="relative flex h-full flex-col overflow-hidden rounded-[1.25rem] text-center"
     :class="[
       !flat && 'border border-edge',
-      !flat && 'bg-linear-to-b',
-      !flat &&
-        (product.category === 'limited'
-          ? 'from-limited-top to-limited'
-          : 'from-retail-top to-retail'),
+      !flat && 'bg-linear-to-b from-retail-top to-retail',
       product.has_link &&
         'transition-transform duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-offset-4',
     ]"
@@ -40,10 +35,7 @@ defineProps<{ product: Product; flat?: boolean; priority?: boolean }>()
       class="aspect-square w-full p-[9%] object-contain"
     />
     <span class="flex flex-1 flex-col items-center justify-start px-3 pb-5 leading-tight">
-      <span v-if="product.label" class="text-sm font-bold tracking-wide">{{ product.label }}</span>
-      <span class="text-sm" :class="product.category === 'retail' && 'font-bold'">{{
-        product.name
-      }}</span>
+      <span class="text-sm font-bold">{{ product.name }}</span>
       <span v-if="product.variant" class="text-sm text-muted">{{ product.variant }}</span>
       <span v-if="product.has_link" class="sr-only">{{
         product.platform === 'tiktok' ? 'di TikTok Shop' : 'di Shopee'

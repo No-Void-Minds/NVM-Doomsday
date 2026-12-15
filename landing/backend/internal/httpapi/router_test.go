@@ -17,11 +17,11 @@ import (
 func testCatalog() catalog.Catalog {
 	return catalog.Catalog{
 		Products: []catalog.Product{
-			{Slug: "doom", Category: "retail", Name: "DOOM", Image: "/products/retail-doom.webp", ShopeeURL: "https://shopee.co.id/doom", Platform: "shopee"},
-			{Slug: "mask", Category: "retail", Name: "MASK", Image: "/products/retail-mask.webp"},
-			{Slug: "witch", Category: "retail", Name: "WITCH", Image: "/products/retail-witch.webp", ShopeeURL: "https://vt.tiktok.com/ZSabc/", Platform: "tiktok"},
+			{Slug: "doom", Name: "DOOM", Image: "/products/retail-doom.webp", ShopeeURL: "https://shopee.co.id/doom", Platform: "shopee"},
+			{Slug: "mask", Name: "MASK", Image: "/products/retail-mask.webp"},
+			{Slug: "witch", Name: "WITCH", Image: "/products/retail-witch.webp", ShopeeURL: "https://vt.tiktok.com/ZSabc/", Platform: "tiktok"},
 			// Tidak mungkin lolos Parse, tapi dicek juga di handler.
-			{Slug: "jahat", Category: "retail", Name: "X", Image: "/products/x.webp", ShopeeURL: "https://evil.com/x"},
+			{Slug: "jahat", Name: "X", Image: "/products/x.webp", ShopeeURL: "https://evil.com/x"},
 		},
 		Rundown: []catalog.RundownItem{{Time: "19.00", Title: "Open gate"}},
 	}
@@ -111,7 +111,7 @@ func TestGo_Redirect(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[0]), &entry); err != nil {
 		t.Fatal(err)
 	}
-	if entry["slug"] != "doom" || entry["category"] != "retail" || entry["time"] == nil {
+	if entry["slug"] != "doom" || entry["time"] == nil {
 		t.Errorf("log = %v", entry)
 	}
 	if strings.Contains(lines[0], "10.0.0.2") {

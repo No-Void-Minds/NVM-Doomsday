@@ -6,13 +6,10 @@
   --color-void: #0f1315;
   --color-fg: #f4f4f2;
   --color-muted: #c4cac9;
-  --color-limited-top: #485849;
-  --color-limited: #415143;
   --color-retail-top: #3b3e3f;
   --color-retail: #343738;
   --color-panel: #383b3d;
   --color-edge: #8d978f;
-  --color-skeleton: #24292b;
   /* Satu sorotan hijau per blok. 5.41:1 di void (teks biasa lolos). Di panel Rundown hanya 3.13:1 (retail-top)
      dan 3.48:1 (retail), jadi di sana wajib teks besar: minimal 24px, atau 18.66px tebal. */
   --color-accent: #3a9d43;

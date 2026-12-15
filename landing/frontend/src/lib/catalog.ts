@@ -1,7 +1,5 @@
 export interface Product {
   slug: string
-  category: 'limited' | 'retail'
-  label: string
   name: string
   variant: string
   image: string

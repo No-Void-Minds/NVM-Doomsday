@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 import AnimImage from '@/components/AnimImage.vue'
 import HeroVideo from '@/components/HeroVideo.vue'
 import PhotoCarousel from '@/components/PhotoCarousel.vue'
-import ProductCard from '@/components/ProductCard.vue'
 import RetailReleases from '@/components/RetailReleases.vue'
 import RundownPanel from '@/components/RundownPanel.vue'
 import { fetchCatalog, type Catalog } from '@/lib/catalog'
@@ -26,11 +25,6 @@ async function load() {
 }
 
 onMounted(load)
-
-const limited = computed(
-  () => catalog.value?.products.filter((p) => p.category === 'limited') ?? [],
-)
-const retail = computed(() => catalog.value?.products.filter((p) => p.category === 'retail') ?? [])
 </script>
 
 <template>
@@ -72,54 +66,8 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
       </p>
     </div>
 
-    <section id="produk" aria-labelledby="limited-title" class="mt-16 scroll-mt-6 px-4">
-      <h2 id="limited-title" class="mb-8 flex justify-center">
-        <AnimImage
-          name="heading-limited-release"
-          alt="Our Limited Release"
-          :width="500"
-          :height="60"
-          class="w-[200px] lg:w-[250px]"
-        />
-      </h2>
-
-      <!-- Kerangka seukuran kartu supaya halaman tidak melompat saat katalog datang. -->
-      <ul
-        v-if="loading"
-        aria-busy="true"
-        aria-label="Loading products"
-        class="mx-auto grid max-w-[35rem] grid-cols-2 gap-4 min-[900px]:max-w-[52.5rem] min-[900px]:grid-cols-3"
-      >
-        <li
-          v-for="i in 6"
-          :key="i"
-          class="aspect-[4/5] animate-[pulse-soft_1.6s_ease-in-out_infinite] rounded-[1.25rem] bg-skeleton"
-        />
-      </ul>
-
-      <div v-else-if="failed" role="alert" class="mx-auto max-w-[35rem] py-10 text-center">
-        <p class="text-fg">We couldn't load the collection.</p>
-        <button
-          type="button"
-          class="mt-5 min-h-11 rounded-full border border-edge px-7 text-sm font-medium tracking-wide hover:bg-panel active:bg-retail"
-          @click="load"
-        >
-          Try again
-        </button>
-      </div>
-
-      <ul
-        v-else
-        class="mx-auto grid max-w-[35rem] grid-cols-2 gap-4 min-[900px]:max-w-[52.5rem] min-[900px]:grid-cols-3"
-      >
-        <li v-for="(p, i) in limited" :key="p.slug">
-          <ProductCard :product="p" :priority="i < 2" />
-        </li>
-      </ul>
-    </section>
-
-    <!-- Selebar kolom teks, juga di desktop: foto 4:5 selebar grid produk terlalu tinggi untuk layar. -->
-    <div class="mx-auto mt-10 max-w-[35rem] px-4">
+    <!-- Selebar kolom teks, juga di desktop: foto 4:5 selebar layar terlalu tinggi. -->
+    <div class="mx-auto mt-16 max-w-[35rem] px-4">
       <PhotoCarousel />
     </div>
 
@@ -129,9 +77,22 @@ const retail = computed(() => catalog.value?.products.filter((p) => p.category =
       </div>
 
       <div class="mt-16">
-        <RetailReleases :products="retail" />
+        <RetailReleases :products="catalog.products" />
       </div>
     </template>
+    <p v-else-if="loading" aria-busy="true" class="mt-16 text-center text-sm text-muted">
+      Loading collection...
+    </p>
+    <div v-else-if="failed" role="alert" class="mx-auto mt-16 max-w-[35rem] px-4 text-center">
+      <p class="text-fg">We couldn't load the collection.</p>
+      <button
+        type="button"
+        class="mt-5 min-h-11 rounded-full border border-edge px-7 text-sm font-medium tracking-wide hover:bg-panel active:bg-retail"
+        @click="load"
+      >
+        Try again
+      </button>
+    </div>
   </main>
 
   <footer class="flex justify-center px-4 pt-20 pb-12">

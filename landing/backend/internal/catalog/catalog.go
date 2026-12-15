@@ -14,11 +14,8 @@ import (
 )
 
 type Product struct {
-	Slug     string `json:"slug"`
-	Category string `json:"category"`
-	// Teks tebal di atas nama, misalnya "LIMITED". Kosong untuk retail.
-	Label string `json:"label"`
-	Name  string `json:"name"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
 	// Baris kedua di kartu retail, misalnya "Charcoal - OVZ".
 	Variant string `json:"variant"`
 	Image   string `json:"image"`
@@ -38,11 +35,6 @@ type Catalog struct {
 	Products []Product     `json:"products"`
 	Rundown  []RundownItem `json:"rundown"`
 }
-
-const (
-	CategoryLimited = "limited"
-	CategoryRetail  = "retail"
-)
 
 const (
 	PlatformShopee = "shopee"
@@ -134,9 +126,6 @@ func Parse(data []byte) (Catalog, error) {
 			add(productLines, i, "slug %q sudah dipakai produk ke-%d", p.Slug, seen[p.Slug])
 		default:
 			seen[p.Slug] = i + 1
-		}
-		if p.Category != CategoryLimited && p.Category != CategoryRetail {
-			add(productLines, i, "category %q harus limited atau retail", p.Category)
 		}
 		if strings.TrimSpace(p.Name) == "" {
 			add(productLines, i, "name wajib diisi")
