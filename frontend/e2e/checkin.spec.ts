@@ -164,13 +164,13 @@ for (const width of [375, 320]) {
   })
 }
 
-test('undangan: blok Refreshment by Ekara di bawah Rundown, di atas batas berlaku', async ({
+test('undangan: blok Refreshment by Ekara Coffee di bawah Rundown, di atas batas berlaku', async ({
   page,
 }) => {
   await openInvite(page)
   const block = page.getByTestId('ekara')
   await expect(block).toBeVisible()
-  await expect(block).toHaveText('Refreshment by Ekara')
+  await expect(block).toHaveText('Refreshment by Ekara Coffee')
   const logo = block.locator('img')
   await expect(logo).toHaveAttribute('src', '/doomsday/invite/ekara-logo.svg')
   await expect(logo).toHaveAttribute('alt', '')

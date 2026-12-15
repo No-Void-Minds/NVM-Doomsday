@@ -337,7 +337,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
               height="40"
               class="h-10 w-auto"
             />
-            <p class="caps text-sm">Refreshment by Ekara</p>
+            <p class="caps text-sm">Refreshment by Ekara Coffee</p>
           </div>
 
           <div
