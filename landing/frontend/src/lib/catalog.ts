@@ -3,6 +3,8 @@ export interface Product {
   name: string
   variant: string
   image: string
+  // Opsional: sisi belakang kaos. Tidak ada berarti kartu hanya menampilkan sisi depan.
+  image_back?: string
   // Link toko sendiri tidak dikirim backend. Browser selalu lewat /go/{slug}.
   has_link: boolean
   // Toko tujuan link, untuk nama aksesibel kartu. Kosong kalau belum ada link.

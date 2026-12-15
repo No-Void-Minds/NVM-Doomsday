@@ -21,12 +21,16 @@ Produk:
   "slug": "doom",
   "name": "Doom",
   "variant": "Charcoal - OVZ",
-  "image": "/products/retail-doom.webp",
+  "image": "/products/retail-v2-doom-front.webp",
   "shopee_url": "https://shopee.co.id/..."
 }
 ```
 
-- `shopee_url` kosong (`""`) berarti kartu tampil dengan tulisan "Coming soon" dan tidak bisa diklik.
+- `image` gambar depan. `image_back` opsional, gambar belakang, contoh `"image_back": "/products/retail-v2-witch-back.webp"`. Keduanya 520x520 transparan di
+  `frontend/public/products/`. Kalau `image_back` ada, kartu menampilkan penanda Depan/Belakang dan bisa
+  berganti sisi (hover di desktop, otomatis tiap 3 detik di layar sentuh, ketuk gambar). Kalau tidak ditulis,
+  kartu hanya sisi depan. Test `TestLoad_FileData` memastikan file kedua gambar benar-benar ada.
+- `shopee_url` kosong (`""`) berarti kartu hanya menampilkan nama dan warna, dan tidak bisa diklik.
 - Isi `shopee_url` dengan link https ke `shopee.co.id`, `s.shopee.co.id`, atau `id.shp.ee`. Domain lain
   ditolak, supaya `/go/{slug}` tidak bisa dipakai untuk mengalihkan ke situs lain.
 - Link TikTok Shop juga diisi di `shopee_url` (nama field lama dipertahankan supaya katalog lama tetap

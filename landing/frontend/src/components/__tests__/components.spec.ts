@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import ProductCard from '@/components/ProductCard.vue'
 import RetailReleases from '@/components/RetailReleases.vue'
@@ -10,19 +10,20 @@ const product = (over: Partial<Product> = {}): Product => ({
   slug: 'doom',
   name: 'Doom',
   variant: 'Charcoal - OVZ',
-  image: '/products/retail-doom.webp',
+  image: '/products/retail-v2-doom-front.webp',
   has_link: true,
   ...over,
 })
 
 describe('ProductCard', () => {
   it('dengan link: anchor ke /go/{slug} di tab baru, nama menyebut Shopee', () => {
-    const a = mount(ProductCard, { props: { product: product() } }).get('a')
+    const w = mount(ProductCard, { props: { product: product() } })
+    const a = w.get('a')
     expect(a.attributes('href')).toBe('/go/doom')
     expect(a.attributes('target')).toBe('_blank')
     expect(a.attributes('rel')).toBe('noopener')
     expect(a.text()).toBe('DoomCharcoal - OVZdi Shopee')
-    expect(a.find('svg').exists()).toBe(true)
+    expect(w.find('svg').exists()).toBe(true)
     expect(a.text()).not.toContain('Coming soon')
   })
 
@@ -33,12 +34,128 @@ describe('ProductCard', () => {
     expect(a.text()).toBe('DoomCharcoal - OVZdi TikTok Shop')
   })
 
-  it('tanpa link: bukan link dan menampilkan Coming soon', () => {
+  it('tanpa link: bukan link, hanya nama dan warna', () => {
     const w = mount(ProductCard, {
       props: { product: product({ has_link: false }) },
     })
     expect(w.find('a').exists()).toBe(false)
-    expect(w.text()).toContain('Coming soon')
+    expect(w.text()).toBe('DoomCharcoal - OVZ')
+  })
+
+  it('tanpa sisi belakang: satu gambar, tanpa tombol dan penanda', () => {
+    const w = mount(ProductCard, { props: { product: product() } })
+    expect(w.findAll('img')).toHaveLength(1)
+    expect(w.find('button').exists()).toBe(false)
+    expect(w.find('[data-side-dots]').exists()).toBe(false)
+  })
+})
+
+describe('ProductCard dengan sisi belakang', () => {
+  const witch = product({
+    slug: 'witch',
+    name: 'Witch',
+    image_back: '/products/retail-v2-witch-back.webp',
+  })
+  const alts = (w: ReturnType<typeof mount>) => w.findAll('img').map((i) => i.attributes('alt'))
+  const active = (w: ReturnType<typeof mount>) => w.get('[aria-current="true"]').text()
+
+  let observed: ((entries: { isIntersecting: boolean }[]) => void) | undefined
+  const stubObserver = () =>
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: typeof observed) {
+          observed = cb
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+  const stubMedia = (matching: string) =>
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q === matching,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    observed = undefined
+  })
+
+  it('gambar belakang lazy dengan ukuran dicadangkan, alt dan penanda ikut sisi aktif', async () => {
+    const w = mount(ProductCard, { props: { product: witch, priority: true } })
+    const [front, backImg] = w.findAll('img')
+    expect(backImg!.attributes('src')).toBe('/products/retail-v2-witch-back.webp')
+    expect(backImg!.attributes('loading')).toBe('lazy')
+    expect(front!.attributes('loading')).toBe('eager')
+    expect(backImg!.attributes('width')).toBe('520')
+    expect(w.get('[data-side-dots]').attributes('aria-live')).toBe('off')
+    expect(alts(w)).toEqual(['Witch tampak depan', ''])
+    expect(active(w)).toBe('Depan')
+
+    // Ketuk gambar menukar sisi, ketuk lagi kembali.
+    await w.get('button').trigger('click')
+    expect(alts(w)).toEqual(['', 'Witch tampak belakang'])
+    expect(active(w)).toBe('Belakang')
+    await w.get('button').trigger('click')
+    expect(alts(w)).toEqual(['Witch tampak depan', ''])
+  })
+
+  it('dengan link: ketuk gambar menukar sisi, link tetap di teks', async () => {
+    const w = mount(ProductCard, { props: { product: witch } })
+    expect(w.get('a').text()).toBe('WitchCharcoal - OVZdi Shopee')
+    expect(w.get('a').find('img').exists()).toBe(false)
+    await w.get('button').trigger('click')
+    expect(active(w)).toBe('Belakang')
+  })
+
+  it('layar sentuh: berganti tiap 3 detik hanya saat terlihat', async () => {
+    vi.useFakeTimers()
+    stubObserver()
+    stubMedia('tidak ada')
+    const w = mount(ProductCard, { props: { product: witch } })
+    vi.advanceTimersByTime(10000)
+    await w.vm.$nextTick()
+    expect(active(w)).toBe('Depan')
+
+    observed!([{ isIntersecting: true }])
+    vi.advanceTimersByTime(6000)
+    await w.vm.$nextTick()
+    expect(active(w)).toBe('Belakang')
+    vi.advanceTimersByTime(3000)
+    await w.vm.$nextTick()
+    expect(active(w)).toBe('Depan')
+
+    observed!([{ isIntersecting: false }])
+    vi.advanceTimersByTime(10000)
+    await w.vm.$nextTick()
+    expect(active(w)).toBe('Depan')
+  })
+
+  it('gerak dikurangi: tidak berganti otomatis, ketuk tetap bisa', async () => {
+    vi.useFakeTimers()
+    stubObserver()
+    stubMedia('(prefers-reduced-motion: reduce)')
+    const w = mount(ProductCard, { props: { product: witch } })
+    observed!([{ isIntersecting: true }])
+    vi.advanceTimersByTime(20000)
+    await w.vm.$nextTick()
+    expect(active(w)).toBe('Depan')
+    await w.get('button').trigger('click')
+    expect(active(w)).toBe('Belakang')
+  })
+
+  it('mouse: hover menampilkan belakang, keluar kembali ke depan, tanpa giliran otomatis', async () => {
+    stubObserver()
+    stubMedia('(hover: hover) and (pointer: fine)')
+    const w = mount(ProductCard, { props: { product: witch } })
+    expect(observed).toBeUndefined()
+    await w.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(active(w)).toBe('Belakang')
+    await w.trigger('pointerleave', { pointerType: 'mouse' })
+    expect(active(w)).toBe('Depan')
   })
 })
 

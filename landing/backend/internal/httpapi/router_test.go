@@ -17,9 +17,9 @@ import (
 func testCatalog() catalog.Catalog {
 	return catalog.Catalog{
 		Products: []catalog.Product{
-			{Slug: "doom", Name: "DOOM", Image: "/products/retail-doom.webp", ShopeeURL: "https://shopee.co.id/doom", Platform: "shopee"},
-			{Slug: "mask", Name: "MASK", Image: "/products/retail-mask.webp"},
-			{Slug: "witch", Name: "WITCH", Image: "/products/retail-witch.webp", ShopeeURL: "https://vt.tiktok.com/ZSabc/", Platform: "tiktok"},
+			{Slug: "doom", Name: "DOOM", Image: "/products/retail-v2-doom-front.webp", ShopeeURL: "https://shopee.co.id/doom", Platform: "shopee"},
+			{Slug: "mask", Name: "MASK", Image: "/products/retail-v2-mask-front.webp"},
+			{Slug: "witch", Name: "WITCH", Image: "/products/retail-v2-witch-front.webp", ImageBack: "/products/retail-v2-witch-back.webp", ShopeeURL: "https://vt.tiktok.com/ZSabc/", Platform: "tiktok"},
 			// Tidak mungkin lolos Parse, tapi dicek juga di handler.
 			{Slug: "jahat", Name: "X", Image: "/products/x.webp", ShopeeURL: "https://evil.com/x"},
 		},
@@ -78,6 +78,10 @@ func TestCatalog_TanpaLinkShopee(t *testing.T) {
 	}
 	if body.Products[0]["platform"] != "shopee" || body.Products[2]["platform"] != "tiktok" {
 		t.Errorf("platform = %v / %v", body.Products[0]["platform"], body.Products[2]["platform"])
+	}
+	// image_back hanya muncul di produk yang punya sisi belakang.
+	if _, ok := body.Products[0]["image_back"]; ok || body.Products[2]["image_back"] != "/products/retail-v2-witch-back.webp" {
+		t.Errorf("image_back = %v / %v", body.Products[0]["image_back"], body.Products[2]["image_back"])
 	}
 	if len(body.Rundown) != 1 || body.Rundown[0]["title"] != "Open gate" {
 		t.Errorf("rundown = %v", body.Rundown)

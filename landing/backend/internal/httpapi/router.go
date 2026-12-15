@@ -20,10 +20,11 @@ type Config struct {
 const fallbackPath = "/#produk"
 
 type productResponse struct {
-	Slug    string `json:"slug"`
-	Name    string `json:"name"`
-	Variant string `json:"variant"`
-	Image   string `json:"image"`
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	Variant   string `json:"variant"`
+	Image     string `json:"image"`
+	ImageBack string `json:"image_back,omitempty"`
 	// Link Shopee sendiri tidak dikirim. Browser selalu lewat /go/{slug}, supaya klik tercatat dan link bisa
 	// diganti di server tanpa build ulang frontend.
 	HasLink bool `json:"has_link"`
@@ -69,7 +70,7 @@ func toResponse(cat catalog.Catalog) catalogResponse {
 	out := catalogResponse{Products: make([]productResponse, len(cat.Products)), Rundown: cat.Rundown}
 	for i, p := range cat.Products {
 		out.Products[i] = productResponse{
-			Slug: p.Slug, Name: p.Name, Variant: p.Variant, Image: p.Image,
+			Slug: p.Slug, Name: p.Name, Variant: p.Variant, Image: p.Image, ImageBack: p.ImageBack,
 			HasLink: p.ShopeeURL != "", Platform: p.Platform,
 		}
 	}

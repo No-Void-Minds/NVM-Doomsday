@@ -84,13 +84,13 @@ test('kartu TikTok Shop mengarah ke /go/{slug} dengan nama "di TikTok Shop"', as
   await expect(card).toHaveAttribute('target', '_blank')
 })
 
-test('kartu tanpa link bukan link dan bertuliskan Coming soon', async ({ page }) => {
+test('kartu tanpa link bukan link dan tanpa label pengganti', async ({ page }) => {
   await ready(page)
   await page.getByRole('button', { name: /View all/ }).click()
   const card = page
     .locator('[data-view="grid"] li')
     .filter({ has: page.getByText('Mask', { exact: true }) })
-  await expect(card).toContainText('Coming soon')
+  await expect(card).not.toContainText('Coming soon')
   await expect(card.getByRole('link')).toHaveCount(0)
 })
 
@@ -287,21 +287,26 @@ test.describe('animasi desainer', () => {
   })
 })
 
-test('foto produk webp 625x625, hanya empat kartu retail pertama tidak ditunda', async ({
+test('foto produk webp 520x520, hanya empat kartu retail pertama tidak ditunda', async ({
   page,
 }) => {
   await ready(page)
   // Retail: 4 kartu pertama langsung, sisanya dan seluruh salinan marquee ditunda.
-  const retail = page.locator('[data-view="marquee"] ul:not([aria-hidden]) img')
+  // Hanya gambar depan; gambar belakang selalu lazy.
+  const retail = page.locator('[data-view="marquee"] ul:not([aria-hidden]) img[src$="-front.webp"]')
   await expect(retail).toHaveCount(21)
   for (const [i, img] of (await retail.all()).entries()) {
-    await expect(img).toHaveAttribute('src', /^\/products\/retail-[a-z-]+\.webp$/)
-    await expect(img).toHaveAttribute('width', '625')
-    await expect(img).toHaveAttribute('height', '625')
+    await expect(img).toHaveAttribute('src', /^\/products\/retail-v2-[a-z-]+-front\.webp$/)
+    await expect(img).toHaveAttribute('width', '520')
+    await expect(img).toHaveAttribute('height', '520')
     await expect(img).toHaveAttribute('decoding', 'async')
     await expect(img).toHaveAttribute('loading', i < 4 ? 'eager' : 'lazy')
   }
-  for (const img of await page.locator('[data-view="marquee"] ul[aria-hidden] img').all()) {
+  for (const img of await page
+    .locator(
+      '[data-view="marquee"] ul[aria-hidden] img, [data-view="marquee"] img[src$="-back.webp"]',
+    )
+    .all()) {
     await expect(img).toHaveAttribute('loading', 'lazy')
   }
 })

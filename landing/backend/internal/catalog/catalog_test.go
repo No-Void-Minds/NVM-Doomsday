@@ -47,8 +47,8 @@ func TestValidLinkURL(t *testing.T) {
 
 const valid = `{
   "products": [
-    {"slug": "doom", "name": "DOOM", "variant": "Charcoal - OVZ", "image": "/products/retail-doom.webp", "shopee_url": ""},
-    {"slug": "mask", "name": "MASK", "variant": "", "image": "/products/retail-mask.webp", "shopee_url": "https://shopee.co.id/a"}
+    {"slug": "doom", "name": "DOOM", "variant": "Charcoal - OVZ", "image": "/products/retail-v2-doom-front.webp", "shopee_url": ""},
+    {"slug": "mask", "name": "MASK", "variant": "", "image": "/products/retail-v2-mask-front.webp", "shopee_url": "https://shopee.co.id/a"}
   ]
 }`
 
@@ -72,9 +72,10 @@ func TestParse_KesalahanDenganBaris(t *testing.T) {
 	cases := []struct{ name, from, to, want string }{
 		{"slug besar", `"slug": "doom"`, `"slug": "Doom"`, `baris 3: slug "Doom"`},
 		{"field limited lama", `"variant": "Charcoal - OVZ"`, `"variant": "", "category": "limited"`, `unknown field "category"`},
-		{"gambar", `"/products/retail-doom.webp"`, `"/img/x.gif"`, `baris 3: image "/img/x.gif"`},
+		{"gambar", `"/products/retail-v2-doom-front.webp"`, `"/img/x.gif"`, `baris 3: image "/img/x.gif"`},
 		{"link bukan shopee", `"https://shopee.co.id/a"`, `"https://evil.com/a"`, `baris 4: shopee_url "https://evil.com/a"`},
 		{"slug ganda", `"slug": "mask"`, `"slug": "doom"`, `baris 4: slug "doom" sudah dipakai produk ke-1`},
+		{"gambar belakang", `"variant": "Charcoal - OVZ",`, `"variant": "Charcoal - OVZ", "image_back": "/img/back.gif",`, `baris 3: image_back "/img/back.gif"`},
 		{"nama kosong", `"name": "DOOM"`, `"name": " "`, "baris 3: name wajib diisi"},
 	}
 	for _, tc := range cases {
@@ -88,13 +89,13 @@ func TestParse_KesalahanDenganBaris(t *testing.T) {
 }
 
 func TestParse_EkstensiGambar(t *testing.T) {
-	for _, img := range []string{"/products/retail-doom.webp", "/products/retail-doom.jpg", "/products/retail-doom.png"} {
-		if _, err := Parse([]byte(strings.Replace(valid, "/products/retail-doom.webp", img, 1))); err != nil {
+	for _, img := range []string{"/products/retail-v2-doom-front.webp", "/products/retail-v2-doom-front.jpg", "/products/retail-v2-doom-front.png"} {
+		if _, err := Parse([]byte(strings.Replace(valid, "/products/retail-v2-doom-front.webp", img, 1))); err != nil {
 			t.Errorf("%s ditolak: %v", img, err)
 		}
 	}
-	for _, img := range []string{"/products/retail-doom.WEBP", "/products/retail-doom.webp.exe", "/products/retail-doom.gif", "/products/../x.webp", "products/retail-doom.webp"} {
-		if _, err := Parse([]byte(strings.Replace(valid, "/products/retail-doom.webp", img, 1))); err == nil {
+	for _, img := range []string{"/products/retail-v2-doom-front.WEBP", "/products/retail-v2-doom-front.webp.exe", "/products/retail-v2-doom-front.gif", "/products/../x.webp", "products/retail-v2-doom-front.webp"} {
+		if _, err := Parse([]byte(strings.Replace(valid, "/products/retail-v2-doom-front.webp", img, 1))); err == nil {
 			t.Errorf("%s diterima", img)
 		}
 	}
@@ -102,7 +103,7 @@ func TestParse_EkstensiGambar(t *testing.T) {
 
 func TestParse_JSONRusak(t *testing.T) {
 	cases := map[string]string{
-		"koma hilang":       strings.Replace(valid, `"image": "/products/retail-doom.webp",`, `"image": "/products/retail-doom.webp"`, 1),
+		"koma hilang":       strings.Replace(valid, `"image": "/products/retail-v2-doom-front.webp",`, `"image": "/products/retail-v2-doom-front.webp"`, 1),
 		"field salah ketik": strings.Replace(valid, `"shopee_url": ""`, `"shope_url": ""`, 1),
 		"tipe salah":        strings.Replace(valid, `"name": "DOOM"`, `"name": 1`, 1),
 		"kosong":            `{"products": []}`,
@@ -131,6 +132,11 @@ func TestLoad_FileData(t *testing.T) {
 		if _, err := os.Stat("../../../frontend/public" + p.Image); err != nil {
 			t.Errorf("gambar %s tidak ada", p.Image)
 		}
+		if p.ImageBack != "" {
+			if _, err := os.Stat("../../../frontend/public" + p.ImageBack); err != nil {
+				t.Errorf("gambar belakang %s tidak ada", p.ImageBack)
+			}
+		}
 	}
 	if len(c.Products) != 21 {
 		t.Errorf("jumlah produk = %d, mau 21", len(c.Products))
@@ -143,7 +149,7 @@ func TestLoad_FileData(t *testing.T) {
 // platform opsional: kosong diisi dari host, diisi harus cocok dengan host, nilai lain ditolak.
 func TestParse_Platform(t *testing.T) {
 	item := func(url, platform string) string {
-		return `{"products": [{"slug": "doom", "name": "DOOM", "variant": "", "image": "/products/retail-doom.webp", "shopee_url": "` + url + `", "platform": "` + platform + `"}]}`
+		return `{"products": [{"slug": "doom", "name": "DOOM", "variant": "", "image": "/products/retail-v2-doom-front.webp", "shopee_url": "` + url + `", "platform": "` + platform + `"}]}`
 	}
 	c, err := Parse([]byte(item("https://vt.tiktok.com/ZSabc/", "")))
 	if err != nil || c.Products[0].Platform != PlatformTikTok {

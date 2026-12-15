@@ -4,14 +4,15 @@
       "slug": "doom",
       "name": "Doom",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-doom.webp",
+      "image": "/products/retail-v2-doom-front.webp",
       "shopee_url": "https://shopee.co.id/nvm-doom-i.1.2"
     },
     {
       "slug": "witch",
       "name": "Witch",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-witch.webp",
+      "image": "/products/retail-v2-witch-front.webp",
+      "image_back": "/products/retail-v2-witch-back.webp",
       "shopee_url": "https://vt.tiktok.com/ZSnvmwitch/",
       "platform": "tiktok"
     },
@@ -19,133 +20,138 @@
       "slug": "dr-doom",
       "name": "Dr. Doom",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-dr-doom.webp",
+      "image": "/products/retail-v2-dr-doom-front.webp",
+      "image_back": "/products/retail-v2-dr-doom-back.webp",
       "shopee_url": ""
     },
     {
       "slug": "mask",
       "name": "Mask",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-mask.webp",
+      "image": "/products/retail-v2-mask-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "latveria",
       "name": "Latveria",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-latveria.webp",
+      "image": "/products/retail-v2-latveria-front.webp",
+      "image_back": "/products/retail-v2-latveria-back.webp",
       "shopee_url": ""
     },
     {
       "slug": "supreme",
       "name": "Supreme",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-supreme.webp",
+      "image": "/products/retail-v2-supreme-front.webp",
+      "image_back": "/products/retail-v2-supreme-back.webp",
       "shopee_url": "https://id.shp.ee/xyz789"
     },
     {
       "slug": "doomsday",
       "name": "Doomsday",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-doomsday.webp",
+      "image": "/products/retail-v2-doomsday-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "doctor-doom",
       "name": "Doctor Doom",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-doctor-doom.webp",
+      "image": "/products/retail-v2-doctor-doom-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "gambit",
       "name": "Gambit",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-gambit.webp",
+      "image": "/products/retail-v2-gambit-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "magneto",
       "name": "Magneto",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-magneto.webp",
+      "image": "/products/retail-v2-magneto-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "namor",
       "name": "Namor",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-namor.webp",
+      "image": "/products/retail-v2-namor-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "nightcrawler",
       "name": "Nightcrawler",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-nightcrawler.webp",
+      "image": "/products/retail-v2-nightcrawler-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "professor-x",
       "name": "Professor X",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-professor-x.webp",
+      "image": "/products/retail-v2-professor-x-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "thor",
       "name": "Thor",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-thor.webp",
+      "image": "/products/retail-v2-thor-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "archvillain",
       "name": "Archvillain",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-archvillain.webp",
+      "image": "/products/retail-v2-archvillain-front.webp",
+      "image_back": "/products/retail-v2-archvillain-back.webp",
       "shopee_url": ""
     },
     {
       "slug": "black-panther",
       "name": "Black Panther",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-black-panther.webp",
+      "image": "/products/retail-v2-black-panther-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "comics",
       "name": "Comics",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-comics.webp",
+      "image": "/products/retail-v2-comics-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "doom-s",
       "name": "Doom's",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-doom-s.webp",
+      "image": "/products/retail-v2-doom-s-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "iron-man",
       "name": "Iron Man",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-iron-man.webp",
+      "image": "/products/retail-v2-iron-man-front.webp",
       "shopee_url": ""
     },
     {
       "slug": "iron-mask",
       "name": "Iron Mask",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-iron-mask.webp",
+      "image": "/products/retail-v2-iron-mask-front.webp",
+      "image_back": "/products/retail-v2-iron-mask-back.webp",
       "shopee_url": ""
     },
     {
       "slug": "spider-man",
       "name": "Spider-Man",
       "variant": "Charcoal - OVZ",
-      "image": "/products/retail-spider-man.webp",
+      "image": "/products/retail-v2-spider-man-front.webp",
       "shopee_url": ""
     }
   ],

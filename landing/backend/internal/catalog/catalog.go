@@ -19,6 +19,8 @@ type Product struct {
 	// Baris kedua di kartu retail, misalnya "Charcoal - OVZ".
 	Variant string `json:"variant"`
 	Image   string `json:"image"`
+	// Opsional: sisi belakang kaos. Kosong berarti kartu hanya punya sisi depan.
+	ImageBack string `json:"image_back,omitempty"`
 	// Kosong berarti belum ada link. Tidak pernah dikirim ke browser; browser hanya melihat /go/{slug}.
 	// Nama field tetap shopee_url supaya katalog lama tetap terbaca, walau isinya boleh link TikTok Shop.
 	ShopeeURL string `json:"shopee_url"`
@@ -132,6 +134,9 @@ func Parse(data []byte) (Catalog, error) {
 		}
 		if !imagePattern.MatchString(p.Image) {
 			add(productLines, i, "image %q harus berawalan /products/ dan berakhiran .jpg, .png, atau .webp", p.Image)
+		}
+		if p.ImageBack != "" && !imagePattern.MatchString(p.ImageBack) {
+			add(productLines, i, "image_back %q harus kosong atau berawalan /products/ dan berakhiran .jpg, .png, atau .webp", p.ImageBack)
 		}
 		host, ok := LinkPlatform(p.ShopeeURL)
 		switch {
