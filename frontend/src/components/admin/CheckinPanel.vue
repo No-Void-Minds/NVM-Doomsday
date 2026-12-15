@@ -143,6 +143,8 @@ const typeText = (r: CheckinResult) =>
       <p class="text-sm text-error">Ringkasan gagal dimuat. {{ summaryError }}</p>
       <BaseButton variant="text" @click="runSearch">Coba lagi</BaseButton>
     </div>
+    <!-- Tombol unduh dari halaman admin, supaya memakai fungsi unduh yang sama dengan tab Rekap. -->
+    <slot name="actions" />
 
     <div class="mt-5">
       <BaseField

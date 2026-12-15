@@ -382,7 +382,25 @@ async function logout() {
         <EventDetailsForm @unauthorized="toLogin" />
         <RundownEditor @unauthorized="toLogin" />
       </template>
-      <CheckinPanel v-else-if="tab.id === 'checkin'" @unauthorized="toLogin" />
+      <CheckinPanel v-else-if="tab.id === 'checkin'" @unauthorized="toLogin">
+        <template #actions>
+          <!-- Sengaja kecil (link): tombol utama di tab ini tetap Check-in. -->
+          <div class="mt-2 flex flex-wrap gap-x-2">
+            <BaseButton variant="text" :loading="downloading === 'xlsx'" @click="download('xlsx')">
+              Unduh Excel
+            </BaseButton>
+            <BaseButton variant="text" :loading="downloading === 'csv'" @click="download('csv')">
+              Unduh CSV
+            </BaseButton>
+          </div>
+          <p class="text-sm text-fg-muted">
+            Berisi semua pendaftar dengan kolom Check-in dan Waktu check-in.
+          </p>
+          <div role="status">
+            <p v-if="actionError" class="mt-2 text-sm text-error">{{ actionError }}</p>
+          </div>
+        </template>
+      </CheckinPanel>
       <template v-else>
         <p class="text-fg-muted">Nama di luar kedua daftar tidak bisa mendaftar.</p>
         <!-- Regular di kiri dan VIP di kanan mulai 768px, di bawahnya ditumpuk dengan Regular di atas. -->
