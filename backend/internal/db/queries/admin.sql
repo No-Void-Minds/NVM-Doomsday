@@ -33,7 +33,8 @@ SELECT
     a.size,
     p.full_name AS primary_name,
     -- Kosong untuk registrasi dari sebelum migrasi 0012.
-    COALESCE(b.name, '')::text AS batch_name
+    COALESCE(b.name, '')::text AS batch_name,
+    r.checked_in_at
 FROM registrations r
 JOIN attendees a ON a.registration_id = r.id
 JOIN attendees p ON p.registration_id = r.id AND p.position = 0

@@ -327,6 +327,19 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
           <EventSpecSheet :event="eventState.event" />
           <RundownSheet />
 
+          <!-- Logo hanya hiasan: namanya sudah ditulis di teks. Tidak ada link. -->
+          <div class="flex flex-col items-center gap-2 text-center" data-testid="ekara">
+            <img
+              src="/doomsday/invite/ekara-logo.svg"
+              alt=""
+              aria-hidden="true"
+              width="45"
+              height="40"
+              class="h-10 w-auto"
+            />
+            <p class="caps text-sm">Refreshment by Ekara</p>
+          </div>
+
           <div
             v-if="!showForm || (pageState && !lookupOnly)"
             class="flex flex-col items-center gap-4"

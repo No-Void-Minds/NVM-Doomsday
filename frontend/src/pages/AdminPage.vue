@@ -9,6 +9,7 @@ import BaseField from '@/components/BaseField.vue'
 import BasePanel from '@/components/BasePanel.vue'
 import BaseSkeleton from '@/components/BaseSkeleton.vue'
 import BatchList from '@/components/admin/BatchList.vue'
+import CheckinPanel from '@/components/admin/CheckinPanel.vue'
 import EventDetailsForm from '@/components/admin/EventDetailsForm.vue'
 import InviteList from '@/components/admin/InviteList.vue'
 import RundownEditor from '@/components/admin/RundownEditor.vue'
@@ -25,6 +26,7 @@ const TABS = [
   { id: 'batch', label: 'Batch', title: 'Batch' },
   { id: 'acara', label: 'Acara', title: 'Acara' },
   { id: 'undangan', label: 'Undangan', title: 'Undangan' },
+  { id: 'checkin', label: 'Check-in', title: 'Check-in' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -79,8 +81,10 @@ function refreshCounts() {
 // Isi tab berganti tanpa pindah halaman, jadi fokus dipindah ke judul supaya pembaca layar ikut tahu.
 watch(
   () => tab.value.id,
-  async () => {
+  async (id) => {
     if (view.value === 'ready') {
+      // Angka rekap berubah dari tab lain (check-in, batch), jadi dimuat ulang setiap Rekap dibuka.
+      if (id === 'rekap') loadSummary()
       await nextTick()
       heading.value?.focus()
     }
@@ -223,14 +227,15 @@ async function logout() {
         <BaseButton variant="text" @click="logout">Keluar</BaseButton>
       </div>
 
-      <!-- Empat kolom sama lebar dengan label pendek: muat di 320px tanpa scroll. -->
-      <nav aria-label="Menu admin" class="border-b border-line/40">
-        <ul class="grid grid-cols-4">
-          <li v-for="t in TABS" :key="t.id" class="min-w-0">
+      <!-- Lima tab sama lebar. Kalau di layar sangat sempit labelnya tetap tidak muat, yang bergulir hanya menu ini,
+           bukan halaman. -->
+      <nav aria-label="Menu admin" class="overflow-x-auto border-b border-line/40">
+        <ul class="flex">
+          <li v-for="t in TABS" :key="t.id" class="min-w-max flex-1">
             <RouterLink
               :to="tabLink(t.id)"
               :aria-current="tab.id === t.id ? 'page' : undefined"
-              class="-mb-px flex min-h-11 items-center justify-center border-b-2 px-1 text-sm font-semibold sm:text-base"
+              class="flex min-h-11 items-center justify-center border-b-2 px-1.5 text-[13px] font-semibold whitespace-nowrap sm:text-base"
               :class="
                 tab.id === t.id
                   ? 'border-paper text-fg'
@@ -277,6 +282,12 @@ async function logout() {
               <dt>Registrasi VIP</dt>
               <dd class="font-mono tabular-nums">
                 {{ summary.summary.vip_registrations }} registrasi
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4 border-b border-line/40 py-3">
+              <dt>Sudah check-in</dt>
+              <dd class="font-mono tabular-nums">
+                {{ summary.summary.checked_in_attendees }} peserta
               </dd>
             </div>
             <div class="flex items-baseline justify-between gap-4 border-b border-line/40 py-3">
@@ -371,6 +382,7 @@ async function logout() {
         <EventDetailsForm @unauthorized="toLogin" />
         <RundownEditor @unauthorized="toLogin" />
       </template>
+      <CheckinPanel v-else-if="tab.id === 'checkin'" @unauthorized="toLogin" />
       <template v-else>
         <p class="text-fg-muted">Nama di luar kedua daftar tidak bisa mendaftar.</p>
         <!-- Regular di kiri dan VIP di kanan mulai 768px, di bawahnya ditumpuk dengan Regular di atas. -->

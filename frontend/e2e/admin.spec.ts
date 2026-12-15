@@ -307,7 +307,13 @@ test.describe('navbar admin', () => {
 
   test('pindah tab lewat klik, keyboard, dan URL; tab tersimpan di ?tab=', async ({ page }) => {
     await loginAdmin(page)
-    await expect(nav(page).getByRole('link')).toHaveText(['Rekap', 'Batch', 'Acara', 'Undangan'])
+    await expect(nav(page).getByRole('link')).toHaveText([
+      'Rekap',
+      'Batch',
+      'Acara',
+      'Undangan',
+      'Check-in',
+    ])
     await expect(tabLink(page, 'Rekap')).toHaveAttribute('aria-current', 'page')
     for (const link of await nav(page).getByRole('link').all()) {
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)

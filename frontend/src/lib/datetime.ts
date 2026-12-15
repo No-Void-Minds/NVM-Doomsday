@@ -56,6 +56,12 @@ export function formatSlashDateWIB(iso: string | null, shortYear = false): strin
   return d ? (shortYear ? slashDateShort : slashDate).format(d) : null
 }
 
+// Waktu check-in: "19.42 WIB, 16/12/2026".
+export function formatCheckinWIB(iso: string | null): string | null {
+  const d = parse(iso)
+  return d ? `${timeFormat.format(d)} WIB, ${slashDate.format(d)}` : null
+}
+
 // Tanggal tanpa nama hari, untuk rentang yang sudah panjang: "16 Desember 2026".
 const plainDate = new Intl.DateTimeFormat('id-ID', {
   timeZone: TIME_ZONE,

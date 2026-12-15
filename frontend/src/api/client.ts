@@ -15,6 +15,8 @@ import type {
   InviteTier,
   InviteStatus,
   BatchInput,
+  CheckinResult,
+  CheckinSummary,
   RundownItem,
 } from './types'
 
@@ -30,7 +32,7 @@ const MESSAGES: Record<'network_error' | 'timeout' | 'internal_error' | 'rate_li
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'PUT'
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: string
   headers?: Record<string, string>
 }
@@ -144,6 +146,19 @@ export const api = {
   adminRundown: () => request<{ items: RundownItem[] }>('/api/admin/rundown'),
   adminRundownSave: (items: RundownItem[]) =>
     sendJSON<{ items: RundownItem[] }>('/api/admin/rundown', { items }, 'PUT'),
+  adminCheckinSearch: (q: string) =>
+    request<{ results: CheckinResult[]; summary: CheckinSummary }>(
+      `/api/admin/checkin?q=${encodeURIComponent(q)}`,
+    ),
+  adminCheckIn: (id: string) =>
+    request<{ checked_in_at: string; already: boolean; summary: CheckinSummary }>(
+      `/api/admin/registrations/${encodeURIComponent(id)}/checkin`,
+      { method: 'POST' },
+    ),
+  adminUndoCheckIn: (id: string) =>
+    request<void>(`/api/admin/registrations/${encodeURIComponent(id)}/checkin`, {
+      method: 'DELETE',
+    }),
   adminEventDetails: () => request<EventDetails>('/api/admin/event-details'),
   adminEventDetailsSave: (details: EventDetails) =>
     sendJSON<EventDetails>('/api/admin/event-details', details, 'PUT'),

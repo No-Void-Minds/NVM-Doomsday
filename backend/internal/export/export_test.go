@@ -22,13 +22,17 @@ func dbRow(code string, status sqlc.RegistrationStatus, pos int16, name string, 
 		role = sqlc.AttendeeRolePrimary
 	}
 	// Hanya registrasi A punya batch, sisanya meniru data lama dari sebelum migrasi 0012.
+	// Registrasi A juga sudah check-in (pendaftar dan tamunya), sisanya belum.
 	batch := ""
+	var checkedIn *time.Time
 	if code == "NVM-DD-AAAAAA" {
 		batch = "Batch 1"
+		in := t0.Add(2 * time.Hour)
+		checkedIn = &in
 	}
 	return sqlc.ListExportRowsRow{
-		BatchName: batch,
-		Code:      code, Status: status, Type: sqlc.RegistrationTypeVip, CreatedAt: at,
+		BatchName: batch, CheckedInAt: checkedIn,
+		Code: code, Status: status, Type: sqlc.RegistrationTypeVip, CreatedAt: at,
 		Role: role, Position: pos, FullName: name, Email: strings.ToLower(name) + "@email.com",
 		AccountName: strings.ToLower(name), PrimaryName: "Utama " + code,
 	}
@@ -159,6 +163,12 @@ func TestWriteCSV_IsiDanUrutan(t *testing.T) {
 	}
 	if records[1][10] != "Batch 1" || records[3][10] != "" {
 		t.Errorf("batch = %q, %q", records[1][10], records[3][10])
+	}
+	// Dua kolom terakhir: check-in ya/tidak dan waktunya (WIB). Tamu ikut status pendaftar utamanya.
+	for i, want := range [][2]string{{"ya", "2026-11-05 19:00:00"}, {"ya", "2026-11-05 19:00:00"}, {"tidak", ""}} {
+		if got := records[i+1][11:]; got[0] != want[0] || got[1] != want[1] {
+			t.Errorf("baris %d check-in = %v, mau %v", i+1, got, want)
+		}
 	}
 }
 

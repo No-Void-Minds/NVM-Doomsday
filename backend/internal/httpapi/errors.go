@@ -22,6 +22,8 @@ const (
 	CodeInviteInUse     = "invite_in_use"
 	CodeInviteNotOpen   = "invite_not_open"
 	CodeInviteExpired   = "invite_expired"
+	// Check-in ditolak karena registrasinya batal.
+	CodeRegistrationCancelled = "registration_cancelled"
 )
 
 type FieldError struct {

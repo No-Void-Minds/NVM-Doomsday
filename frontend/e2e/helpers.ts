@@ -136,7 +136,10 @@ export async function loginAdmin(page: Page) {
 }
 
 // Pindah tab di navbar admin. Judul halaman ikut berganti dan menerima fokus.
-export async function openAdminTab(page: Page, label: 'Rekap' | 'Batch' | 'Acara' | 'Undangan') {
+export async function openAdminTab(
+  page: Page,
+  label: 'Rekap' | 'Batch' | 'Acara' | 'Undangan' | 'Check-in',
+) {
   await page
     .getByRole('navigation', { name: 'Menu admin' })
     .getByRole('link', { name: label, exact: true })

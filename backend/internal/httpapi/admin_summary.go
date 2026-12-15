@@ -13,6 +13,8 @@ type summaryResponse struct {
 	RegularRegistrations   int64 `json:"regular_registrations"`
 	VipRegistrations       int64 `json:"vip_registrations"`
 	CancelledRegistrations int64 `json:"cancelled_registrations"`
+	// Peserta (termasuk tamu) dari registrasi tidak batal yang sudah check-in.
+	CheckedInAttendees int64 `json:"checked_in_attendees"`
 	// Size badan peserta terkonfirmasi (pendaftar utama dan tamu), untuk menyiapkan merchandise. Semua size selalu
 	// dikirim, termasuk yang 0, supaya tabel di halaman admin tidak berubah bentuk.
 	Sizes map[string]int64 `json:"sizes"`
@@ -32,6 +34,11 @@ func summaryHandler(deps Deps) gin.HandlerFunc {
 		sum, err := deps.Queries.CountSummary(ctx)
 		if err != nil {
 			internalError(c, deps.Log, "hitung ringkasan admin", err)
+			return
+		}
+		checkin, err := deps.Queries.CountCheckin(ctx)
+		if err != nil {
+			internalError(c, deps.Log, "hitung check-in", err)
 			return
 		}
 		rows, err := deps.Queries.CountSizes(ctx)
@@ -63,6 +70,7 @@ func summaryHandler(deps Deps) gin.HandlerFunc {
 			RegularRegistrations:   sum.RegularRegistrations,
 			VipRegistrations:       sum.VipRegistrations,
 			CancelledRegistrations: sum.CancelledRegistrations,
+			CheckedInAttendees:     checkin.CheckedInAttendees,
 			Sizes:                  sizes,
 			Batches:                perBatch,
 		})

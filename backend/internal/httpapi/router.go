@@ -79,6 +79,9 @@ func NewRouter(cfg config.Config, deps Deps) (*gin.Engine, error) {
 	authed.PUT("/rundown", adminRundownPutHandler(deps))
 	authed.GET("/event-details", adminEventDetailsGetHandler(deps))
 	authed.PUT("/event-details", adminEventDetailsPutHandler(deps))
+	authed.GET("/checkin", checkinSearchHandler(deps))
+	authed.POST("/registrations/:id/checkin", checkinHandler(deps, true))
+	authed.DELETE("/registrations/:id/checkin", checkinHandler(deps, false))
 
 	return r, nil
 }

@@ -5,6 +5,7 @@ import {
   formatScheduleWIB,
   formatTimeRangeWIB,
   formatSlashDateWIB,
+  formatCheckinWIB,
   formatDeadlineWIB,
   fromWIBInputs,
   toWIBInputs,
@@ -97,5 +98,13 @@ describe('jadwal acara dan rundown', () => {
   it('tanggal dengan rentang jam', () => {
     expect(formatScheduleWIB(start, until)).toBe('Rabu, 16 Desember 2026, 18.00 - 23.00 WIB')
     expect(formatScheduleWIB(null, null)).toBeNull()
+  })
+})
+
+describe('formatCheckinWIB', () => {
+  it('jam WIB lalu tanggal, juga lewat tengah malam UTC', () => {
+    expect(formatCheckinWIB('2026-12-16T12:42:00Z')).toBe('19.42 WIB, 16/12/2026')
+    expect(formatCheckinWIB('2026-12-16T17:05:00Z')).toBe('00.05 WIB, 17/12/2026')
+    expect(formatCheckinWIB(null)).toBeNull()
   })
 })

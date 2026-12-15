@@ -28,6 +28,8 @@ var header = []string{
 	"Nama akun",
 	"Waktu daftar (WIB)",
 	"Batch",
+	"Check-in",
+	"Waktu check-in",
 }
 
 var statusLabel = map[sqlc.RegistrationStatus]string{
@@ -56,6 +58,8 @@ type Row struct {
 	RegisteredAt time.Time
 	// Nama batch saat mendaftar. Kosong untuk registrasi dari sebelum migrasi 0012.
 	Batch string
+	// Check-in per registrasi: tamu ikut status pendaftar utamanya. Nil berarti belum.
+	CheckedInAt *time.Time
 }
 
 // FromDB mempertahankan urutan dari query ListExportRows: waktu daftar, pendaftar utama di atas tamunya.
@@ -74,6 +78,7 @@ func FromDB(rows []sqlc.ListExportRowsRow) []Row {
 			AccountName:  r.AccountName,
 			RegisteredAt: r.CreatedAt,
 			Batch:        r.BatchName,
+			CheckedInAt:  r.CheckedInAt,
 		}
 		out = append(out, row)
 	}
@@ -86,6 +91,13 @@ func FileName(now time.Time, ext string) string {
 
 func (r Row) registeredCell() string {
 	return r.RegisteredAt.In(wib).Format("2006-01-02 15:04:05")
+}
+
+func (r Row) checkedInCells() (string, string) {
+	if r.CheckedInAt == nil {
+		return "tidak", ""
+	}
+	return "ya", r.CheckedInAt.In(wib).Format("2006-01-02 15:04:05")
 }
 
 func WriteCSV(w io.Writer, rows []Row) error {
@@ -113,6 +125,8 @@ func WriteCSV(w io.Writer, rows []Row) error {
 			r.registeredCell(),
 			safeCSVCell(r.Batch),
 		}
+		done, at := r.checkedInCells()
+		record = append(record, done, at)
 		if err := cw.Write(record); err != nil {
 			return err
 		}
@@ -165,6 +179,8 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 			r.Code, r.Status, r.Type, r.Role,
 			r.PrimaryName, r.FullName, r.Email, r.Size, r.AccountName, r.registeredCell(), r.Batch,
 		}
+		done, at := r.checkedInCells()
+		values = append(values, done, at)
 		if err := f.SetSheetRow(sheet, cell, &values); err != nil {
 			return err
 		}
@@ -176,7 +192,7 @@ func WriteXLSX(w io.Writer, rows []Row) error {
 	}); err != nil {
 		return err
 	}
-	widths := []float64{18, 15, 9, 11, 26, 26, 30, 6, 20, 20, 16}
+	widths := []float64{18, 15, 9, 11, 26, 26, 30, 6, 20, 20, 16, 9, 20}
 	for i, width := range widths {
 		col, err := excelize.ColumnNumberToName(i + 1)
 		if err != nil {

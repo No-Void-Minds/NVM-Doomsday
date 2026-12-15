@@ -98,6 +98,8 @@ export interface AdminSummary {
   regular_registrations: number
   vip_registrations: number
   cancelled_registrations: number
+  // Peserta (termasuk tamu) dari registrasi tidak batal yang sudah check-in.
+  checked_in_attendees: number
   // Size badan pendaftar utama yang terkonfirmasi, untuk menyiapkan merchandise.
   sizes: Record<ClothingSize, number>
   // Peserta terkonfirmasi per batch undangan.
@@ -166,6 +168,7 @@ export type ErrorCode =
   | 'invite_in_use'
   | 'invite_not_open'
   | 'invite_expired'
+  | 'registration_cancelled'
   | 'rate_limited'
   | 'internal_error'
   | 'unauthorized'
@@ -187,3 +190,20 @@ export interface ApiError {
 
 export type ApiResult<T> =
   { ok: true; status: number; data: T } | { ok: false; status: number; error: ApiError }
+
+// Check-in di hari acara, per registrasi: tamu ikut status pendaftar utamanya.
+export interface CheckinResult {
+  id: string
+  code: string
+  type: RegistrationType
+  status: 'confirmed' | 'waitlisted' | 'cancelled'
+  checked_in_at: string | null
+  // Indeks 0 pendaftar utama, sisanya tamu. size kosong untuk tamu lama.
+  attendees: { full_name: string; size: string }[]
+}
+
+// Per orang termasuk tamu, hanya registrasi yang tidak batal.
+export interface CheckinSummary {
+  checked_in: number
+  total: number
+}
