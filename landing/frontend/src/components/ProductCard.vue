@@ -110,41 +110,44 @@ onBeforeUnmount(() => {
          Kartu bersisi belakang: gambar jadi tombol di atas link, jadi ketuk gambar menukar sisi dan link tetap di teksnya. -->
     <!-- Sorotan radial dari warna muted di belakang kaos, supaya kaos hitam terpisah dari latar.
          Area gambar persegi selebar kartu; padding 9% membuat produk tampil 82% lebar area, di tengah. -->
-    <component
-      :is="hasBack ? 'button' : 'div'"
-      :type="hasBack ? 'button' : undefined"
-      class="relative aspect-square w-full bg-[radial-gradient(circle_at_50%_48%,color-mix(in_oklab,var(--color-muted)_16%,transparent)_0%,transparent_62%)]"
-      :class="hasBack && 'z-10 cursor-pointer focus-visible:outline-offset-[-4px]'"
-      @click="hasBack && swap()"
-    >
-      <img
-        :src="product.image"
-        :alt="hasBack && !back ? `${product.name} tampak depan` : ''"
-        width="520"
-        height="520"
-        :loading="priority ? 'eager' : 'lazy'"
-        decoding="async"
-        class="absolute inset-0 size-full p-[9%] object-contain transition-opacity duration-[400ms] motion-reduce:transition-none"
-        :class="back && 'opacity-0'"
-      />
-      <img
-        v-if="hasBack"
-        :src="product.image_back"
-        :alt="back ? `${product.name} tampak belakang` : ''"
-        width="520"
-        height="520"
-        loading="lazy"
-        decoding="async"
-        class="absolute inset-0 size-full p-[9%] object-contain transition-opacity duration-[400ms] motion-reduce:transition-none"
-        :class="!back && 'opacity-0'"
-      />
+    <!-- z-10 hanya untuk kartu bersisi belakang: tombol gambar di atas link yang membentang. -->
+    <div :class="hasBack && 'relative z-10'">
+      <component
+        :is="hasBack ? 'button' : 'div'"
+        :type="hasBack ? 'button' : undefined"
+        class="relative aspect-square w-full bg-[radial-gradient(circle_at_50%_48%,color-mix(in_oklab,var(--color-muted)_16%,transparent)_0%,transparent_62%)]"
+        :class="hasBack && 'cursor-pointer focus-visible:outline-offset-[-4px]'"
+        @click="hasBack && swap()"
+      >
+        <img
+          :src="product.image"
+          :alt="hasBack && !back ? `${product.name} tampak depan` : ''"
+          width="520"
+          height="520"
+          :loading="priority ? 'eager' : 'lazy'"
+          decoding="async"
+          class="absolute inset-0 size-full p-[9%] object-contain transition-opacity duration-[400ms] motion-reduce:transition-none"
+          :class="back && 'opacity-0'"
+        />
+        <img
+          v-if="hasBack"
+          :src="product.image_back"
+          :alt="back ? `${product.name} tampak belakang` : ''"
+          width="520"
+          height="520"
+          loading="lazy"
+          decoding="async"
+          class="absolute inset-0 size-full p-[9%] object-contain transition-opacity duration-[400ms] motion-reduce:transition-none"
+          :class="!back && 'opacity-0'"
+        />
+      </component>
       <!-- Penanda sisi di dalam padding bawah gambar, jadi tinggi kartu sama dengan kartu tanpa sisi belakang.
-           Titik aktif lebih lebar (pil), bukan hanya beda warna. -->
+           Di luar tombol supaya "Depan Belakang" tidak ikut nama tombol. Titik aktif lebih lebar (pil). -->
       <span
         v-if="hasBack"
         aria-live="off"
         data-side-dots
-        class="absolute inset-x-0 bottom-[3%] flex items-center justify-center gap-1.5"
+        class="pointer-events-none absolute inset-x-0 bottom-[3%] flex items-center justify-center gap-1.5"
       >
         <span
           v-for="(label, i) in ['Depan', 'Belakang']"
@@ -155,7 +158,7 @@ onBeforeUnmount(() => {
           ><span class="sr-only">{{ label }}</span></span
         >
       </span>
-    </component>
+    </div>
     <!-- Jarak bawah gambar ke nama sama dengan jarak atas, jadi padding atas teks (4px) pindah ke bawah. -->
     <component
       :is="product.has_link ? 'a' : 'span'"

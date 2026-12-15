@@ -105,7 +105,8 @@ export const states: Record<string, (c: StateContext) => Promise<void>> = {
     await openInvite(page)
     await submitAccount(page, 'budi_size')
     await sizeChartButton(page).click()
-    await expect(sizeChartDialog(page).getByRole('row')).toHaveCount(6)
+    // Judul tabel ditambah M, L, XL. S dan XXL sudah tidak bisa dipilih.
+    await expect(sizeChartDialog(page).getByRole('row')).toHaveCount(4)
   },
   // Lihat kartu dari perangkat lain, dengan pesan gagal di bawah kolom email.
   'lihat-kartu': async ({ page, db, request }) => {

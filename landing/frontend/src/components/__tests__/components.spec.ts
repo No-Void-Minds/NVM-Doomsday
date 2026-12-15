@@ -94,6 +94,8 @@ describe('ProductCard dengan sisi belakang', () => {
     expect(w.get('[data-side-dots]').attributes('aria-live')).toBe('off')
     expect(alts(w)).toEqual(['Witch tampak depan', ''])
     expect(active(w)).toBe('Depan')
+    // Nama tombol hanya dari alt gambar aktif, penanda tidak ikut terbaca.
+    expect(w.get('button').find('[data-side-dots]').exists()).toBe(false)
 
     // Ketuk gambar menukar sisi, ketuk lagi kembali.
     await w.get('button').trigger('click')

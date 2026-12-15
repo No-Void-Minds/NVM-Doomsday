@@ -275,8 +275,8 @@ test('ekspor berisi kolom Size tanpa Alamat, tipe Regular dan VIP', async ({
   const csv = (await read('Unduh CSV')).subarray(3).toString('utf8').split('\r\n')
   expect(csv[0]).toContain('Email,Size,Nama akun')
   expect(csv.find((l) => l.includes('andi@email.com'))).toContain(',Regular,')
-  // Tamu cukup nama (migrasi 0014): email, size, dan nama akun kosong.
-  expect(csv.find((l) => l.includes(',vina,tamu,'))).toContain(',vina,tamu,,,,')
+  // Tamu VIP: nama dan size. Email dan nama akun kosong.
+  expect(csv.find((l) => l.includes(',vina,tamu,'))).toContain(',vina,tamu,,M,,')
   expect(csv.join('\n')).not.toContain('tamu@email.com')
 })
 

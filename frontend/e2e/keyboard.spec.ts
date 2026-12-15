@@ -133,7 +133,7 @@ test('FAQ: Enter membuka, Escape menutup dan fokus tetap di pertanyaan', async (
   await expect(question).toHaveAttribute('aria-expanded', 'true')
 })
 
-test('admin hanya dengan keyboard di 320px: masuk, unduh, daftar undangan, keluar', async ({
+test('admin hanya dengan keyboard di 320px: masuk, unduh, tab Undangan, daftar VIP, keluar', async ({
   page,
 }) => {
   await page.goto('/admin')
@@ -149,6 +149,14 @@ test('admin hanya dengan keyboard di 320px: masuk, unduh, daftar undangan, kelua
   const download = page.waitForEvent('download')
   await page.keyboard.press('Enter')
   await download
+
+  // Daftar VIP ada di tab Undangan. Tab admin berupa link di "Menu admin", dibuka dengan Enter.
+  const undangan = page
+    .getByRole('navigation', { name: 'Menu admin' })
+    .getByRole('link', { name: 'Undangan' })
+  await tabTo(page, undangan, 80, 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Undangan' })).toBeVisible()
 
   const names = page
     .getByRole('region', { name: 'Daftar VIP' })

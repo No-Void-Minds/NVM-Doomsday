@@ -72,6 +72,9 @@ test('kartu dengan link membuka /go/{slug} di tab baru', async ({ page, context 
   await context.route('https://shopee.co.id/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: 'shopee' }),
   )
+  // Kursor di atas pita menghentikan marquee, seperti pengunjung asli. Tanpa ini kartu terus bergerak dan
+  // Playwright tidak pernah menganggapnya stabil untuk diklik.
+  await page.locator('[data-view="marquee"]').hover()
   const [popup] = await Promise.all([context.waitForEvent('page'), card.click()])
   await popup.waitForURL('https://shopee.co.id/nvm-doom-i.1.2')
 })
@@ -92,6 +95,24 @@ test('kartu tanpa link bukan link dan tanpa label pengganti', async ({ page }) =
     .filter({ has: page.getByText('Mask', { exact: true }) })
   await expect(card).not.toContainText('Coming soon')
   await expect(card.getByRole('link')).toHaveCount(0)
+})
+
+test('6 produk punya sisi belakang: ketuk gambar menukar sisi, tanpa Coming soon', async ({
+  page,
+}) => {
+  await ready(page)
+  await page.getByRole('button', { name: /View all/ }).click()
+  const grid = page.locator('[data-view="grid"]')
+  await expect(grid.getByRole('button', { name: / tampak (depan|belakang)$/ })).toHaveCount(6)
+  await expect(grid.locator('[data-side-dots]')).toHaveCount(6)
+  await expect(grid).not.toContainText('Coming soon')
+  // Mouse di atas kartu menampilkan sisi belakang, klik gambar kembali ke depan, link tidak terbuka.
+  const witch = grid.getByRole('button', { name: /^Witch tampak (depan|belakang)$/ })
+  await witch.hover()
+  await expect(witch).toHaveAccessibleName('Witch tampak belakang')
+  await witch.click()
+  await expect(witch).toHaveAccessibleName('Witch tampak depan')
+  await expect(page).toHaveURL('/')
 })
 
 test('View all dan Show less: aria-expanded berubah, fokus tetap di tombol', async ({ page }) => {
@@ -133,10 +154,15 @@ test('marquee berhenti saat ada fokus keyboard di dalamnya', async ({ page }) =>
   const track = page.locator('.marquee-track')
   const state = () => track.evaluate((el) => getComputedStyle(el).animationPlayState)
   expect(await state()).toBe('running')
-  // Marquee ada tepat sebelum tombol, jadi Shift+Tab dari tombol masuk ke link terakhir di salinan pertama.
+  // Marquee ada tepat sebelum tombol, jadi Shift+Tab dari tombol masuk ke elemen fokus terakhir di salinan
+  // pertama: tombol gambar Iron Mask (kartu bersisi belakang punya tombol tukar sisi).
   await viewMore(page).focus()
   await page.keyboard.press('Shift+Tab')
-  await expect(page.getByRole('link', { name: 'Supreme Charcoal - OVZ di Shopee' })).toBeFocused()
+  await expect(
+    page
+      .locator('[data-view="marquee"] ul:not([aria-hidden])')
+      .getByRole('button', { name: /^Iron Mask tampak (depan|belakang)$/ }),
+  ).toBeFocused()
   expect(await state()).toBe('paused')
   await viewMore(page).focus()
   expect(await state()).toBe('running')
