@@ -180,6 +180,23 @@ describe('RundownPanel', () => {
     const rows = w.findAll('li').map((li) => li.text())
     expect(rows).toEqual(['18.30Open gate', '19.00Screening'])
     expect(w.text()).not.toContain('SOON')
+    // Tanpa field highlight tidak ada sorotan, baris terakhir pun tidak.
+    expect(w.findAll('.text-accent')).toHaveLength(0)
+  })
+
+  it('highlight: hanya baris bertanda yang hijau, bukan baris terakhir', () => {
+    const w = mount(RundownPanel, {
+      props: {
+        items: [
+          { time: '15.00', title: 'Ticket exchange' },
+          { time: '20.00', title: 'Witness Avengers: Doomsday', highlight: true },
+          { time: '22.45', title: 'Gratitude speech' },
+        ],
+      },
+    })
+    const green = w.findAll('.text-accent')
+    expect(green.map((g) => g.text())).toEqual(['Witness Avengers: Doomsday'])
+    expect(green[0]!.classes()).toEqual(expect.arrayContaining(['text-2xl', 'font-bold']))
   })
 })
 

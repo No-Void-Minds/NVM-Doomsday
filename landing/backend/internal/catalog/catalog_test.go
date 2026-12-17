@@ -138,11 +138,39 @@ func TestLoad_FileData(t *testing.T) {
 			}
 		}
 	}
+	// Rundown sama dengan letter: hanya acara utama yang disorot.
+	var highlighted []string
+	for _, r := range c.Rundown {
+		if r.Highlight {
+			highlighted = append(highlighted, r.Title)
+		}
+	}
+	if len(c.Rundown) != 3 || len(highlighted) != 1 || highlighted[0] != "Witness Avengers: Doomsday" {
+		t.Errorf("rundown = %+v", c.Rundown)
+	}
 	if len(c.Products) != 21 {
 		t.Errorf("jumlah produk = %d, mau 21", len(c.Products))
 	}
 	if _, err := Load("tidak-ada.json"); err == nil {
 		t.Error("file hilang diterima")
+	}
+}
+
+// highlight opsional, paling banyak satu baris rundown.
+func TestParse_RundownHighlight(t *testing.T) {
+	rundown := func(rows string) string {
+		return strings.Replace(valid, "\n  ]\n}", "\n  ],\n  \"rundown\": ["+rows+"]\n}", 1)
+	}
+	c, err := Parse([]byte(rundown(`{"time": "19.00", "title": "A"}, {"time": "20.00", "title": "B", "highlight": true}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Rundown[0].Highlight || !c.Rundown[1].Highlight {
+		t.Errorf("highlight = %+v", c.Rundown)
+	}
+	_, err = Parse([]byte(rundown(`{"time": "19.00", "title": "A", "highlight": true}, {"time": "20.00", "title": "B", "highlight": true}`)))
+	if err == nil || !strings.Contains(err.Error(), "highlight hanya boleh satu baris, sudah dipakai rundown ke-1") {
+		t.Errorf("dua highlight: %v", err)
 	}
 }
 

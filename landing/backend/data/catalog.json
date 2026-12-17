@@ -155,8 +155,8 @@
     }
   ],
   "rundown": [
-    {"time": "15.00 WIB", "title": "Tukar tiket dan dapatkan special package Doomsday Collection"},
-    {"time": "16.00 WIB", "title": "Enjoy the Fashion Showcase"},
-    {"time": "18.00 WIB", "title": "Witness Avengers: Doomsday"}
+    {"time": "15.00 - 19.00 WIB", "title": "Ticket exchange and get the special package Doomsday Collection"},
+    {"time": "20.00 WIB", "title": "Witness Avengers: Doomsday", "highlight": true},
+    {"time": "22.45 WIB", "title": "Gratitude speech"}
   ]
 }

@@ -19,7 +19,7 @@ defineProps<{ items: RundownItem[] }>()
         class="w-[200px] lg:w-[250px]"
       />
     </h2>
-    <!-- Antar acara dipisah ruang kosong, bukan garis. Acara terakhir (acara utama) jadi satu-satunya sorotan hijau. -->
+    <!-- Antar acara dipisah ruang kosong, bukan garis. Baris dengan highlight (acara utama) jadi satu-satunya sorotan hijau. -->
     <ol v-if="items.length" class="mx-auto mt-6 flex max-w-[45ch] flex-col gap-8 text-center">
       <li v-for="(item, i) in items" :key="i" class="flex flex-col items-center gap-2">
         <span class="caps text-sm font-medium text-balance break-words text-muted tabular-nums">{{
@@ -29,7 +29,7 @@ defineProps<{ items: RundownItem[] }>()
         <span
           class="font-bold break-words"
           :class="
-            i === items.length - 1
+            item.highlight
               ? 'caps-lg text-2xl leading-tight text-accent sm:text-[1.75rem]'
               : 'caps text-base text-fg'
           "

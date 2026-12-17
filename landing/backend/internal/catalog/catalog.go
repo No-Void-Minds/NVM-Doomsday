@@ -31,6 +31,8 @@ type Product struct {
 type RundownItem struct {
 	Time  string `json:"time"`
 	Title string `json:"title"`
+	// Opsional: baris yang disorot hijau. Paling banyak satu baris.
+	Highlight bool `json:"highlight,omitempty"`
 }
 
 type Catalog struct {
@@ -150,9 +152,15 @@ func Parse(data []byte) (Catalog, error) {
 			p.Platform = host
 		}
 	}
+	highlighted := 0
 	for i, r := range c.Rundown {
 		if strings.TrimSpace(r.Time) == "" || strings.TrimSpace(r.Title) == "" {
 			add(rundownLines, i, "rundown wajib berisi time dan title")
+		}
+		if r.Highlight && highlighted > 0 {
+			add(rundownLines, i, "highlight hanya boleh satu baris, sudah dipakai rundown ke-%d", highlighted)
+		} else if r.Highlight {
+			highlighted = i + 1
 		}
 	}
 	if c.Rundown == nil {

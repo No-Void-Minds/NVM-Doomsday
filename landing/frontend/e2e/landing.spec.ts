@@ -27,11 +27,16 @@ test('semua bagian tampil', async ({ page }) => {
   await expect(carousel(page)).toBeVisible()
   const rundown = page.getByRole('region', { name: 'Rundown' })
   await expect(rundown.getByRole('listitem')).toHaveText([
-    /^15\.00 WIB\s*Tukar tiket dan dapatkan special package Doomsday Collection$/,
-    /^16\.00 WIB\s*Enjoy the Fashion Showcase$/,
-    /^18\.00 WIB\s*Witness Avengers: Doomsday$/,
+    /^15\.00 - 19\.00 WIB\s*Ticket exchange and get the special package Doomsday Collection$/,
+    /^20\.00 WIB\s*Witness Avengers: Doomsday$/,
+    /^22\.45 WIB\s*Gratitude speech$/,
   ])
   await expect(rundown.getByText('Witness Avengers: Doomsday', { exact: true })).toHaveCSS(
+    'color',
+    'rgb(58, 157, 67)',
+  )
+  // Baris terakhir tidak lagi otomatis hijau.
+  await expect(rundown.getByText('Gratitude speech', { exact: true })).not.toHaveCSS(
     'color',
     'rgb(58, 157, 67)',
   )

@@ -23,7 +23,7 @@ func testCatalog() catalog.Catalog {
 			// Tidak mungkin lolos Parse, tapi dicek juga di handler.
 			{Slug: "jahat", Name: "X", Image: "/products/x.webp", ShopeeURL: "https://evil.com/x"},
 		},
-		Rundown: []catalog.RundownItem{{Time: "19.00", Title: "Open gate"}},
+		Rundown: []catalog.RundownItem{{Time: "19.00", Title: "Open gate"}, {Time: "20.00", Title: "Screening", Highlight: true}},
 	}
 }
 
@@ -83,7 +83,9 @@ func TestCatalog_TanpaLinkShopee(t *testing.T) {
 	if _, ok := body.Products[0]["image_back"]; ok || body.Products[2]["image_back"] != "/products/retail-v2-witch-back.webp" {
 		t.Errorf("image_back = %v / %v", body.Products[0]["image_back"], body.Products[2]["image_back"])
 	}
-	if len(body.Rundown) != 1 || body.Rundown[0]["title"] != "Open gate" {
+	// highlight hanya dikirim untuk baris yang disorot.
+	if len(body.Rundown) != 2 || body.Rundown[0]["title"] != "Open gate" ||
+		body.Rundown[0]["highlight"] != nil || body.Rundown[1]["highlight"] != true {
 		t.Errorf("rundown = %v", body.Rundown)
 	}
 }

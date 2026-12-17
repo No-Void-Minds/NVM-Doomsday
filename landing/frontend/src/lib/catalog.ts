@@ -14,6 +14,8 @@ export interface Product {
 export interface RundownItem {
   time: string
   title: string
+  // Baris yang disorot hijau. Backend menjamin paling banyak satu.
+  highlight?: boolean
 }
 
 export interface Catalog {

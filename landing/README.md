@@ -49,17 +49,21 @@ Produk:
   (waktu dan slug, tanpa IP), lalu mengalihkan ke Shopee atau TikTok Shop.
 - Semua produk tampil di Retail Release (marquee). Urutan di file adalah urutan tampil. Field `category` dan
   `label` (dulu untuk Limited) sudah dihapus dan ditolak kalau masih ditulis.
-- Gambar baru diletakkan di `frontend/public/products/` (625x625, latar transparan, webp; jpg dan png juga diterima), lalu `image`
+- Gambar baru diletakkan di `frontend/public/products/` (520x520, latar transparan, webp; jpg dan png juga diterima), lalu `image`
   diisi `/products/nama-file.webp`. Gambar baru butuh build ulang frontend.
 
 Rundown:
 
 ```json
 "rundown": [
-  { "time": "Rabu, 16 Desember 2026, 15.00 - 18.00 WIB", "title": "Tukar tiket dan ambil sample" },
-  { "time": "Rabu, 16 Desember 2026, 18.00 - 23.00 WIB", "title": "Watch Party & Fashion Showcase" }
+  { "time": "15.00 - 19.00 WIB", "title": "Ticket exchange and get the special package Doomsday Collection" },
+  { "time": "20.00 WIB", "title": "Witness Avengers: Doomsday", "highlight": true },
+  { "time": "22.45 WIB", "title": "Gratitude speech" }
 ]
 ```
+
+`highlight` opsional. Baris dengan `"highlight": true` tampil hijau besar, paling banyak satu baris (lebih dari satu
+ditolak saat katalog dibaca). Tanpa `highlight` tidak ada baris yang disorot.
 
 Panel Rundown tampil setelah carousel foto (`frontend/public/slides/`), sebelum Retail Release. `time` boleh teks bebas dan
 ditampilkan di atas `title`.
